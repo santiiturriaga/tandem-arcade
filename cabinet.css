@@ -164,3 +164,15 @@ nav .selected:after{height:2px;bottom:13px}
 #hero[data-art=alibi] h1 span{font-size:1.07em}
 #hero[data-art=alibi] .marqueeline{letter-spacing:.13em}
 @media(max-width:760px) and (orientation:portrait){#hero[data-art=alibi] h1{font-size:9.5vw}#hero[data-art=alibi] .marqueeline{font-size:9px}}
+
+#members .room.live{background:#16433c;color:#a2fbd2;border:1px solid #53c6a552}
+#members .room:not(.live){background:#473521;color:#ffdb88}
+#modal.party-prompt{position:fixed;margin:0;inset:92px 3.8% auto auto;border:1px solid #fcd26a64;width:min(370px,94vw);border-radius:18px;box-shadow:0 16px 44px #020411ac}
+#modal.party-prompt::backdrop{background:#04071140;backdrop-filter:none}
+#modal.party-prompt .panel{padding:16px;gap:15px}
+#modal.party-prompt .btn{height:42px}
+.party-line{display:flex;gap:13px;align-items:center}
+.party-line img{width:84px;height:63px;border-radius:9px;object-fit:cover}
+.party-line small{font-size:11px;color:#8af1cd;letter-spacing:1.45px;font-weight:800}
+.party-line #modalTitle{font-size:23px;margin-top:3px;padding:0}
+#stage[data-party]:not([data-party=""])::after{content:attr(data-party);position:absolute;bottom:5px;right:9px;font-size:12px;color:#95f7d7;background:#081321b5;font-weight:600;pointer-events:none;padding:2px 8px;border-radius:7px}

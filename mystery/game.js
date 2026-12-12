@@ -107,15 +107,18 @@ function puzzle(s,u,dt,fx){
     const window=v.a>=.68
     if(window&&!v.seen){fx('tick');v.seen=true}
     if((s.solo?window&&Math.abs(wave-v.target)<.06:two.ap)&&v.n<3){
-      if(window&&Math.abs(wave-v.target)<.18&&(s.clock-v.b)>.35){
+      // A relayed tap may arrive after the needle crossed the band.
+      const recentlyAligned=!s.solo&&[.1,.2,.3,.4,.5,.6,.7,.8].some(lag=>
+        s.clock-lag>v.b+.35&&Math.abs(.5+.38*Math.sin((s.clock-.5-lag)*1.6)-v.target)<.18)
+      if(window&&(Math.abs(wave-v.target)<.18||recentlyAligned)&&(s.clock-v.b)>.35){
         v.n++;v.b=s.clock;v.target=v.target>.5?.25:.75;fx('gem',.7+v.n*.2)
       }else if(!s.solo){s.flash=.42;fx('hit',.62,.42)}
     }
     v.hold=v.n/3
   }else if(k===1){
     // Intersect two reflected beams. Each player steers one independently.
-    v.a=clamp(v.a+dt*x*.53,0,1)
-    v.b=s.solo?Math.min(1-v.target,v.b+dt*.36):clamp(v.b+dt*y*.53,0,1)
+    v.a=clamp(v.a+dt*x*.41,0,1)
+    v.b=s.solo?Math.min(1-v.target,v.b+dt*.36):clamp(v.b+dt*y*.41,0,1)
     const ok=Math.abs(v.a-v.target)<.085&&Math.abs(v.b-(1-v.target))<.085
     v.hold=clamp(v.hold+dt*(ok?.84:-.46),0,1)
   }else{
