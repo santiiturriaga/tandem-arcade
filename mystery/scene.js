@@ -73,31 +73,6 @@ function backdrop(c,s,venue){
   else rect(c,0,0,3200,720,'#20212e')
   rect(c,0,0,3200,720,'#09102018')
   const gold=venue.id==='pool'||venue.id==='stadium'?ice:brass
-  const arr=[...s.cast.map((idx,i)=>({idx,i,x:witnessX[i],y:517+14*(i%2),dir:i>1?-1:1,step:0})),...s.p.map((p,i)=>({...p,i,idx:8+i}))]
-  arr.sort((a,b)=>a.y-b.y)
-  for(const p of arr){
-    if(Math.abs(cam-p.x)>760)continue
-    const h=155+(p.y-496)*.245
-    const f=p.idx>=8
-    const color=f?(p.i?warm:ice):s.talk[p.i]?faint:brass
-    const step=p.moving?p.step:0
-    // Low-contrast, foreshortened reflection in polished floors.
-    c.save()
-    c.translate(p.x,p.y);c.scale(1,-.46);c.globalAlpha=.125
-    actor(c,p.idx,0,0,h,p.dir,step,p.moving)
-    c.restore()
-    if(f){
-      c.beginPath();c.ellipse(p.x,p.y+1,37,8,0,0,TAU)
-      c.lineWidth=2.2;c.strokeStyle=color;c.stroke()
-      glow(c,p.x,p.y,62,color+'38')
-    }
-    actor(c,p.idx,p.x,p.y,h,p.dir,step,p.moving)
-    if(s.view==='walk'){
-      const y=p.y-h-22+Math.sin(s.t*2+p.idx)*2
-      if(f)pill(c,s.solo&&p.i?'Partner':'P'+(p.i+1),p.x,y,color)
-      else pill(c,(s.talk[p.i]?'✓  ':'')+names[p.idx].split(' ')[0],p.x,y,color)
-    }
-  }
   for(let i=0;i<3;i++){
     const x=benchX[i]
     if(Math.abs(x-cam)>750)continue
@@ -121,12 +96,37 @@ function backdrop(c,s,venue){
       rect(c,-17,-80,38,5,'#314439')
     }
     if(s.view==='walk'){
-      const y=-150+Math.sin(s.t*2.6+i)*4
+      const y=-254+Math.sin(s.t*2.6+i)*4
       glow(c,0,y,49,col+'77');diamond(c,0,y,14,'#0a1017',true);diamond(c,0,y,14,col)
       txt(c,s.found[i]?'✓':String(i+1),0,y,18,col,'center',800)
       pill(c,stations[i],0,y-40,col)
     }
     c.restore()
+  }
+  const arr=[...s.cast.map((idx,i)=>({idx,i,x:witnessX[i],y:517+14*(i%2),dir:i>1?-1:1,step:0})),...s.p.map((p,i)=>({...p,i,idx:8+i}))]
+  arr.sort((a,b)=>a.y-b.y)
+  for(const p of arr){
+    if(Math.abs(cam-p.x)>760)continue
+    const h=155+(p.y-496)*.245
+    const f=p.idx>=8
+    const color=f?(p.i?warm:ice):s.talk[p.i]?faint:brass
+    const step=p.moving?p.step:0
+    // Low-contrast, foreshortened reflection in polished floors.
+    c.save()
+    c.translate(p.x,p.y);c.scale(1,-.46);c.globalAlpha=.125
+    actor(c,p.idx,0,0,h,p.dir,step,p.moving)
+    c.restore()
+    if(f){
+      c.beginPath();c.ellipse(p.x,p.y+1,37,8,0,0,TAU)
+      c.lineWidth=2.2;c.strokeStyle=color;c.stroke()
+      glow(c,p.x,p.y,62,color+'38')
+    }
+    actor(c,p.idx,p.x,p.y,h,p.dir,step,p.moving)
+    if(s.view==='walk'){
+      const y=p.y-h-22+Math.sin(s.t*2+p.idx)*2
+      if(f)pill(c,s.solo&&p.i?'Partner':'P'+(p.i+1),p.x,y,color)
+      else if(Math.abs(cam-p.x)<586&&!s.p.some(q=>Math.abs(q.x-p.x)<68))pill(c,(s.talk[p.i]?'✓  ':'')+names[p.idx].split(' ')[0],p.x,y,color)
+    }
   }
   // Dust follows the air currents, sliding against the far wall with camera motion.
   for(let n=0;n<85;n++){

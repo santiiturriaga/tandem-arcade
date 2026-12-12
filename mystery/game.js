@@ -76,7 +76,10 @@ function walk(s,inputs,dt,fx){
     const p=s.p[i],q=s.p[1-i]
     let {x,y}=inputs[i]
     if(i===1&&s.solo){
-      const target=q.x+(q.dir>0?-97:97)
+      // Leave space for the clue and the person being questioned.
+      const ahead=q.dir>0?-1:1
+      const xTarget=q.x+ahead*104
+      const target=benchX.some(x=>Math.abs(x-xTarget)<72)?q.x+ahead*193:xTarget
       x=clamp((target-p.x)*.035,-1,1);y=clamp((q.y+32-p.y)*.04,-1,1)
     }
     const scale=1/Math.max(1,Math.hypot(x,y))
