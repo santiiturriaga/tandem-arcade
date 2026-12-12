@@ -26,8 +26,13 @@ export function walkable(x,z){
 // room around corners unless an endpoint is already up against the wall.
 function clear(p,q){
   const dx=q.x-p.x,dz=q.z-p.z
+  // The steering margin never exceeds .13. Most segments only pass a
+  // few pieces of furniture, so skip the rest before clipping.
+  const left=Math.min(p.x,q.x)-.13,right=Math.max(p.x,q.x)+.13
+  const top=Math.min(p.z,q.z)-.13,bottom=Math.max(p.z,q.z)+.13
   for(let i=0;i<solids.length;i++){
     const [l,r,t,b]=solids[i]
+    if(r<left||l>right||b<top||t>bottom)continue
     const space=.4*Math.min(.325,Math.max(l-p.x,p.x-r,t-p.z,p.z-b),Math.max(l-q.x,q.x-r,t-q.z,q.z-b))
     if(dx===0&&(p.x<=l-space||p.x>=r+space)||dz===0&&(p.z<=t-space||p.z>=b+space))continue
     const x0=dx?(l-space-p.x)/dx:-Infinity,x1=dx?(r+space-p.x)/dx:Infinity
@@ -51,21 +56,45 @@ function routes(){
     if(d<Infinity)for(let j=0;j<points.length;j++)path[j]=Math.min(path[j],d+row[j])
   }
 }
+// Both HUDs and the visitor share this static graph. Keep only a few
+// exact coordinates, since the visitor can chase a moving player.
+const goals=[],recent=[]
+function connections(q){
+  for(const goal of goals)if(goal.x===q.x&&goal.z===q.z)return goal
+  const goal=goals.length<4?{indices:[],lengths:[]}:goals.shift()
+  goal.x=q.x;goal.z=q.z
+  goal.indices.length=goal.lengths.length=0
+  for(let j=0;j<points.length;j++){
+    const a=points[j]
+    if(clear(a,q)){
+      goal.indices.push(j)
+      goal.lengths.push(dist(a,q))
+    }
+  }
+  goals.push(goal)
+  return goal
+}
 export function waypoint(p,target){
   if(!solids)floor()
   const q=target.hide?{x:target.x-1.7,z:target.z-1.3}:
     target.index===6?{x:0,z:8.5}:target.index!=null?{x:target.x,z:target.z+2.05}:target
   if(clear(p,q))return q
   if(!points)routes()
-  const end=points.map(a=>clear(a,q)?dist(a,q):Infinity)
-  let best=Infinity,next=q
+  for(const r of recent)
+    if(r.x===p.x&&r.z===p.z&&r.tx===q.x&&r.tz===q.z)return r.next??q
+  const {indices,lengths}=connections(q)
+  let best=Infinity,next=null
   for(let i=0;i<points.length;i++){
-    const a=points[i],d=dist(p,a)
-    if(d<.1||!clear(p,a))continue
-    for(let j=0;j<end.length;j++){
-      const total=d+cost[i][j]+end[j]
+    const a=points[i]
+    if(!clear(p,a))continue
+    const d=dist(p,a)
+    if(d<.1)continue
+    for(let j=0;j<indices.length;j++){
+      const total=d+cost[i][indices[j]]+lengths[j]
       if(total<best){best=total;next=a}
     }
   }
-  return next
+  if(recent.length===4)recent.shift()
+  recent.push({x:p.x,z:p.z,tx:q.x,tz:q.z,next})
+  return next??q
 }

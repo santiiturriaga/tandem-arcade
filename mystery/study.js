@@ -60,7 +60,7 @@ export function useSite(s,site,i,fx){
   const v=s.study,p=s.p[i]
   if(site===lift||site===lobby){
     if(v.guard===i&&!v.solved)reset(s,fx)
-    Object.assign(p,{x:site===lift?(i?.48:-.48):13.09,z:site===lift?42.5:0,height:0,vy:0,moving:false,arrival:.52})
+    Object.assign(p,{x:site===lift?[-.48,.48,-1.44,1.44][i%4]:13.09,z:site===lift?(i<4?42.5:43.55):0,height:0,vy:0,moving:false,arrival:.52})
     if(s.solo)Object.assign(s.p[1],{x:p.x+.5,z:p.z+1.05})
     s.wait[i]=0;fx('leaf',.63)
   }else if(site===guard){

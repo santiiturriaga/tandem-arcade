@@ -1,7 +1,8 @@
 import {drawMechanism} from './mechanisms.js'
 import {upstairs,wingName,markers,lift,lobby,guard,shelf,instruction,books,bookTitles,hiddenFile} from './study.js'
 import {names,roles,tag,testimony,detail,exhibit,facts,evidence,nearest,ready,stations,methods,objectName} from './game.js'
-import {distance,paired,nextLead,zone} from './floor.js'
+import {colors,player,pairName} from './group.js'
+import {distance,paired,nextLead,zone,followUps,waitingForHelp} from './floor.js'
 import {dossier} from './dossier.js'
 import {clamp,glow,rect,circle,line,TAU} from '../lib/kit.js'
 
@@ -73,11 +74,11 @@ function plan(c,s,i,w,yaw){
     if(q.person)circle(c,X(q.x),Z(q.z),3.25,col)
     else diamond(c,X(q.x),Z(q.z),3.5,col,true)
   }
-  for(const j of [1-i,i]){
+  for(const j of [...s.p.keys()].filter(j=>j!==i).concat(i)){
     const p=s.p[j]
     if(upstairs(p.z)!==up)continue
     c.save();c.translate(X(p.x),Z(p.z));c.rotate(j===i?yaw:p.yaw)
-    c.fillStyle=j?warm:ice;c.strokeStyle=ink;c.lineWidth=1.5
+    c.fillStyle=colors[j];c.strokeStyle=ink;c.lineWidth=1.5
     c.beginPath();c.moveTo(0,-7);c.lineTo(5,5);c.lineTo(0,3);c.lineTo(-5,5);c.closePath();c.stroke();c.fill()
     c.restore()
   }
@@ -95,7 +96,7 @@ function compass(c,s,p,yaw,item,w){
   }
 }
 export function paintView(c,s,view,i,w,project){
-  const {venue}=facts(s),p=s.p[i],pal=s.p[1-i],split=view.local
+  const {venue}=facts(s),p=s.p[i],split=view.local,group=!!s.panels,caller=waitingForHelp(s,i)
   const item=nearest(s,i),guide=nextLead(s,i),area=upstairs(p.z)?wingName(p.x,p.z):venue.zones[zone(p.x)]
   const yaw=view.me===i&&view.eye?view.eye[0]:p.yaw
   const primary=split&&i?'Enter':'Space',secondary=split&&i?'/':'Shift'
@@ -124,9 +125,26 @@ export function paintView(c,s,view,i,w,project){
     else {diamond(c,x,y+6,7,'#13101d',true);diamond(c,x,y+6,5,col,true)}
     c.restore()
   }
-  const above=project(pal.x,2.04+pal.height,pal.z)
-  if(above&&above[1]>96&&above[0]>60&&above[0]<w-60){
-    pill(c,s.solo?'Partner':'P'+(2-i),above[0],above[1],i?ice:warm)
+  for(const [j,pal] of s.p.entries()){
+    if(j===i||distance(pal,p)<.59)continue
+    const above=project(pal.x,2.04+pal.height,pal.z)
+    if(above&&above[1]>96&&above[0]>60&&above[0]<w-60){
+      pill(c,s.solo?'Partner':player(j),above[0],above[1],colors[j])
+    }
+  }
+  if(group){
+    pill(c,player(i)+'  ·  You',74,594,colors[i])
+    const need=followUps(s)
+    if(need)txt(c,need+' more follow-up'+(need===1?'':'s')+'   ·   Shift in interviews',1108,66,16,brass,'right')
+    let y=111
+    for(const table of Object.values(s.tables)){
+      pill(c,pairName(table.pair)+'   ·   '+stations[s.tasks[table.index]],1080,y,faint)
+      y+=35
+    }
+    if(s.study.guard>=0){
+      const guard=s.study.guard,reader=s.panels[guard]?.owner
+      pill(c,player(guard)+' on guard   ·   '+(reader==null?'Reader needed':player(reader)+' searching'),1080,y,brass)
+    }
   }
   circle(c,w/2,360,item?5:2.8,item?brass:'#ffffffdc','#07091a95',1.6)
   if((!item||done(s,item))&&!ready(s))compass(c,s,p,yaw,guide,w)
@@ -135,7 +153,7 @@ export function paintView(c,s,view,i,w,project){
   const v=s.study
   if(v.caught>0)prompt='The guard turned back. Try again together.'
   else if(v.ask>0)prompt='Check the sun gallery and the ball maze first.'
-  else if(v.time>0){
+  else if(v.time>0&&(!group||!item||item===guard||item===shelf)){
     const talking=!s.solo&&i===v.guard
     if(talking)prompt='Keep holding '+primary+'. Tell your partner to pull the '+books[v.target].toLowerCase()+' book.'
     else if(item===shelf)prompt=primary+'   Search the books'
@@ -143,13 +161,14 @@ export function paintView(c,s,view,i,w,project){
     pill(c,'Study open    '+Math.ceil(v.time)+'s',mx,516,v.time<6?red:ice)
   }
   else if(ready(s))prompt=secondary+'    Compare clues and accuse'
-  else if(s.wait[i]>0)prompt='Called your partner   ·   Stay here'
-  else if(!s.solo&&s.wait[1-i]>0&&!item)prompt='Your partner needs you at the marked clue'
+  else if(s.wait[i]>0)prompt=group?'Called for help   ·   Stay here':'Called your partner   ·   Stay here'
+  else if(!s.solo&&caller>=0&&!item)prompt=group?player(caller)+' needs help at the marked clue':'Your partner needs you at the marked clue'
   else if(item){
     const k=item.index
-    const verb=item.kind?instruction(s,item,i):item.person?'Talk to '+name(s,item):s.found[k]?'Review '+name(s,item):paired(s,k)?methods[s.tasks[k]]:'Call partner to '+stations[s.tasks[k]].toLowerCase()
+    const verb=s.tables?.[k]&&!item.person?'Watch '+pairName(s.tables[k].pair):item.kind?instruction(s,item,i):item.person?'Talk to '+name(s,item):s.found[k]?'Review '+name(s,item):paired(s,k)?methods[s.tasks[k]]:'Call partner to '+stations[s.tasks[k]].toLowerCase()
     prompt=primary+'    '+verb
   }else if(s.flash>0)prompt='Get closer to a guest or gold marker'
+  if(group&&item?.person&&followUps(s)&&!s.pressed[item.index])prompt+='   ·   Shift to follow up'
   if(prompt)pill(c,prompt,mx,572,cream)
   plan(c,s,i,w,yaw)
   if(p.arrival>0)rect(c,0,0,w,720,"rgba(5,9,17,"+clamp(p.arrival*2,0,1)+")")
@@ -185,7 +204,8 @@ function briefing(c,s){
   const y=wrap(c,file.brief,136,293,535,22,cream,true)
   wrap(c,file.cause,136,Math.max(y+20,404),534,18,faint)
   txt(c,s.cast.length+' guests. '+s.found.length+' clues. One alibi to disprove.',136,510,19,cream)
-  txt(c,'Space    Start investigating',136,561,19,brass,'left',800)
+  if(s.panels)txt(c,'Ask '+followUps(s)+' guests for details. Solve tables in pairs. Vote together.',136,542,17,ice)
+  txt(c,'Space    Start investigating',136,s.panels?579:561,19,brass,'left',800)
 }
 function interview(c,s){
   const solved=s.view==='solved',k=solved?s.killer:s.index
@@ -229,7 +249,8 @@ function reveal(c,s,file){
   pill(c,'WASD or arrows    Inspect',383,661,cream)
 }
 function puzzle(c,s,view){
-  const k=s.tasks[s.index],v=s.clue,second=s.solo?'Partner':view.local?'P2   Enter':'P2   Space'
+  const first=player(s.pair?.[0]??0),other=player(s.pair?.[1]??1)
+  const k=s.tasks[s.index],v=s.clue,second=s.solo?'Partner':other+(view.local?'   Enter':'   Space')
   if(k===1||k===7){drawMechanism(c,s,view);return}
   if(k===6){
     fade(c,0,90,'#050815dc','#05081500')
@@ -243,26 +264,26 @@ function puzzle(c,s,view){
     txt(c,'‹',821,402,46,cream,'center');txt(c,'›',1131,402,46,cream,'center')
     txt(c,s.flash?'Check the gauge and try again.':'←  →    Change size',975,488,19,s.flash?red:faint,'center')
     pill(c,'Space   Record size',975,549,brass)
-    txt(c,'Shift    Cancel',977,657,17,cream,'center')
+    if(view.me>=0)txt(c,'Shift    Cancel',977,657,17,cream,'center')
     return
   }
   fade(c,0,118,'#050815ed','#05081500')
   small(c,stations[k],34,31)
   title(c,methods[k],34,69,33)
-  txt(c,'Shift   Cancel',1096,38,17,faint,'right')
+  if(view.me>=0)txt(c,'Shift   Cancel',1096,38,17,faint,'right')
   fade(c,439,281,'#04071100','#040711f8')
   const guide=(a,b)=>{
     txt(c,a,640,585,20,ice,'center')
     txt(c,b,640,616,20,warm,'center')
   }
   if(k===0){
-    guide('P1    Hold Space to raise the shutter.',s.solo?'Keep it up while your partner catches the latches.':second+'    Tap when the needle crosses the gold band.')
+    guide(first+'    Hold Space to raise the shutter.',s.solo?'Keep it up while your partner catches the latches.':second+'    Tap when the needle crosses the gold band.')
     pill(c,v.a>=.68?'OPEN   ·   '+v.n+' / 3':'LIFT   ·   '+Math.round(v.a*100)+'%',640,493,v.a>=.68?ice:cream)
     rect(c,410,529,460,10,'#434458',5)
     rect(c,410+460*(v.target-.18),529,460*.36,10,v.a>=.68?brass:'#887658',5)
     diamond(c,410+460*v.value,534,10,s.flash?red:cream,true)
   }else if(k===3){
-    guide('P1    Tune the blue frequency with A and D.',s.solo?'Hold the station when the signal turns green.':'P2    Tune amber with left and right. Hold both signals in green.')
+    guide(first+'    Tune the blue frequency with A and D.',s.solo?'Hold the station when the signal turns green.':other+'    Tune amber with left and right. Hold both signals in green.')
     for(let i=0;i<2;i++){
       const x=261+402*i,f=v.frequency[i],y=524,val=i?v.b:v.a
       const ratio=Math.max(0,1-Math.abs(f-val)*.65)
@@ -274,14 +295,14 @@ function puzzle(c,s,view){
     }
   }else if(k===4){
     const dial=v.dials[v.n]
-    const digit=i=>s.solo||view.local||view.me!==i?dial[i]:'?'
+    const digit=i=>s.solo||view.local||view.me>=0&&view.me!==i?dial[i]:'?'
     pill(c,'Combination    '+(v.n+1)+' / 3',640,475,brass)
     for(let i=0;i<2;i++){
       const x=440+i*400
       rect(c,x-168,501,336,53,'#060918e0',8)
-      txt(c,(i?'P2':'P1')+'    '+(v.ready[i]?'✓ LOCKED':(i?v.b:v.a)+'    /    Target '+digit(i)),x,528,21,v.ready[i]?'#89f1bd':i?warm:ice,'center',800)
+      txt(c,(i?other:first)+'    '+(v.ready[i]?'✓ LOCKED':(i?v.b:v.a)+'    /    Target '+digit(i)),x,528,21,v.ready[i]?'#89f1bd':i?warm:ice,'center',800)
     }
-    guide(s.solo?'A / D to change your digit. Space to lock it.':view.local?'Set each wheel to its target with A/D and arrows.':'Read out the target for your partner. Your own target is hidden.',
+    guide(view.me<0?'Each investigator can only see the other’s digit.':s.solo?'A / D to change your digit. Space to lock it.':view.local?'Set each wheel to its target with A/D and arrows.':'Read out the target for your partner. Your own target is hidden.',
       s.solo?'Your partner sets the second wheel.':'Tap left or right to change a digit. '+(view.local?'Space and Enter':'Both press Space')+' to lock.')
   }else if(k===5){
     const active=s.solo?0:v.n%2,writer=s.solo||view.local||active===view.me
@@ -289,13 +310,13 @@ function puzzle(c,s,view){
     for(let n=0;n<6;n++){
       const x=460+n*72
       rect(c,x-29,491,58,62,n===v.n?'#ffe09b':'#0a1020ec',7)
-      const visible=n<v.n||n===v.n&&(s.solo||view.local||!writer)
+      const visible=n<v.n||n===v.n&&(s.solo||view.local||view.me>=0&&!writer)
       txt(c,visible?arrow(v.code[n]):n===v.n?'?':'·',x,519,30,n===v.n?ink:n<v.n?ice:faint,'center',800)
     }
-    guide(s.solo?'Tap A or D to type each arrow.':view.local?'P'+(active+1)+' types the gold arrow with '+(active?'← / →':'A / D')+'.':writer?'Your turn. Ask your partner which arrow to type.':'Call out the gold arrow to your partner.',
+    guide(view.me<0?player(s.pair[active])+' types the arrow.':s.solo?'Tap A or D to type each arrow.':view.local?'P'+(active+1)+' types the gold arrow with '+(active?'← / →':'A / D')+'.':writer?'Your turn. Ask your partner which arrow to type.':'Call out the gold arrow to your partner.',
       s.solo?'A mistake erases the last keystroke.':'Take turns typing. Only the reader can see the next arrow online.')
   }else{
-    guide(s.solo?'Hold Space during patrols. Release it while the path is clear.':'P1    Hold Space when the patrol passes to cover the search.',
+    guide(s.solo?'Hold Space during patrols. Release it while the path is clear.':first+'    Hold Space when the patrol passes to cover the search.',
       s.solo?'Your partner searches during the green part.':second+'    Hold to search in green. Release during red.')
     const danger=v.value>2.15/3.6
     pill(c,danger?'Patrol approaching   ·   Take cover':'All clear   ·   Search the records',640,491,danger?red:ice)
@@ -345,7 +366,13 @@ export function paintOverlay(c,s,view,reduced){
   if(s.view==='intro')letterbox(c,s,reduced)
   if(s.view==='brief')briefing(c,s)
   if(s.view==='witness'||s.view==='solved')interview(c,s)
-  if(s.view==='puzzle')puzzle(c,s,view)
+  if(s.view==='puzzle'){
+    if(s.pair){
+      const seat=s.pair.indexOf(view.me)
+      puzzle(c,s,{...view,me:seat})
+      pill(c,(seat<0?'Watching   ·   ':'')+pairName(s.pair)+(seat<0?'    ·    Shift to return':'    ·    You are '+player(view.me)),640,89,seat<0?cream:seat?warm:ice)
+    }else puzzle(c,s,view)
+  }
   if(s.view==='book'||s.view==='proof')dossier(c,s,view)
   if(s.view==='evidence')reveal(c,s)
   if(s.view==='wrong'){

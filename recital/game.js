@@ -4,6 +4,7 @@ import {clamp,rng} from '../lib/kit.js'
 import {files} from './files.js'
 export {draw} from './hud.js'
 export const fileCount=files.length
+export const walkSpeed=4.05
 
 export const meta={
   id:'recital',title:'Open House',genre:'Adventure',color:'#e2b979',firstPerson:true,
@@ -19,30 +20,51 @@ export const roomAt=p=>(p.z>=0?3:0)+(p.x< -6?0:p.x<6?1:2)
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const desks=rooms.map((_,i)=>({x:cx(i),z:cz(i)-2.45,room:i,index:i})).concat({x:0,z:9.6,room:4,index:6})
 export const closets=rooms.map((_,i)=>({x:cx(i)+3.9,z:cz(i)+3.9,room:i,hide:true,index:i}))
+// Under the sconce beside each interior doorway. Route to the open floor
+// in front of the switch, since the wall itself is outside walkable space.
+export const stations=desks.concat(rooms.map((_,room)=>{
+  const side=room%3===0?1:-1,z=cz(room)-2.4
+  return {x:cx(room)+side*5.72,z,room,index:7+room,side,approach:{x:cx(room)+side*4.14,z}}
+}))
+export const colors=['#9ef4d6','#ffd28d','#96cdff','#ff9a93','#d9afff','#cbef78','#ffabd8','#7be9f9']
 export const folder=s=>files[s.file]
-const per=s=>s.solo?1:2
+const per=s=>s.solo?1:s.p.length
+export const spares=s=>3+Math.ceil((s.p.length-2)/3)-s.damage
 const shuffle=(arr,r)=>{for(let j=arr.length-1;j>0;j--){const i=Math.floor(r()*(j+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
 const person=i=>({x:i?.76:-.76,z:7.05,pitch:0,yaw:0,step:0,moving:false,hidden:false,map:false,hint:'',hintTime:0,hold:0,spot:-1})
-export const jobs=s=>[[4],s.route.slice(0,2).filter(k=>!s.collected.includes(k)),[1],s.route.slice(2),[4],[6]][s.stage]
+export const jobs=s=>[[4],s.route.slice(0,2).filter(k=>!s.collected.includes(k)),[1],s.circuit||s.route.slice(2),[4],[6]][s.stage]
+export const role=i=>i===0?'Power':i===1?'Copy':'Relay'
+export const gathered=(p,q)=>!p.hidden&&dist(p,q)<=4
 export const objective=s=>[
   'Sign in at Reception',
   'Collect the two records',
   'Open the piano lock',
-  s.solo?'Clip the cable, then copy the last record':'Power the line and copy the last record',
+  s.solo?'Clip the cable, then copy the last record':s.circuit?'Hold all stations together':'Power the line and copy the last record',
   'File your report at Reception',
   'Meet at the front doors'
 ][s.stage]
-export function create(seed,solo){
+export function create(seed,solo,size=2){
   const rand=rng(seed),file=Math.floor(rand()*files.length)
   const route=shuffle([0,2,3,5],rand)
   const questions=files[file].questions.map(([q,...options])=>({q,options:shuffle(options,rand)}))
   const code=[2+Math.floor(rand()*3),1+Math.floor(rand()*4)]
+  const count=solo?2:clamp(size|0,2,8)
+  const p=Array.from({length:count},(_,i)=>person(i))
+  if(count>2){
+    const notes=rng(seed+127)
+    p.forEach((actor,i)=>{
+      actor.x=(i%2?1:-1)*(i%4<2?.76:2.28)
+      actor.z=i<4?7.05:5.87
+      if(i>=2)code.push(1+Math.floor(notes()*4))
+    })
+  }
   return {seed,file,solo,route,questions,code,score:0,t:0,clock:0,stage:0,view:'intro',
-    p:[person(0),person(1)],collected:[],old:[0,0],soundEvents:[],eventId:0,
+    p,collected:[],old:p.map(()=>0),soundEvents:[],eventId:0,
+    ...(count>2?{circuit:[route[2],route[3],...[route[0],route[1],4,1,route[2],route[3]].slice(0,count-2).map(n=>7+n)]}:{}),
     dark:false,night:0,danger:0,scare:0,scareNo:0,scareSide:1,
     shock:8+rand()*15,echo:3+rand()*4,beat:0,distress:0,damage:0,miss:0,
     ghost:{x:0,z:-4.7,step:0,moving:false,angle:0,mode:'away',timer:11+rand()*8,target:-1},
-    question:0,choices:[0,0],signed:[false,false],message:'',messageTime:0,
+    question:0,choices:p.map(()=>0),signed:p.map(()=>false),message:'',messageTime:0,
     pin:0,digit:1,playAt:0,played:0,blink:0,cable:0,copy:0,reading:-1,end:null}
 }
 function cue(s,kind,n=0,who=-1){
@@ -66,22 +88,28 @@ export function visible(p,q){
   }
   return true
 }
-export function nearby(p){
+export function nearby(p,s){
   const r=roomAt(p)
+  if(s?.stage===3&&s.circuit?.includes(7+r)&&dist(p,stations[7+r])<2.08)return stations[7+r]
   if(dist(p,closets[r])<2.6)return closets[r]
   if(r===4&&dist(p,desks[6])<1.98)return desks[6]
   if(dist(p,desks[r])<(r===1?3.25:2.65))return desks[r]
   return null
 }
-export function assignment(s,site){
+export function assignment(s,site,i){
   if(site.hide)return 'Hide in wardrobe'
+  if(s.circuit&&s.stage===3&&s.circuit.includes(site.index)){
+    const owner=s.circuit.indexOf(site.index)
+    return i===owner?['Hold to power line','Hold to copy record'][owner]||'Hold relay switch':'P'+(owner+1)+' · '+role(owner)
+  }
+  if(s.circuit&&s.collected.includes(site.index))return 'Read notes with Shift'
   if(!jobs(s).includes(site.index))return s.collected.includes(site.index)?'Read record':'Inspect'
   if(s.stage===3)return site.index===s.route[2]?(s.solo?'Clip cable':'Hold to power line'):'Hold to copy record'
   return ['Sign the register','Hold to collect','Open piano lock','','File report','Leave together'][s.stage]
 }
 function move(p,u,dt){
   if(u.look){p.yaw=u.look[0];p.pitch=u.look[1]}
-  const x=p.x,z=p.z,c=Math.cos(p.yaw),sn=Math.sin(p.yaw),speed=dt*(p.map?1.65:4.05)/Math.max(1,Math.hypot(u.x,u.y))
+  const x=p.x,z=p.z,c=Math.cos(p.yaw),sn=Math.sin(p.yaw),speed=dt*(p.map?1.65:walkSpeed)/Math.max(1,Math.hypot(u.x,u.y))
   const nx=x+speed*(u.x*c-u.y*sn),nz=z+speed*(u.y*c+u.x*sn)
   if(walkable(nx,z))p.x=nx
   if(walkable(p.x,nz))p.z=nz
@@ -122,7 +150,7 @@ function haunt(s,dt){
     if(g.timer<=0){
       // Begin out of sight. Movement and working machinery attract attention.
       const roomsByDistance=[0,1,2,3,4,5].sort((a,b)=>Math.min(...people.map(p=>dist(p,center(b))))-Math.min(...people.map(p=>dist(p,center(a)))))
-      const at=center(roomsByDistance[Math.floor(rnd()*2)])
+      const at=center(roomsByDistance[s.circuit?0:Math.floor(rnd()*2)])
       g.x=at.x;g.z=at.z;g.timer=10+rnd()*6;g.mode='search';g.target=-1
       s.beat++;cue(s,'door')
     }
@@ -142,7 +170,8 @@ function haunt(s,dt){
     const target=people[g.target]||people[0],point=waypoint(g,target)
     const d=dist(point,g),close=Math.min(...people.map(p=>dist(p,g)))
     s.danger=clamp(1-close/13,0,1)
-    const step=Math.min(d,(g.mode==='pass'?2:close<5?2.06:2.9)*dt)
+    const pace=1-.025*Math.max(0,people.length-2)
+    const step=Math.min(d,(g.mode==='pass'?2:close<5?2.06:2.9)*dt*pace)
     g.moving=d>.9||g.mode!=='pass'&&d>.1
     if(g.moving&&d>.001){
       g.angle=Math.atan2(point.x-g.x,point.z-g.z)
@@ -167,7 +196,7 @@ function piano(s,u,dt){
     s.played++;s.playAt=s.clock+.62;s.blink=.24
   }
   if(s.clock<.32)return
-  if(u.some(k=>k.bp)){playNotes(s);return}
+  if(s.circuit?key.bp:u.some(k=>k.bp)){playNotes(s);return}
   const d=key.x||key.y
   if(d&&s.old[i]!==d){s.digit=1+(s.digit-1+4+d)%4;cue(s,'tape')}
   if(key.ap&&s.played===s.code[s.pin]&&s.clock>s.playAt-.39){
@@ -175,10 +204,11 @@ function piano(s,u,dt){
       cue(s,'error');tell(s,'Wrong dial. Count the notes as they play again.',2.5)
       s.miss++;playNotes(s);return
     }
-    cue(s,'success');s.pin++;s.score+=250
-    if(s.pin===2){
+    cue(s,'success');s.pin++
+    s.score+=Math.floor(500*s.pin/s.code.length)-Math.floor(500*(s.pin-1)/s.code.length)
+    if(s.pin===s.code.length){
       s.stage=3;change(s,'walk')
-      tell(s,s.solo?'Clip the power cable, then copy the last record.':'Split up. One person powers the line. The other copies the last record.',5)
+      tell(s,s.solo?'Clip the power cable, then copy the last record.':s.circuit?'Split up. Each player must hold Space at their marked station.':'Split up. One person powers the line. The other copies the last record.',5)
       if(!s.scareNo)s.shock=Math.min(s.shock,1.5+rng(s.seed+17)()*5)
     }else{s.clock=0;s.digit=1;playNotes(s);s.messageTime=0}
   }
@@ -189,14 +219,14 @@ function report(s,u){
   const entry=s.questions[s.question],answer=folder(s).questions[s.question][1]
   for(let i=0;i<per(s);i++){
     const d=u[i].x||u[i].y
-    if(d&&d!==s.old[i]){s.choices[i]=(s.choices[i]+d+3)%3;s.signed[i]=false;cue(s,'tape')}
-    if(u[i].ap){s.signed[i]=!s.signed[i];cue(s,'tape')}
+    if(d&&d!==s.old[i]){s.choices[i]=(s.choices[i]+d+3)%3;s.signed[i]=false;cue(s,'tape',0,s.circuit?i:-1)}
+    if(u[i].ap){s.signed[i]=!s.signed[i];cue(s,'tape',0,s.circuit?i:-1)}
   }
-  if(!s.signed[0]||(!s.solo&&!s.signed[1]))return
-  s.signed=[false,false]
-  if(!s.solo&&s.choices[0]!==s.choices[1]){tell(s,'You picked different answers. Agree on one and sign again.');return}
+  if(!s.signed[0]||(!s.solo&&!s.signed.every(Boolean)))return
+  s.signed.fill(false)
+  if(!s.solo&&s.choices.some(n=>n!==s.choices[0])){tell(s,'You picked different answers. Agree on one and sign again.');return}
   if(entry.options[s.choices[0]]!==answer){s.miss++;cue(s,'error');tell(s,'Check your notes. That answer doesn’t fit.');return}
-  s.score+=400;s.question++;s.choices=[0,0];s.messageTime=0
+  s.score+=400;s.question++;s.choices.fill(0);s.messageTime=0
   cue(s,'success')
   if(s.question===2){s.stage=5;change(s,'walk');tell(s,'Report filed. Get to the front doors together.',4);s.ghost.timer=Math.min(1.3,s.ghost.timer)}
   else s.clock=0
@@ -210,23 +240,26 @@ function explore(s,u,dt){
     const p=s.p[i],key=u[i]
     p.hintTime=Math.max(0,p.hintTime-dt);p.map=key.b
     if(p.hidden){
-      if(key.ap){p.hidden=false;cue(s,'emerge')}
+      if(key.ap){p.hidden=false;cue(s,'emerge',0,s.circuit?i:-1)}
       continue
     }
     move(p,key,dt)
-    const q=nearby(p)
+    const q=nearby(p,s)
     if(!q||q.hide||q.index!==p.spot||!key.a)p.hold=0
     if(!q){if(key.ap)hint(p,'Hold Shift to see the floor plan.');continue}
     const k=q.index
     if(q.hide){
-      if(key.ap){p.hidden=true;p.moving=false;p.hold=0;cue(s,'hide')}
+      if(key.ap){p.hidden=true;p.moving=false;p.hold=0;cue(s,'hide',0,s.circuit?i:-1)}
       continue
     }
     p.spot=k
     if(!key.a&&!key.ap)continue
     if(!jobs(s).includes(k)){
       if(key.ap){
-        if(s.collected.includes(k)){read(s,k);return}
+        if(s.collected.includes(k)){
+          if(s.circuit){hint(p,'Hold Shift to read your notes.');continue}
+          read(s,k);return
+        }
         hint(p,k===6?'Finish the report before leaving.':'Nothing to log here yet. Hold Shift for your map.')
       }
       continue
@@ -241,13 +274,20 @@ function explore(s,u,dt){
       if(p.hold>=1.28){read(s,k);return}
     }else if(s.stage===2||s.stage===5){
       if(!key.ap)continue
-      if(!s.solo&&(s.p[1-i].hidden||dist(s.p[1-i],q)>4)){
-        tell(s,'Meet your partner at the '+labels[k].toLowerCase()+'.',2.7);return
+      if(!s.solo&&!s.p.every(person=>gathered(person,q))){
+        tell(s,(s.circuit?'Gather everyone at the ':'Meet your partner at the ')+labels[k].toLowerCase()+'.',2.7)
+        if(s.circuit)continue
+        return
       }
       if(k===1){change(s,'piano');playNotes(s)}
       else{change(s,'result');s.score+=Math.max(150,800-s.miss*75-s.damage*85);cue(s,'success')}
       return
     }else if(s.stage===3){
+      if(s.circuit){
+        p.hold=Number(k===s.circuit[i]&&key.a)
+        if(key.ap&&p.hold)cue(s,'power',0,i)
+        continue
+      }
       if(k===s.route[2]){
         p.hold=1;s.cable=s.solo?35:.52
         if(key.ap)cue(s,'power')
@@ -259,6 +299,16 @@ function explore(s,u,dt){
       }
     }else if(s.stage===4&&key.ap){change(s,'report');return}
   }
+  if(s.stage===3&&s.circuit){
+    // Resolve every switch after movement, once per tick regardless of
+    // player order. Only the operator at the recorder can advance the copy.
+    s.cable=Number(s.p.every((p,i)=>i===1||p.hold>0))
+    writing=s.p[1].hold>0
+    if(writing&&s.cable){
+      s.copy=clamp(s.copy+dt/3.6,0,1)
+      if(s.copy===1)read(s,s.route[3])
+    }
+  }
   if(!writing&&s.stage===3)s.copy=Math.max(0,s.copy-.07*dt)
 }
 export function update(s,input,dt){
@@ -269,8 +319,8 @@ export function update(s,input,dt){
   if(s.scare>0){
     s.scare=Math.max(0,s.scare-dt)
     if(!s.scare){
-      if(s.damage>=3)s.end={win:false,title:'Signal lost',detail:'You left three damaged reels at Harrow. Use a wardrobe when the footsteps get close.'}
-      else if(s.distress)tell(s,'Hide in a wardrobe when footsteps get close. '+(3-s.damage)+' spare reel'+(s.damage===2?'':'s')+' left.',4)
+      if(spares(s)<=0)s.end={win:false,title:'Signal lost',detail:'You left '+(s.circuit?s.damage:'three')+' damaged reels at Harrow. Use a wardrobe when the footsteps get close.'}
+      else if(s.distress)tell(s,'Hide in a wardrobe when footsteps get close. '+spares(s)+' spare reel'+(spares(s)===1?'':'s')+' left.',4)
     }
   }else if(s.view==='intro'){
     if(s.clock>.5&&go){change(s,'walk');cue(s,'tape')}

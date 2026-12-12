@@ -14,7 +14,8 @@ function layer(parent,cls){
   parent.append(el)
   return el
 }
-export function createWorld(frame,seed,duo){
+export const pilotColors=['#62f3ff','#ff8496','#a0ffa4','#ffcc75','#c8a4ff','#ff9fe4','#9ebaff','#e3ff79']
+export function createWorld(frame,seed,count){
   let dead=false,world,request=-1,backdrop=-1,sky,previous,launch=null
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const vista=layer(frame,'vista')
@@ -38,11 +39,15 @@ export function createWorld(frame,seed,duo){
   }
   change(0)
   const standby=layer(frame,'standby')
-  const pilots=Array.from({length:duo?2:1},(_,i)=>{
+  const pilots=Array.from({length:count},(_,i)=>{
     const craft=layer(standby,'pixel-ship')
     craft.style.backgroundImage='url("'+flight('ship')+'")'
     const jet=layer(craft,'pixel-jet')
     if(i)craft.classList.add('dc-wingman')
+    if(count>2){
+      craft.style.filter='hue-rotate('+[0,-43,76,17,-97,-67,-141,43][i]+'deg)'
+      craft.style.animationDelay=(-i*.45)+'s'
+    }
     return {craft,jet}
   })
   const flames=Array.from({length:4},(_,i)=>'url("'+flight('plume'+i)+'")')
@@ -53,7 +58,7 @@ export function createWorld(frame,seed,duo){
   }
   import('three').then(T=>{
     if(dead)return
-    world=build(T,frame,seed,duo,reduced,fallback)
+    world=build(T,frame,seed,count,reduced,fallback)
     if(launch)world.boost(...launch)
     frame.classList.add('dc-rendered')
   }).catch(fallback)
@@ -136,7 +141,8 @@ const cockpitFragment=`
     gl_FragColor=vec4(col,1.);
   }
 `
-function build(T,frame,seed,duo,reduced,lost){
+function build(T,frame,seed,count,reduced,lost){
+  const duo=count>1, fleet=count>2
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const canvas=document.createElement('canvas')
   const context=canvas.getContext('webgl2',{antialias:true,alpha:true,powerPreference:'high-performance'})
@@ -256,7 +262,7 @@ function build(T,frame,seed,duo,reduced,lost){
   }
   function craft(i){
     const ship=group(scene),frame=group(ship)
-    const tint=i?0xff2857:0x02cfee,flare=i?0xff645a:0x2adcff
+    const tint=i>1?pilotColors[i]:i?0xff2857:0x02cfee,flare=i>1?tint:i?0xff645a:0x2adcff
     const white=paint(0xe1e3ed,38),accent=paint(tint),dark=paint(0x171932,29)
     const metal=paint(0x525e83,46),light=basic(flare),gold=paint(0xf8a942),hot=basic(0xfff8eb)
     const glass=new T.ShaderMaterial({uniforms:{sun},vertexShader:cockpitVertex,fragmentShader:cockpitFragment})
@@ -326,7 +332,7 @@ function build(T,frame,seed,duo,reduced,lost){
     wave.visible=false
     return {ship,trails,wave,surge:0,points:0}
   }
-  const pilots=duo?[craft(0),craft(1)]:[craft(0)]
+  const pilots=Array.from({length:count},(_,i)=>craft(i))
   let width=0,height=0,menu=1,boost=0,t=0,travel=0,impact=20,landscape=-2,reveal=0
   const span=2*Math.tan(camera.fov*Math.PI/360)
   function resize(){
@@ -400,23 +406,26 @@ function build(T,frame,seed,duo,reduced,lost){
         }
       }
       coord.needsUpdate=true
+      const average=pilots.reduce((sum,p)=>sum+p.points,0)/count
+      const columns=count>4?Math.ceil(count/2):count
       pilots.forEach((p,i)=>{
-        const sign=i?1:-1
-        const diff=duo?(p.points-pilots[1-i].points)/400:p.points/900
+        const lane=i%columns-((i<columns?columns:count-columns)-1)/2
+        const sign=fleet?Math.sign(lane):i?1:-1
+        const diff=fleet?(p.points-average)/800:duo?(p.points-pilots[1-i].points)/400:p.points/900
         const force=p.surge*Math.sin(Math.min(1,impact*2.3)*Math.PI*.5)*Math.exp(-1.36*Math.max(0,impact-.48))
         const away=diff*.26+force*.49
         const depth=8+away*8
         const horizontal=(mobile?.231:.226)-(mobile?.016:.101)*menu
-        const side=duo?sign:mobile?-.43:-.69
+        const side=fleet?lane*3.6/columns:duo?sign:mobile?-.43:-.69
         const x=cx+(1-away)*side*horizontal+.014*Math.sin(t*.75+2*i)
         const idleY=mobile?.522:short?.528:.562
         const menuY=mobile?(short?.411:.447):.641
         const y=idleY+(menuY-idleY)*menu+.019*Math.sin(t*1.42+1.8*i)+
-          (duo?sign:.4)*.045*menu-away*.161-reveal*(mobile?.043:.056)
+          (fleet?(count>4?(i<columns?-1:1)*.068:0):(duo?sign:.4)*.045*menu)-away*.161-reveal*(mobile?.043:.056)
         p.ship.position.set((x-.5)*span*ratio*depth,(.5-y)*span*depth,-depth)
         const cap=(duo?.76:1.02)-(mobile?0:duo?.32:.43)*menu
         const size=Math.min((mobile?.67:.752)+menu*.12+(duo?0:.171),ratio*cap)
-        p.ship.scale.setScalar(size)
+        p.ship.scale.setScalar(fleet?Math.min(.49,size*2.08/columns):size)
         temp.set(screenX*63,screenY*63+11,-63)
         p.ship.lookAt(temp)
         p.ship.rotateY(Math.PI)

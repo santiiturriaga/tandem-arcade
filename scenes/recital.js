@@ -2,22 +2,99 @@ import * as T from 'three'
 import {clamp} from '../lib/kit.js'
 import {music} from '../lib/audio.js'
 import {createActor} from '../mystery/world/cast.js'
+import {bodyRig,group,tone} from '../mystery/world/castKit.js'
 import {buildHouse} from '../recital/house.js'
 import {createVisitor} from '../recital/visitor.js'
 import {createSound} from '../recital/sound.js'
 import {drawWalk,overlay} from '../recital/hud.js'
-import {dist,closets,roomAt,visible} from '../recital/game.js'
+import {dist,closets,roomAt,visible,colors,stations} from '../recital/game.js'
 
 const {sin,cos}=Math
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 function cut(cam,x,y,z,tx,ty,tz,fov){
   cam.position.set(x,y,z);cam.lookAt(tx,ty,tz);cam.fov=fov
 }
+// A single rigid-joint mesh per technician, including the cap and face.
+// All seven remote players share a tiny cloth swatch and one shader.
+function technician(i,swatch){
+  const root=new T.Group(),rig=group(root),trunk=group(rig)
+  rig.scale.set(.001,.00098+.000012*(i%5),.001)
+  const dye=colors[i],cloth=tone(dye,.34),ink='#252432',trim='#ffdb91'
+  const skin=['#e2a16f','#995433','#f4bc92','#b86a44'][i%4]
+  const {batch:b,joint,finish}=bodyRig(rig,trunk,swatch,{cloth,skin})
+  b.body([[815,156,116],[883,176,120],[1040,142,104],[1250,181,129],[1370,209,108],[1430,120,86],[1460,55,54]],cloth,14)
+  b.body([[1010,150,114],[1052,152,116]],ink,14)
+  b.body([[1300,197,133],[1325,202,133]],dye,14)
+  b.gem(0,1440,0,70,116,65,skin)
+  b.gem(0,1590,0,114,158,122,skin,14,10)
+  b.gem(0,1616,-47,124,144,104,ink,12,8)
+  b.gem(0,1708,0,141,91,155,cloth,14,6)
+  b.gem(0,1671,111,137,15,98,dye,12,4)
+  b.gem(0,1710,151,28,24,6,trim)
+  b.gem(0,1588,122,16,28,14,skin)
+  b.gem(0,1532,113,28,4,6,'#6b3530')
+  const limbs=[]
+  for(const side of [-1,1]){
+    b.gem(43*side,1618,110,12,8,7,ink)
+    b.gem(43*side,1641,108,27,5,7,ink)
+    b.gem(110*side,1592,0,16,35,21,skin)
+  }
+  for(const side of [-1,1]){
+    const arm=joint(trunk,side*205,1360,0)
+    b.body([[-560,39,40,50],[-320,53,55,0],[-180,57,60],[0,64,77],[50,36,45],[58,4,5]],cloth,10)
+    b.body([[-558,43,47,50],[-514,45,49,43]],dye,10)
+    b.gem(0,-600,58,41,81,45,skin)
+    const hip=joint(null,side*86,892,0)
+    b.body([[-432,59,65],[-322,68,75],[-94,82,88],[33,73,80]],ink,10)
+    const knee=joint(hip,0,-410,0)
+    b.body([[-432,50,57],[-171,65,72],[22,60,68]],ink,10)
+    b.gem(0,-426,49,66,56,130,'#15151e',10,5)
+    limbs.push({arm,hip,knee,side})
+  }
+  const pose=finish()
+  return {root,animate(t,phase,moving){
+    const swing=moving?sin(phase):0
+    trunk.position.y=3*sin(t*2+i)-22*swing*swing
+    trunk.rotation.y=.085*swing+.03*sin(t+i)
+    for(const {arm,hip,knee,side} of limbs){
+      arm.rotation.set(side*.34*swing-.1,0,side*.08)
+      knee.rotation.x=moving?.48*Math.max(0,side*cos(phase)):.03
+      hip.rotation.x=-side*.37*swing-.5*knee.rotation.x
+    }
+    pose()
+  }}
+}
+function switches(scene,circuit){
+  if(!circuit)return []
+  const box=new T.BoxGeometry(),brass=new T.MeshStandardMaterial({color:0xbd9051}),base=new T.MeshStandardMaterial({color:0x26212b})
+  return circuit.slice(2).map((k,n)=>{
+    const q=stations[k],root=group(scene,q.x,1.61,q.z)
+    root.rotation.y=-q.side*Math.PI/2
+    function part(w,h,d,y,z,material){
+      const m=new T.Mesh(box,material)
+      m.scale.set(w,h,d);m.position.set(0,y,z);root.add(m)
+      return m
+    }
+    part(.4,.6,.17,0,-.12,brass)
+    part(.35,.55,.1,0,-.025,base)
+    const lamp=new T.MeshBasicMaterial({color:colors[n+2]})
+    part(.23,.065,.05,.17,.035,lamp)
+    const lever=part(.18,.086,.23,-.07,.126,brass)
+    return s=>{
+      root.visible=s.view==='walk'&&s.stage===3
+      const on=s.p[n+2].hold>0
+      lever.rotation.x=on?.63:-.63
+      lamp.color.set(on?'#ffffff':colors[n+2])
+    }
+  })
+}
 export function createScene(_T,renderer,initial){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(67,16/9,.036,62)
   const hall=buildHouse(scene),visitor=createVisitor(),mask=new T.Scene()
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-  const techs=initial.solo?[]:[createActor(8),createActor(9)]
+  const panels=switches(scene,initial.circuit)
+  const techs=initial.solo||initial.circuit?[]:[createActor(8),createActor(9)]
+  let swatch
   for(const body of techs)scene.add(body.root)
   scene.add(visitor.root)
   const torch=new T.SpotLight(0xffecd0,0,18,.54,.78,1.28)
@@ -35,11 +112,21 @@ export function createScene(_T,renderer,initial){
     const dark=s.dark?smooth(s.night*1.8):0
     const flicker=reduced||!dark?0:Math.max(.73*(1-smooth(s.night*1.6)),.47*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48)))
     hall.update(s.t,dark,flicker,fast)
+    if(s.circuit&&!swatch){
+      swatch=new T.DataTexture(new Uint8Array([204,204,204,255]),1,1)
+      swatch.needsUpdate=true
+      for(let i=0;i<s.p.length;i++)if(i!==view.me){
+        techs[i]=technician(i,swatch)
+        scene.add(techs[i].root)
+      }
+    }
+    for(const panel of panels)panel(s)
     for(const [i,body] of techs.entries()){
+      if(!body)continue
       const p=s.p[i]
       body.root.position.set(p.x,0,p.z)
       body.root.rotation.y=Math.PI-p.yaw
-      body.animate(s.t,p.step,p.moving,false)
+      if(!s.scare&&s.view==='walk'&&!p.hidden&&(split||view.me!==i))body.animate(s.t,p.step,p.moving,false)
     }
     if(s.scare){
       // A single scene cuts across both local views. Do not use network
@@ -84,7 +171,8 @@ export function createScene(_T,renderer,initial){
         cam.rotation.set(-.055,.42+.28*Math.sin(yaw),0,'YXZ');cam.fov=67
       }else{
         const move=p.moving&&!reduced
-        cam.position.set(p.x,1.61+(move?.018*sin(2*p.step):0),p.z)
+        const eye=who===view.me&&s.view==='walk'&&view.position||p
+        cam.position.set(eye.x,1.61+(move?.018*sin(2*p.step):0),eye.z)
         cam.rotation.set(pitch,-yaw,move?.003*sin(p.step):0,'YXZ')
         cam.fov=split?74:66
       }
@@ -94,8 +182,8 @@ export function createScene(_T,renderer,initial){
       torch.intensity=dark*(p.hidden?.3:13.8)*(1-.44*flicker)
       fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.45:1.3)
       visitor.root.visible=s.view==='walk'&&g.mode!=='away'&&visible(cam.position,g)
-      for(const [j,body] of techs.entries())
-        body.root.visible=who!==j&&!s.p[j].hidden&&s.view==='walk'&&dist(p,s.p[j])>.46
+      for(const [j,body] of techs.entries())if(body)
+        body.root.visible=who!==j&&!s.p[j].hidden&&s.view==='walk'&&dist(p,s.p[j])>.46&&(!s.circuit||visible(cam.position,s.p[j]))
       const start=Math.floor(i*W/frames),width=Math.floor((i+1)*W/frames)-start
       renderer.setViewport(start,0,width,H)
       if(split)renderer.setScissor(start,0,width,H)

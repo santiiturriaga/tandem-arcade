@@ -356,6 +356,7 @@ export function createSound(ctx,master){
   function cue(event,me,t){
     const {who,n,kind}=event
     const local=who===me||who===-1
+    if(!local)return
     switch(kind){
       case 'note':
         if(local&&keys[n]!==undefined){
@@ -441,7 +442,8 @@ export function createSound(ctx,master){
             footstep(t,step,true,weight*(hidden?.85:1),0)
           }else if(!actor.hidden){
             const other=i===me?null:bearing(p,actor.x,actor.z)
-            footstep(t,step,false,other?.67/(1+.39*other.d):.85,other?other.side*.74:(step%2?.16:-.16))
+            if(!other||!s.circuit||other.d<9)
+              footstep(t,step,false,other?(s.circuit?.33:.67)/(1+.39*other.d):.85,other?other.side*.74:(step%2?.16:-.16))
           }
         }
         previousSteps[i]=step

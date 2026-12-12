@@ -1,5 +1,6 @@
 import {upstairs,wingName} from './study.js'
 import {zone} from './floor.js'
+import {colors as partyColors,player} from './group.js'
 import {fileNumber} from './cases.js'
 // Painted once per page size. Even the paper flecks are seeded so the pages
 // stay still when the player leafs through the statements.
@@ -167,7 +168,7 @@ function choices(c,s,view,proof){
   const {file}=facts(s)
   const candidate=proof?s.proof:s.chosen
   const colors=badges
-  const count=s.solo?1:2,span=1080/s.cast.length
+  const count=s.solo?1:s.p.length,span=1080/s.cast.length
   rect(c,0,0,1280,720,'#06070dde')
   type(c,proof?'02    /    THE CONTRADICTION':'01    /    THE SUSPECT',640,65,16,gold,'center')
   serif(c,proof?'What gives the lie away?':'Which guest lied?',640,111,43,cream,'center')
@@ -201,6 +202,20 @@ function choices(c,s,view,proof){
     const current=names[s.cast[focus]]
     const words=current+'    “'+testimony(s,focus)+'”'
     letter(c,words,640,583,16,cream,400,'center','Georgia')
+  }
+  if(count>2){
+    const width=1080/count
+    for(let n=0;n<count;n++){
+      const x=100+width*(n+.5)
+      const text=proof?'ABC'[candidate[n]]:names[s.cast[candidate[n]]].split(' ')[0]
+      rect(c,x-width/2+3,605,width-6,35,partyColors[n],5)
+      letter(c,player(n)+'  '+text+(s.agree[n]?' ✓':''),x,623,16,ink,800,'center')
+      if(view.me===n)rect(c,x-23,644,46,3,cream)
+    }
+    hint(c,s.flash?'Votes differed. Agree on one answer and confirm again.':
+      'You are '+player(view.me)+'     ·     '+s.agree.filter(Boolean).length+' / '+count+' confirmed     ·     Everyone must agree',669,gold)
+    hint(c,'← →   Choose     ·     Space   Confirm     ·     Shift   Review notes',698)
+    return
   }
   for(let n=0;n<count;n++){
     const x=proof?979+n*79:100+span*(candidate[n]+.5)+(s.solo?-35:n?4:-74),y=proof?375+73*candidate[n]:180+(265-span)*.48+span+91

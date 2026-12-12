@@ -1,9 +1,9 @@
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {makeSky,hud,tether,laser,debris,glow} from '../games/starhold.js'
+import {makeSky,hud,drawLink,colors,laser,debris,glow} from '../games/starhold.js'
 import {rng,TAU,circle,rect} from '../lib/kit.js'
 
 let sky
-export function createScene(T,renderer){
+export function createScene(T,renderer,initial){
   const scene=new T.Scene(),random=rng(50122)
   const camera=new T.PerspectiveCamera(36,16/9,1,4500)
   const focal=360/Math.tan(Math.PI*.1)
@@ -83,7 +83,7 @@ export function createScene(T,renderer){
       box(114*Math.cos(r),114*Math.sin(r),-14,5,14,4,i%2?silver:blue,1,r)
     }
   })
-  const craftColors=[0x44f4ff,0xff6589]
+  const craftColors=[0x44f4ff,0xff6589,...colors.slice(2,initial?.pilots?.length)]
   const pilots=craftColors.map((tone,i)=>build(scene,({part,box,foil})=>{
     for(const j of [-1,1]){
       const wing=(a,z,h,c,l=0)=>foil(a.map(([x,y])=>[x,y*j]),z,h,c,l)
@@ -162,6 +162,7 @@ export function createScene(T,renderer){
     enemies.forEach((b,j)=>{for(let i=used[j];i<b.all.length;i++)b.all[i].visible=false})
     pilots.forEach((m,i)=>{
       const p=s.pilots[i]
+      if(!p){m.visible=false;return}
       m.rotation.set(.3*Math.sin(p.angle)+p.vy*.00095,-.21,-p.angle,'ZXY')
       m.position.set(p.x-640,360-p.y,0)
       m.visible=!p.inv||Math.sin(t*29)>-.45
@@ -173,13 +174,12 @@ export function createScene(T,renderer){
       if(e.k>=2){
         const y=e.y-(e.k===2?36:88),w=e.k===2?53:149
         rect(c,e.x-w/2,y,w,5,'#1a102a',3)
-        rect(c,e.x-w/2,y,w*e.h/(e.k===2?10:94),5,'#ff7255',3)
+        rect(c,e.x-w/2,y,w*e.h/(e.maxHp||(e.k===2?10:94)),5,'#ff7255',3)
       }
     }
-    const [p,q]=s.pilots
-    if(s.link)tether(c,p,q,t)
+    drawLink(c,s)
     s.pilots.forEach((p,i)=>{
-      const tone=i?'#ff719b':'#6af9ff'
+      const tone=i>1?colors[i]:i?'#ff719b':'#6af9ff'
       c.save();c.translate(p.x,p.y);c.rotate(p.angle)
       for(const y of [-8,8]){
         glow(c,-24,y,16,tone+'b0')
@@ -195,7 +195,7 @@ export function createScene(T,renderer){
     }
     for(const [x,y,at,k,z] of s.sparks)debris(c,x,y,t-at,k,z)
     if(s.hurt){c.lineWidth=12;c.strokeStyle='#ff5266';c.globalAlpha=s.hurt*1.7;c.strokeRect(0,0,1280,720);c.globalAlpha=1}
-    hud(c,s)
+    hud(c,s,view)
   }
   return {scene,draw,dispose(){for(const e of enemies)e.proto.children.forEach(x=>x.geometry.dispose())}}
 }
