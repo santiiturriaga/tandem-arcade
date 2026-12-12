@@ -220,7 +220,7 @@ function galleryOverlay(c,s,view){
     const bars=s.solo?[640]:[324,956]
     bars.forEach((x,i)=>{
       const j=current[i],you=!view.local&&!s.solo&&i===view.me
-      const role=s.solo?'':(you?'YOU  ·  ':'')+'P'+(i+1)+'     '
+      const role=s.solo?'':(you?'YOU  ·  ':'')+'P'+((s.pair?.[i]??i)+1)+'     '
       const key=view.local&&i?'←  →':'A / D'
       label(c,role+(j<0?'Mirrors locked':key+'    Rotate mirror '+(j+1)),x,658,22,players[i])
     })
@@ -255,7 +255,7 @@ function mazeOverlay(c,s,view){
     const you=!view.local&&view.me===i
     rect(c,x-118,y-103,236,206,ink,8)
     line(c,x-101,y-102,x+101,y-102,col,2)
-    label(c,s.solo?key:(you?'YOU  ·  ':'')+'P'+(i+1)+'     '+key,x,y-70,20,col)
+    label(c,s.solo?key:(you?'YOU  ·  ':'')+'P'+((s.pair?.[i]??i)+1)+'     '+key,x,y-70,20,col)
     heading(c,i?'Tilt up & down':'Tilt left & right',x,y-25,23,'center')
     c.save();c.translate(x,y+40)
     if(i)c.rotate(PI/2)

@@ -5,8 +5,11 @@ import {venues,fileNumber} from './cases.js'
 import {layout,populate,shuffle,puzzleSetup,unlockNew} from './layout.js'
 import {accounts} from './statements.js'
 export {stations,methods} from './layout.js'
-import {detective,nearest,paired,takeStep,jump} from './floor.js'
+import {detective,nearest,paired,takeStep,jump,followUps} from './floor.js'
+import {groupWalk} from './group.js'
 export {nearest} from './floor.js'
+export {walkable} from './floor.js'
+export const walkSpeed=3.9
 export {draw} from './scene.js'
 
 export const meta={
@@ -83,7 +86,8 @@ export function evidence(s,i){
   if(i===3)return file.twist
   return file.record
 }
-export function create(seed,solo){
+export function create(seed,solo,size=2){
+  size=solo?2:clamp(Math.trunc(size),2,8)
   const pick=rng(seed),venue=seed%venues.length
   const caseNo=Math.floor(pick()*venues[venue].cases.length)
   const count=4+Math.floor(pick()*3),clues=5+Math.floor(pick()*2)
@@ -101,25 +105,27 @@ export function create(seed,solo){
     study:studyState(seed),cast,killer:parts.indexOf(0),parts,pins,reasons:shuffle([0,1,2],pick),
     ...layout(seed,count,clues),tasks:[...populate(pick,clues-1),6],
     talk:Array(count).fill(false),found:Array(clues).fill(false),pressed:Array(count).fill(false),
-    focus:0,press:false,examYaw:0,examTilt:0,proof:[0,0],failure:'',
-    p:[detective(0),detective(1)],
-    view:'intro',clock:0,page:0,owner:0,index:-1,attempts:0,agree:[false,false],
-    chosen:[0,0],wait:[0,0],clue:null,oldX:[0,0],flash:0
+    focus:0,press:false,examYaw:0,examTilt:0,proof:Array(size).fill(0),failure:'',
+    p:Array.from({length:size},(_,i)=>detective(i)),
+    ...(size>2?{panels:Array(size).fill(null),tables:{}}:{}),
+    view:'intro',clock:0,page:0,owner:0,index:-1,attempts:0,agree:Array(size).fill(false),
+    chosen:Array(size).fill(0),wait:Array(size).fill(0),clue:null,oldX:Array(size).fill(0),flash:0
   }
 }
-export const ready=s=>s.study.solved&&s.found.every(Boolean)&&s.talk.every(Boolean)
+export const ready=s=>s.study.solved&&s.found.every(Boolean)&&s.talk.every(Boolean)&&(!s.panels||!followUps(s))
 const change=(s,view,owner=s.owner,index=s.index)=>{
   s.view=view;s.owner=owner;s.index=index;s.clock=0;s.flash=0
   if(view==='evidence'){s.examYaw=0;s.examTilt=0}
   if(view==='witness'){s.press=false;s.focus=index}
 }
-function play(s){change(s,'walk');s.wait=[0,0]}
+function play(s){change(s,'walk');s.wait.fill(0)}
 function enter(s,i,index,fx){
   s.clue={...puzzleSetup(s,index),...setupMechanism(s,index)}
   change(s,'puzzle',i,index);fx('pop',.74)
 }
 function walk(s,inputs,dt,fx){
   s.age+=dt
+  if(s.panels)return groupWalk(s,inputs,dt,fx,{enter,puzzle,ready,change})
   studyTick(s,inputs,dt,fx)
   const count=s.solo?1:2
   for(let i=0;i<2;i++)takeStep(s,i,inputs[i],dt,fx)
@@ -195,7 +201,7 @@ function puzzle(s,u,dt,fx){
 }
 function book(s,u,fx){
   if(s.clock<.16)return
-  const count=s.solo?1:2
+  const count=s.solo?1:s.p.length
   for(let i=0;i<count;i++){
     const key=u[i],dir=key.x||key.y
     if(key.bp){play(s);return}
@@ -206,32 +212,32 @@ function book(s,u,fx){
     }
     if(key.ap){
       if(s.page!==2){
-        if(ready(s)){s.page=2;s.clock=0;s.agree=[false,false];fx('leaf');return}
+        if(ready(s)){s.page=2;s.clock=0;s.agree.fill(false);fx('leaf');return}
         s.page=1-s.page;fx('leaf');return
       }
       s.agree[i]=!s.agree[i];fx('pop',.9+i*.2)
     }
   }
-  if(s.page===2&&s.agree[0]&&(s.solo||s.agree[1])){
-    if(!s.solo&&s.chosen[0]!==s.chosen[1]){s.flash=2;s.agree=[false,false];return}
-    s.proof=[0,0];s.agree=[false,false]
+  if(s.page===2&&(s.solo?s.agree[0]:s.agree.every(Boolean))){
+    if(!s.solo&&s.chosen.some(n=>n!==s.chosen[0])){s.flash=2;s.agree.fill(false);return}
+    s.proof.fill(0);s.agree.fill(false)
     change(s,'proof');fx('leaf')
   }
 }
 function prove(s,u,fx){
   if(s.clock<.2)return
-  for(let i=0;i<(s.solo?1:2);i++){
+  for(let i=0;i<(s.solo?1:s.p.length);i++){
     const key=u[i],dir=key.x||key.y
-    if(key.bp){s.page=0;s.agree=[false,false];change(s,'book');return}
+    if(key.bp){s.page=0;s.agree.fill(false);change(s,'book');return}
     if(dir&&dir!==s.oldX[i]){
       s.proof[i]=(s.proof[i]+dir+3)%3
       s.agree[i]=false;fx('tick',1.13,.6)
     }
     if(key.ap){s.agree[i]=!s.agree[i];fx('pop',.86+i*.22)}
   }
-  if(!s.agree[0]||(!s.solo&&!s.agree[1]))return
-  s.agree=[false,false]
-  if(!s.solo&&s.proof[0]!==s.proof[1]){s.flash=2;return}
+  if(s.solo?!s.agree[0]:!s.agree.every(Boolean))return
+  s.agree.fill(false)
+  if(!s.solo&&s.proof.some(n=>n!==s.proof[0])){s.flash=2;return}
   if(s.chosen[0]===s.killer&&s.reasons[s.proof[0]]===0){
     s.score+=Math.max(300,900-200*s.attempts);change(s,'solved');fx('win')
   }else{
@@ -272,5 +278,5 @@ export function update(s,inputs,dt,fx){
     else if(s.view==='wrong'){s.page=1;change(s,'book')}
     else{play(s);fx('tick')}
   }
-  s.oldX=[u[0].x||u[0].y||0,u[1].x||u[1].y||0]
+  for(let i=0;i<s.p.length;i++)s.oldX[i]=u[i].x||u[i].y||0
 }

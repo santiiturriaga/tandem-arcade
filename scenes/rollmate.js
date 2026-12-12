@@ -1,9 +1,10 @@
 import {kit} from './shared/rollkit.js'
-import {center,width,surface,gap,hud,offset,LENGTH} from '../games/rollmate.js'
+import {center,width,surface,gap,hud,offset,LENGTH,colors} from '../games/rollmate.js'
 import {clamp,TAU,rng} from '../lib/kit.js'
 const {sin,cos,abs,min,max,floor,PI}=Math
 const ink=0x332246,cream=0xfff1ce,red=0xf94156,gold=0xffb522,white=0xfff9eb
-const fur=[0x29d5c9,0xff912e],trim=[0x088ba5,0xdf5622]
+const fur=[0x29d5c9,0xff912e,0xff66ab,0x8cd849,0xa280fc,0xffd524,0x50aaff,0xff5845]
+const trim=[0x088ba5,0xdf5622,0xc83871,0x488a43,0x6e46c0,0xda8813,0x2766b5,0xaa252c]
 const worlds=[
   {sky:'#27b5f0',haze:'#fff3c8',cloud:0xfff7e6,water:0x28c7d9,earth:0xc8724e,cap:0x92da43,leaf:0x0aac83,fruit:0xff7060,rail:0xff674f,road:[0xffbd7a,0xffce90,0xffd58d],rock:0x54bbb6},
   {sky:'#8376ec',haze:'#ffd5cc',cloud:0xffe7ed,water:0x6197e8,earth:0x7b579f,cap:0xf69edc,leaf:0x8450cd,fruit:0xff8ca7,rail:0x9258f4,road:[0xf9bcc0,0xffd1c6,0xffc8ca],rock:0xa080ce},
@@ -48,6 +49,10 @@ function road(T,s,p){
       const check=j>=LENGTH&&j<LENGTH+4
       band(-.9+.225*k,-.9+.225*(k+1),check?n?ink:cream:lip?n?0x5ef1d5:0x32d7ca:p.road[n])
     }
+    if(s.lanes&&j%3)for(let i=1;i<s.lanes.length;i++){
+      const x=2*i/s.lanes.length-1
+      band(x-.006,x+.006,cream,.025,.025)
+    }
     for(const sign of [-1,1]){
       band(.90*sign,.93*sign,0xfaae68)
       band(.93*sign,sign,abs(floor(j/2))%2?p.rail:cream,0,.07)
@@ -68,7 +73,7 @@ function road(T,s,p){
 }
 function roller(k,s,t){
   const {group,orb,puff,gleam}=k
-  const id=1-s.runner,coat=fur[id],accent=trim[id]
+  const id=s.roller??(1-s.runner),coat=fur[id],accent=trim[id]
   const recoil=s.land/.22,breath=sin(t*4)*.014
   const squash=1-recoil*.14+breath
   const blink=(t*1.13)%3.5<.105&&t>.2
@@ -236,7 +241,7 @@ function countryside(k,s,p,t){
   for(let j=floor((d-8)/13);j<(d+104)/13;j++){
     for(const sign of [-1,1]){
       const n=j*2+(sign>0?1:0),z=13*j+(sign>0?7:0)
-      const x=center(s,z)+sign*(14+2.35*sin(n*5.31)),r=4.6+1.51*cos(n*4.8)
+      const x=center(s,z)+sign*((s.lanes?width(s,z)+8:14)+2.35*sin(n*5.31)),r=4.6+1.51*cos(n*4.8)
       island(k,p,s,x,-2+sin(n*5)*3,-z,r,n,t)
       island(k,p,s,x+sign*18,-1+cos(n*2.3)*5,-z-11,r*1.52,n+6,t)
       if(n%4===1||n%6===2)balloon(k,x+sign*3,9+cos(n)*2,-z-9,2.48,n%2?red:0x0aa5bb,t)
@@ -305,7 +310,7 @@ function track(k,s,p,t){
       const z=end-1.4-n*2.3
       const angle=Math.atan(.046*(z-end+10))
       group(center(s,z),surface(s,z)+.062,-z,angle,0,0,()=>{
-        for(const side of [-1,1])box(side*1.28,0,0,3,.058,.53,cream,0,-side*.36)
+        for(const b of s.lanes||[{start:0}])for(const side of [-1,1])box(b.start+side*1.28,0,0,3,.058,.53,cream,0,-side*.36)
       })
     }
   }
@@ -350,15 +355,15 @@ function track(k,s,p,t){
     }
   }
 }
-function motion(k,s,t){
+function motion(k,s,t,track=s){
   const {puff,stamp,gleam,star,box}=k
   const d=s.distance
-  const angle=Math.atan(surface(s,d+.5)-surface(s,d-.5))
+  const angle=Math.atan(surface(track,d+.5)-surface(track,d-.5))
   if(!gap(d)){
-    const y=surface(s,d)+.058
+    const y=surface(track,d)+.058
     stamp(s.x,y,-d,1.67,1,1.76,0x723546,angle)
     stamp(s.x+.36,y,-d-.43,1.4,1,1.96,0x9f5735,angle)
-    stamp(s.x-1.48,y-1.35*Math.tan(angle),-d+1.35,.87,1,.83,0x6b313e,angle)
+    if(!s.pilot)stamp(s.x-1.48,y-1.35*Math.tan(angle),-d+1.35,.87,1,.83,0x6b313e,angle)
   }
   if(s.pop||s.magnet){
     for(let i=0;i<10;i++){
@@ -382,7 +387,7 @@ function motion(k,s,t){
 }
 export function createScene(T,renderer,initial){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,16/9,.1,162)
-  const k=kit(T,scene)
+  const k=kit(T,scene,!!initial?.lanes)
   const light=new T.DirectionalLight(0xfff5da,2.49)
   light.position.set(-7,11,5)
   const rim=new T.DirectionalLight(0xffebbf,1.82)
@@ -401,7 +406,20 @@ export function createScene(T,renderer,initial){
       scene.fog=new T.FogExp2(p.haze,.0159)
     }
     k.begin()
-    roller(k,s,t);runner(k,s,t);motion(k,s,t);track(k,s,p,t);countryside(k,s,p,t)
+    const me=v.me??0,mine=s.lanes?.[floor(me/2)]
+    if(mine){
+      for(const b of s.lanes){
+        roller(k,b,t)
+        if(!b.pilot)runner(k,b,t)
+        motion(k,b,t,s)
+      }
+      // Follow the local player with a chevron, including after lane swaps.
+      const marker=mine.x-(mine.runner===me?1.48:0)
+      for(const side of [-1,1])k.box(marker+side*.26,mine.y+3.65+.1*sin(t*5),-d+.45,.8,.24,.2,fur[me],0,0,.56*side)
+    }else{
+      roller(k,s,t);runner(k,s,t);motion(k,s,t)
+    }
+    track(k,s,p,t);countryside(k,s,p,t)
     k.finish()
     const h=surface(s,d),lift=max(0,s.y-h)
     const camY=(surface(s,d-3)+2*h+surface(s,d+3))*.25
@@ -413,7 +431,18 @@ export function createScene(T,renderer,initial){
     camera.rotation.y=-yaw
     camera.rotation.x=-.204-.037*lift+.013*clamp(surface(s,d+10)-h,-2.7,2.7)
     camera.rotation.z=-s.lean*.036
+    if(mine){
+      const depth=8.7+width(s,d)*1.13
+      camera.position.set(s.x,camY+depth*.57,-d+depth)
+      camera.rotation.set(-.334,0,0,'YXZ')
+    }
     renderer.render(scene,camera)
+    if(mine&&!v.cover){
+      const point=new T.Vector3(mine.x-(mine.runner===me?1.48:0),mine.y+4.45,-d+.45).project(camera)
+      const x=(point.x+1)*640,y=(1-point.y)*360
+      c.fillStyle='#1c2146ed';c.beginPath();c.roundRect(x-34,y-13,68,26,13);c.fill()
+      c.textAlign='center';c.textBaseline='middle';c.fillStyle=colors[me];c.font='800 16px Outfit, sans-serif';c.fillText('YOU',x,y)
+    }
     hud(c,s,v)
   }
   return {scene,draw}

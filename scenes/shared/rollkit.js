@@ -2,7 +2,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // A single instanced batch per silhouette. Parent transforms let a whole
 // character or a windmill blade move without creating individual scene nodes.
-export function kit(T,scene){
+export function kit(T,scene,pack=false){
   const star=new T.Shape()
   for(let j=0;j<10;j++){
     const a=j*Math.PI/5,r=j%2?.57:1
@@ -49,7 +49,7 @@ export function kit(T,scene){
     }
   }
   const kit={
-    group,orb:batch(new T.SphereGeometry(1,42,30),160),
+    group,orb:batch(pack?new T.SphereGeometry(1,24,16):new T.SphereGeometry(1,42,30),pack?320:160),
     puff:batch(new T.SphereGeometry(1,12,8),1700,matte),
     box:batch(new T.BoxGeometry(),950),
     soft:batch(new RoundedBoxGeometry(1,1,1,2,.19),180),
@@ -58,7 +58,7 @@ export function kit(T,scene){
     cyl:batch(new T.CylinderGeometry(1,1,1,14),550),
     cone:batch(new T.CylinderGeometry(.22,1,1,12),220),
     gleam:batch(new T.SphereGeometry(1,10,6),220,flat),
-    star:batch(starGeo,90),
+    star:batch(starGeo,pack?200:90),
     stamp:batch(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),240,shadow),
     begin(){for(const mesh of batches)mesh.count=0},
     finish(){

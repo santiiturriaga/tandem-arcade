@@ -2,13 +2,24 @@
 
 [Open Tandem](https://santiiturriaga.github.io/tandem-arcade/)
 
-A co-op arcade for two with 34 games. Scroll the cabinet or use the arrow keys. Select **Play now** to pick a mode. **All games** opens the searchable library with a 3D filter.
+A co-op arcade with 34 games for one to eight players. Scroll the cabinet or use the arrow keys. Select **Play now** to pick a mode. **All games** opens the searchable library with a 3D filter.
 
 - **Online** — Create a room and copy the invite. Your friend opens it and chooses Join room. Either player can suggest a game and the other confirms. Keep both tabs open, especially the host's. You can switch games without making another room.
 - **Shared keyboard** — Player 1 uses WASD, Space and Left Shift. Player 2 uses the arrows, Enter and slash. Deep Cut passes the keyboard between turns.
 - **Solo** — Each game includes either a companion or a one-player variant. Click or right-click for the two actions. Drag from a held click to steer. The arrow keys also work. A keyboard is best for precise moves and text answers.
 - **Pause** — Use the top-right button or Esc. Press F or the expand button for fullscreen. The browser can reserve Esc for leaving fullscreen.
 - **Saving** — Favorites, best scores, medals, solved cases and play counts use this browser's local storage. They do not sync between machines. Clearing site data will remove them.
+
+## Group parties
+
+Choose **Start an 8-player party** from a game or the Create room panel. Copy the link and open it once per person. Two people are enough to start. Anyone can suggest a game. Play begins after everyone currently in the party accepts. The first player hosts and needs to keep their tab open. Return to the arcade to add people between games. Losing a guest ends the current round. If the host leaves, reopen the link together.
+
+- **Murder Mystery** lets groups split up, question guests independently and work on different tables in pairs. Larger groups need more follow-up interviews. Everyone votes on the final accusation.
+- **Open House** adds workstations and lock dials as more players arrive. **Roll a Fat Friend** adds lanes, with one independent pilot for odd-sized groups.
+- **Starhold** adds enemy waves and a tougher boss. **Undertow** gives the crew six chests per diver. In **Deep Cut**, everyone answers at once and each different correct pick after the first earns a bonus.
+- The remaining 28 games use **Team Cup** for three or more. Pairs play the same challenge with live standings, and the last player in an odd group gets the solo helper. The cup ends when every pair finishes or after three minutes.
+
+Each computer adjusts its graphics separately. First-person movement, ship and diver steering and lateral rolling can respond locally before the host confirms the action. Final positions, interactions and results follow the shared simulation. Network delays can still cause corrections. Pause and choose **Graphics** for a lighter 3D pass on a slower device.
 
 ## Start with Murder Mystery
 
@@ -46,7 +57,7 @@ The 73 prompts have 3,719 curated answer entries across music, television, movie
 
 Twenty titles support real-time 3D. WebGL scenes load on demand. Murder Mystery and Open House need WebGL 2. The other titles have a fallback on browsers without it. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
 
-GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Room codes try WebRTC first. Shared party links and the fallback for restricted networks use an encrypted relay. To force a room code onto the same service, [relay mode](https://santiiturriaga.github.io/tandem-arcade/?relay=1) connects through the public EMQX or HiveMQ WebSocket brokers. Both peers should refresh before creating a new room. These free services have no availability guarantee. Peers and connection services can see network addresses, so share your code only with someone you trust. The room has two seats, no identity checks and no anti-cheat. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
+GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Room codes try WebRTC first. Shared party links and the fallback for restricted networks use an encrypted relay. To force a room code onto the same service, [relay mode](https://santiiturriaga.github.io/tandem-arcade/?relay=1) connects through the public EMQX or HiveMQ WebSocket brokers. Both peers should refresh before creating a new room. These free services have no availability guarantee. Peers and connection services can see network addresses, so share your code only with someone you trust. Room codes and standard party links have two seats. Group links have eight seats. No identity checks or anti-cheat are required. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
 
 ## Development
 
@@ -56,6 +67,7 @@ The browser tests require Python Playwright with Chromium. Start an HTTP server 
 
 ```sh
 python tests/browser.py
+python tests/group_first_person.py http://127.0.0.1:4381/
 python tests/rooms.py http://127.0.0.1:4381/ alibi undertow frost
 python tests/trivia.py http://127.0.0.1:4381/
 ```

@@ -1,5 +1,5 @@
 import { rng, circle, line, rect, label, glow, clamp, mix, TAU } from '../lib/kit.js'
-import { diveSignals } from '../games/undertow.js'
+import { diveSignals, suitColors, teamHud } from '../games/undertow.js'
 
 const { sin, cos, PI, abs, atan2, hypot, max, min, sqrt } = Math
 const aqua='#60faff', rose='#ff7c94', gold='#ffdb65', ink='#031326'
@@ -10,7 +10,8 @@ const interpolate=(x,a,b)=>a.map((n,i)=>mix(n,b[i],x))
 
 // The playing plane is z=0. The camera slides parallel to that plane with an
 // off-axis frustum so a strike still lands at exactly its simulation coordinate.
-export function createScene(T, renderer) {
+export function createScene(T, renderer, initial) {
+  const size=initial?.divers?.length??8
   const scene=new T.Scene(), cam=new T.PerspectiveCamera(360/PI*Math.atan(360/D),16/9,10,6400)
   cam.position.z=D
   const R=rng(859319), clock={value:0}, shapes=new Map(), colors=new Map()
@@ -584,7 +585,7 @@ export function createScene(T, renderer) {
     return b.geo()
   }
   const sharkGeo=sharkGeometry()
-  const sharks=[0,1].map(()=>{
+  const sharks=Array.from({length:Math.ceil((size-1)/3)+1},()=>{
     const root=group(),pivot=group(root),bend=surface(1)
     const shark=new T.Mesh(sharkGeo,bend)
     pivot.add(shark)
@@ -621,7 +622,8 @@ export function createScene(T, renderer) {
   }
   function diver(index){
     const root=group(), pivot=group(root), suit=group(pivot)
-    const c=index?0xff536e:0x09dff7, rim=index?0xffb5ac:0xbaffff, dark=index?0x982849:0x097aa4
+    const c=index>1?parseInt(suitColors[index].slice(1),16):index?0xff536e:0x09dff7
+    const rim=index>1?0xffffff:index?0xffb5ac:0xbaffff, dark=index>1?tint(c,.55):index?0x982849:0x097aa4
     const b=new Batch()
     b.orb([-9,-2,0],[23,14,14],rubber,0,14)
     b.orb([-10,-1,1],[19,13.2,14],dark,wet,13)
@@ -679,7 +681,7 @@ export function createScene(T, renderer) {
     beam(pivot,1,0,-21,161,127,c,.52,true)
     return {root,pivot,suit,lamp,legs}
   }
-  const divers=[diver(0),diver(1)]
+  const divers=Array.from({length:size},(_,i)=>diver(i))
 
   function lootGeometry(){
     const b=new Batch(),mahogany=0x8f351d, polished=0xffbd35
@@ -724,7 +726,7 @@ export function createScene(T, renderer) {
     }
     return {root,box}
   }
-  const chests=Array.from({length:4},()=>chest(scene,false))
+  const chests=Array.from({length:size*2},()=>chest(scene,false))
   for(const d of divers){
     d.bag=chest(d.pivot,true).root
     d.bag.scale.setScalar(.55)
@@ -802,7 +804,7 @@ export function createScene(T, renderer) {
   function draw(s,view,c){
     const t=s.t
     clock.value=t
-    const [a,b]=s.divers
+    const [a,b]=s.divers.length>2?[s.divers[view.me],s.divers[view.me]]:s.divers
     const ox=(a.x+b.x-1280)*.045+sin(t*.21)*8,oy=(426-a.y-b.y)*.04+cos(t*.33)*5
     cam.position.set(ox,oy,D)
     cam.setViewOffset(1280,720,-ox,oy,1280,720)
@@ -837,7 +839,10 @@ export function createScene(T, renderer) {
       bend.uniforms.beat.value=t*(rush?13:lock?8:4.5)+i*11
     })
     divers.forEach(({root,pivot,suit,lamp,legs,bag},i)=>{
-      const p=s.divers[i],d=p.d
+      const p=s.divers[i]
+      root.visible=!!p
+      if(!p)return
+      const d=p.d
       place(root,p.x,p.y+sin(t*3+i)*1.8,555+i*5)
       pivot.rotation.z=p.down?1.12:.03*sin(t*3+i)-d*clamp(p.vy*.0026,-.77,.77)
       suit.scale.x=d
@@ -850,13 +855,13 @@ export function createScene(T, renderer) {
     })
     renderer.render(scene,cam)
     diveSignals(c,s,view)
-    hud(c,s)
+    hud(c,s,view)
   }
   return {scene,draw,dispose(){waterTex.dispose()}}
 }
 
-function hud(c,s){
-  const t=s.t
+function hud(c,s,view){
+  const t=s.t,team=s.divers.length>2
   c.save()
   c.lineCap='round'
   c.lineJoin='round'
@@ -879,7 +884,7 @@ function hud(c,s){
     c.globalAlpha=1
   }
   for(const p of s.lures){
-    const col=p.i?rose:aqua
+    const col=team?suitColors[p.i]:p.i?rose:aqua
     for(let i=0;i<3;i++){
       const f=(3.1-p.life+i/3)%1
       c.globalAlpha=(1-f)*.9
@@ -902,7 +907,7 @@ function hud(c,s){
     if(h.mode==='strike'||h.mode==='lock')glow(c,h.x,h.y,86,'#ff173b80')
   }
   s.divers.forEach((p,i)=>{
-    const col=i?rose:aqua
+    const col=team?suitColors[i]:i?rose:aqua
     for(let j=0;j<6;j++){
       const n=(t*.85+j*.18)%1
       c.globalAlpha=.67*(1-n)
@@ -917,16 +922,17 @@ function hud(c,s){
         line(c,x-38*cos(ang),y-38*sin(ang),x-94*cos(ang),y-94*sin(ang),col,3)
       }
     }
-    if(p.down){
+    if(!team && p.down){
       rect(c,p.x-49,p.y-59,98,24,'#54162e',10)
       label(c,'+  SAVE  '+Math.ceil(p.down),p.x,p.y-47,14,'#ffb5b9')
-    }else{
+    }else if(!team){
       rect(c,p.x-17,p.y-56,34,19,ink,8)
       label(c,i?(s.solo?'AI':'P2'):'P1',p.x,p.y-46,13,col)
     }
-    const x=i?1022:22
+    if(team && i!==view.me)return
+    const x=!team&&i?1022:22
     rect(c,x,666,236,38,'#031326df',16)
-    label(c,i?(s.solo?'AI':'P2'):'P1',x+26,685,16,col)
+    label(c,team?'P'+(i+1):i?(s.solo?'AI':'P2'):'P1',x+26,685,16,col)
     for(let j=0;j<2;j++){
       const cd=j?p.boost:p.sonar,u=x+49+j*93
       label(c,j?'DASH':'SONAR',u,679,12,cd?'#9bbccc':'#f3faff','left')
@@ -935,6 +941,7 @@ function hud(c,s){
       rect(c,u,689,75*(1-cd/(j?2.7:7.5)),5,col,3)
     }
   })
+  if(team)teamHud(c,s,view)
   const air=s.air<15?rose:aqua
   rect(c,22,18,277,46,'#031326e3',19)
   rect(c,35,30,30,22,'#e4a635',6)
@@ -943,7 +950,7 @@ function hud(c,s){
   rect(c,35,38,30,3,gold,1)
   rect(c,46,37,8,8,'#fff1a7',1)
   circle(c,50,40,1.55,ink)
-  label(c,s.n+' / 12',79,41,19,gold,'left')
+  label(c,s.n+' / '+s.divers.length*6,79,41,19,gold,'left')
   line(c,153,29,153,53,'#458398')
   label(c,'AIR',171,34,12,'#efffff','left')
   label(c,Math.ceil(s.air)+'s',277,35,16,air,'right')

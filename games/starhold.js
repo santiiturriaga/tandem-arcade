@@ -11,7 +11,8 @@ export const meta = {
 const X=640, Y=360, PI=Math.PI, TAU=PI*2, RANGE=264, COOLDOWN=10, LINK=2.6
 const count=[10,15,21,25,29,19], duration=[10,11,12,13,14,13]
 const hp=[3,2,10,94], radii=[15,12,24,64], damage=[1,1,2,0]
-const colors=['#5ff5ff','#ff819b'], targets=['#ffac48','#ff506c','#ff7427','#ff347c']
+export const colors=['#5ff5ff','#ff819b','#8aff90','#ffd75a','#c299ff','#ff9b60','#83acff','#ff8afb']
+const targets=['#ffac48','#ff506c','#ff7427','#ff347c']
 const clamp=(v,a,b)=>v<a?a:v>b?b:v
 const dist=(a,b)=>Math.sqrt(a*a+b*b)
 const rnd=s=>((s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0)/4294967296)
@@ -22,11 +23,20 @@ function pilot(i) {
     cool:0,gun:0,shot:0,tx:0,ty:0,stun:0,inv:0,held:false}
 }
 
-export function create(seed,solo) {
+const waveCount=s=>Math.round(count[s.w]*(1+.4*(s.pilots.length-2)))
+const cooldown=s=>COOLDOWN+2.5*(s.pilots.length-2)
+const linked=(s,i)=>s.link>0 && (!s.pair || s.pair.includes(i))
+export function create(seed,solo,size=2) {
   const s={seed,solo,t:0,score:0,w:0,hull:10,hurt:0,heal:0,
     pilots:[pilot(0),pilot(1)],enemies:[],cells:[],sparks:[],link:0,
     waveTime:0,spawn:0,lane:0,n:0,pause:0,kills:0,
     charge:0,fired:false,pulse:0,novas:0}
+  if(!solo && size>2) {
+    s.pilots=Array.from({length:size},(_,i)=>{
+      const angle=PI+TAU*i/size
+      return {...pilot(i),x:X+210*Math.cos(angle),y:Y+184*Math.sin(angle),angle}
+    })
+  }
   s.lane=rnd(s)*TAU
   return s
 }
@@ -40,6 +50,7 @@ function foe(s,k,angle,range) {
   const speed=[77,134,56,0][k]*(.93+s.w*.0684+rnd(s)*.16)
   const x=X+Math.cos(angle)*range,y=Y+Math.sin(angle)*range
   const e={k,x,y,a:angle+PI,v:speed,h:hp[k],phase:rnd(s)*TAU,flash:0}
+  if(k===3 && s.pilots.length>2)e.h=e.maxHp=hp[k]+(s.pilots.length-2)*33
   s.enemies.push(e)
   return e
 }
@@ -55,7 +66,7 @@ function spawn(s) {
     s.w>0&&roll<.31?1:0
   foe(s,k,a,d)
   s.n++
-  const delay=duration[s.w]/count[s.w]
+  const delay=duration[s.w]/waveCount(s)
   s.spawn+=delay*(s.n%3===0?1.71:.645)
 }
 
@@ -100,11 +111,18 @@ function fly(s,i,input,dt,fx) {
   const pressed=input.bp||input.b&&!p.held
   p.held=!!input.b
   if(pressed && s.link<=0 && p.cool<=0 && p.stun<=0) {
-    s.link=LINK;p.cool=COOLDOWN;s.charge=0;s.fired=false
+    if(s.pilots.length>2){
+      let far=-1
+      for(const [j,q] of s.pilots.entries())if(i!==j){
+        const d=dist(p.x-q.x,p.y-q.y)
+        if(d>far){far=d;s.pair=[i,j]}
+      }
+    }
+    s.link=LINK;p.cool=cooldown(s);s.charge=0;s.fired=false
     fx('dash',.88);fx('hum',1.45,.62)
   }
   if (p.stun<=0) {
-    const speed=(s.link>0?385:332)/Math.max(1,dist(input.x,input.y))
+    const speed=(linked(s,i)?385:332)/Math.max(1,dist(input.x,input.y))
     const f=1-Math.exp(-13*dt)
     p.vx+=(input.x*speed-p.vx)*f
     p.vy+=(input.y*speed-p.vy)*f
@@ -118,22 +136,25 @@ function fly(s,i,input,dt,fx) {
   if(input.a && e && p.stun<=0) {
     p.angle=Math.atan2(e.y-p.y,e.x-p.x)
     if (p.gun<=0) {
-      p.tx=e.x;p.ty=e.y;p.gun=s.link>0 ? .14 : s.solo && i ? .35 : dist(p.vx,p.vy)>96 ? .21 : .37;p.shot=.094
+      p.tx=e.x;p.ty=e.y;p.gun=linked(s,i) ? .14 : s.solo && i ? .35 : dist(p.vx,p.vy)>96 ? .21 : .37;p.shot=.094
       e.h--;e.flash=.07
       fx('laser',i?1.53:1.17,.28)
     }
   } else if(dist(p.vx,p.vy)>30) p.angle=Math.atan2(p.vy,p.vx)
 }
 
+function endpoints(s){
+  return s.pair ? s.pair.map(i=>s.pilots[i]) : s.pilots
+}
 function beamDistance(s,e){
-  const [p,q]=s.pilots, dx=q.x-p.x,dy=q.y-p.y
+  const [p,q]=endpoints(s), dx=q.x-p.x,dy=q.y-p.y
   const f=clamp(((e.x-p.x)*dx+(e.y-p.y)*dy)/Math.max(1,dx*dx+dy*dy),0,1)
   return dist(e.x-p.x-dx*f,e.y-p.y-dy*f)
 }
 function resonate(s,dt,fx){
   s.pulse=Math.max(0,s.pulse-dt)
   if(!s.link || s.fired) return
-  const crossing=s.pilots.every(p=>coreDist(p)>66) && beamDistance(s,{x:X,y:Y})<41
+  const crossing=endpoints(s).every(p=>coreDist(p)>66) && beamDistance(s,{x:X,y:Y})<41
   s.charge=clamp(s.charge+dt*(crossing?1:-.7),0,.72)
   if(s.charge>=.72){
     s.fired=true;s.pulse=1;s.novas++
@@ -141,8 +162,12 @@ function resonate(s,dt,fx){
     fx('boom',.83,.72);fx('dash',1.28)
   }
 }
+function enraged(e){return e.h<(e.maxHp||94)*42/94}
 function escortSlots(e){
-  return e.h<42?[[-.67,1],[0,.63],[.67,1]]:[[-.47,1],[.47,1]]
+  const slots=enraged(e)?[[-.67,1],[0,.63],[.67,1]]:[[-.47,1],[.47,1]]
+  if(e.maxHp>=160)slots.push([1.26,1.1])
+  if(e.maxHp>=226)slots.push([-1.26,1.1])
+  return slots
 }
 function advance(s,e,dt,fx) {
   const k=e.k,r=radii[k],d=coreDist(e)
@@ -153,7 +178,7 @@ function advance(s,e,dt,fx) {
     e.x=X+Math.cos(a)*rad;e.y=Y+Math.sin(a)*rad;e.a=a+PI
     e.v-=dt
     if(e.v<=0) {
-      e.v=e.h<42?1.95:2.15
+      e.v=enraged(e)?1.95:2.15
       for(const [angle,scale] of escortSlots(e)) foe(s,1,a+angle,rad*scale).escort=true
       fx('pop',.54,.7)
     }
@@ -171,8 +196,9 @@ function advance(s,e,dt,fx) {
     burst(s,e.x,e.y,4,.8)
   }
   if(e.h<=0) return
-  if(s.link<=0) for(const a of s.pilots) {
-    if(a.inv>0 || dist(e.x-a.x,e.y-a.y)>r+13) continue
+  for(let i=0;i<s.pilots.length;i++) {
+    const a=s.pilots[i]
+    if(linked(s,i) || a.inv>0 || dist(e.x-a.x,e.y-a.y)>r+13) continue
     const dir=Math.atan2(a.y-e.y,a.x-e.x)
     a.stun=.5;a.inv=1.45;a.vx=185*Math.cos(dir);a.vy=185*Math.sin(dir)
     burst(s,a.x,a.y,4,.6)
@@ -212,10 +238,10 @@ export function update(s,inputs,dt,fx) {
     }
   } else {
     s.waveTime+=dt;s.spawn-=dt
-    if(s.n<count[s.w] && s.spawn<=0) spawn(s)
+    if(s.n<waveCount(s) && s.spawn<=0) spawn(s)
   }
   fly(s,0,inputs[0],dt,fx)
-  fly(s,1,s.solo?copilot(s,s.pilots[1]):inputs[1],dt,fx)
+  for(let i=1;i<s.pilots.length;i++)fly(s,i,s.solo?copilot(s,s.pilots[1]):inputs[i],dt,fx)
   resonate(s,dt,fx)
   for(let i=s.enemies.length-1;i>=0;i--) {
     const e=s.enemies[i]
@@ -226,7 +252,7 @@ export function update(s,inputs,dt,fx) {
     if(e.lost) continue
     s.kills++
     if(!e.escort) s.score+=[15,10,40,300][e.k]+(s.link>0?5:0)
-    if(!e.escort && s.kills%8===0 && s.cells.length<3) s.cells.push([e.x,e.y,s.t])
+    if(!e.escort && s.kills%(8+s.pilots.length-2)===0 && s.cells.length<3) s.cells.push([e.x,e.y,s.t])
     fx('boom',e.k===3?.48:1.45-e.k*.21,e.k===3?1:.45)
   }
   for(let i=s.cells.length-1;i>=0;i--) {
@@ -240,7 +266,7 @@ export function update(s,inputs,dt,fx) {
     } else if(s.t-cell[2]>7) s.cells.splice(i,1)
   }
   if(!s.hull) s.end={win:false,title:'Reactor breached',detail:`Your crew stopped ${s.kills} ships before the station fell in wave ${s.w+1}.`}
-  else if(s.n===count[s.w]&&!s.enemies.length&&!s.pause) clearWave(s,fx)
+  else if(s.n===waveCount(s)&&!s.enemies.length&&!s.pause) clearWave(s,fx)
 }
 
 // Artwork uses a single cached sky plate. The ion clouds, globe and stars
@@ -437,7 +463,7 @@ function station(c,s,t,scale) {
   c.restore()
 }
 function ship(c,p,i,t,z,linked) {
-  const hue=colors[i], deep=i?'#d23365':'#008fcb'
+  const hue=colors[i], deep=i>1?hue:i?'#d23365':'#008fcb'
   c.save();c.translate(p.x,p.y);c.scale(z,z)
   if(p.inv>0&&Math.cos(t*45)>0)c.globalAlpha=.55
   if(linked) {
@@ -513,7 +539,7 @@ function invader(c,e,t,z,cover) {
   if(!cover && k>=2) {
     const w=k===3?116:44,dy=k===3?97:31
     line(c,x-w/2,y-dy,x+w/2,y-dy,'#100921',7)
-    line(c,x-w/2,y-dy,x-w/2+w*e.h/hp[k],y-dy,color,4)
+    line(c,x-w/2,y-dy,x-w/2+w*e.h/(e.maxHp||hp[k]),y-dy,color,4)
   }
 }
 
@@ -525,9 +551,12 @@ function laser(c,p,i) {
   line(c,p.x,p.y,p.tx,p.ty,'#fff',w*2)
   star(c,p.tx,p.ty,14*w,col)
 }
-function tether(c,p,q,t) {
+export function drawLink(c,s){
+  if(s.link)tether(c,...endpoints(s),s.t,...(s.pair||[0,1]))
+}
+function tether(c,p,q,t,left=0,right=1) {
   const g=c.createLinearGradient(p.x,p.y,q.x,q.y)
-  g.addColorStop(0,colors[0]);g.addColorStop(.49,'#c994ff');g.addColorStop(1,colors[1])
+  g.addColorStop(0,colors[left]);g.addColorStop(.49,'#c994ff');g.addColorStop(1,colors[right])
   c.save()
   c.globalAlpha=.12;line(c,p.x,p.y,q.x,q.y,g,41)
   c.globalAlpha=.27;line(c,p.x,p.y,q.x,q.y,g,19)
@@ -562,7 +591,8 @@ function text(c,str,x,y,size,color='#fff',align='center') {
   c.fillStyle=color;c.font='800 '+size+'px Outfit, sans-serif';c.textAlign=align;c.textBaseline='middle'
   c.fillText(str,x,y)
 }
-function hud(c,s) {
+function hud(c,s,view={}) {
+  const size=s.pilots.length, me=size>2?view.me:-1
   c.save()
   if(s.link && !s.fired){
     arc(c,X,Y,41,'#090c2ba3',10)
@@ -615,10 +645,11 @@ function hud(c,s) {
   poly(c,[858,17,1102,17,1102,69,846,69],'#090e27df','#8ca7de48')
   text(c,'WAVE  '+(s.w+1)+' / 6',872,35,17,'#fff','left')
   text(c,s.w===5?'BOSS':'LINK',1085,35,15,'#eaceff','right')
-  for(let i=0;i<2;i++) {
-    const x=868+i*111
-    line(c,x,53,x+102,53,'#35415c',7)
-    line(c,x,53,x+102*(1-s.pilots[i].cool/COOLDOWN),53,colors[i],7)
+  for(let i=0;i<size;i++) {
+    const step=222/size, x=868+i*step, w=step-(size>2?5:9)
+    if(i===me)line(c,x-2,53,x+w+2,53,'#fff',11)
+    line(c,x,53,x+w,53,'#35415c',7)
+    line(c,x,53,x+w*(1-s.pilots[i].cool/cooldown(s)),53,colors[i],7)
   }
   if(s.pause) {
     const next=['INTERCEPTORS','ARMORED SHIPS','SPIRAL ATTACK','PINCER ATTACK','MOTHERSHIP'][s.w]
@@ -626,16 +657,18 @@ function hud(c,s) {
     text(c,'WAVE '+(s.w+1)+' CLEAR',X,211,22)
     text(c,'NEXT   •   '+next,X,238,15,'#c6b0ff')
   }
-  for(let i=0;i<2;i++) {
+  for(let j=0;j<size;j++) {
+    const i=me>=0?(j+me+1)%size:j
     const p=s.pilots[i],x=p.x,y=p.y
-    if(s.t<6||p.stun>0) {
+    if(i===me)arc(c,x,y,35,'#ffffffcc',2)
+    if(size>2||s.t<6||p.stun>0) {
       const yy=y<120?y+40:y-41
-      const title=p.stun?'JAMMED':s.solo&&i?'CPU':'P'+(i+1)
+      const title=i===me?'YOU'+(p.stun?' / JAM':''):p.stun?'JAMMED':s.solo&&i?'CPU':'P'+(i+1)
       const r=title.length*5+8,xx=clamp(x,r+3,1277-r)
       c.fillStyle='#080c25e6';c.fillRect(xx-r,yy-11,r*2,22)
       text(c,title,xx,yy,14,colors[i])
     }
-    const n=p.cool<=0?1:1-p.cool/COOLDOWN
+    const n=p.cool<=0?1:1-p.cool/cooldown(s)
     const yArc=.38*PI
     arc(c,x,y,31,'#070b25',5,PI/2-yArc,PI/2+yArc)
     arc(c,x,y,31,colors[i],2.8,PI/2-yArc,PI/2-yArc+2*yArc*n)
@@ -662,7 +695,6 @@ export function draw(c,s,view) {
     debris(c,509,481,.21,0,1.5);debris(c,519,245,.2,2,1.34)
     ship(c,p,0,t,2.35,true);ship(c,q,1,t,2.35,true)
   } else {
-    const [p,q]=s.pilots
     station(c,s,t,1)
     for(const [x,y,at] of s.cells) {
       if(t-at>5.5 && Math.cos(t*27)<0)continue
@@ -673,15 +705,15 @@ export function draw(c,s,view) {
       line(c,x,y-7,x,y+7,'#9affca',5)
     }
     for(const e of s.enemies) invader(c,e,t,1,false)
-    if(s.link>0)tether(c,p,q,t)
-    laser(c,p,0);laser(c,q,1)
+    drawLink(c,s)
+    s.pilots.forEach((p,i)=>laser(c,p,i))
     for(const [x,y,at,k,z] of s.sparks)debris(c,x,y,t-at,k,z)
-    ship(c,p,0,t,1,s.link>0);ship(c,q,1,t,1,s.link>0)
+    s.pilots.forEach((p,i)=>ship(c,p,i,t,1,linked(s,i)))
     if(s.hurt) {
       c.strokeStyle='#ff5266';c.lineWidth=12;c.globalAlpha=s.hurt*1.7
       c.strokeRect(0,0,1280,720);c.globalAlpha=1
     }
-    hud(c,s)
+    hud(c,s,view)
   }
   c.restore()
 }

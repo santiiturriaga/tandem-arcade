@@ -1,17 +1,18 @@
 import './deepcut.css'
 import {topics} from './bank.js'
 import {icon} from '../lib/icons.js'
-import {createWorld} from './world.js'
+import {createWorld,pilotColors} from './world.js'
 
 export const meta = {
   id:'deepcut', title:'Deep Cut', genre:'Party', target:240,
   goal:'Race through five pop culture questions. The rarer your answer, the farther you fly.',
   controls:'Type one answer and press Enter to lock it in. Play with a 30-second clock or take your time. Pass the keyboard between turns, or answer together online.',
-  tip:'Earn 20–100 points per answer. Two different picks earn 25 extra team points. Rarity is hand-ranked, not survey data.',
+  tip:'Earn 20–100 points per answer. Each different answer after the first adds 25 team points. Rarity is hand-ranked.',
   tags:'trivia quiz pop culture music movies anime answers party'
 }
 
 const seconds=30, length=5, bonus=25
+export const targetForSize=size=>meta.target*Math.max(1,size/2)
 const themes=[...new Set(topics.map(t=>t.theme))].sort()
 const byTheme=themes.map(name=>topics.filter(t=>t.theme===name))
 function makeDeck(seed,theme){
@@ -81,20 +82,32 @@ const mark=id=>{
   return node
 }
 const label=(text,cls='label')=>el('span',cls,text)
-const player=i=>label('P'+(i+1),'p'+i)
+const player=i=>{
+  const badge=label('P'+(i+1),'p'+i)
+  badge.classList.add('dc-player')
+  badge.style.backgroundColor=pilotColors[i]
+  return badge
+}
+const pickName=(p,t)=>p===-2?'Time’s up':p===-1?'Skipped':answerName(p,t)
 
-export function runTrivia({root,mode,me,seed,send,finish,fx}){
-  const online=mode==='online',duo=mode!=='solo',host=me===0,local=mode==='local'
+export function runTrivia({root,mode,me,seed,send,finish,fx,size=2}){
+  const online=mode==='online',host=me===0,local=mode==='local'
+  const count=online?size:local?2:1, multi=count>1, group=count>2, target=targetForSize(count)
   const shell=el('section','shell')
+  if(group){
+    shell.classList.add('dc-group')
+    shell.style.setProperty('--dc-columns',count<=3?3:count<=4?4:Math.ceil(count/2))
+  }
   const scene=el('div','scene'), view=el('div','view')
   scene.setAttribute('aria-hidden','true')
   shell.append(scene,view)
   root.append(shell)
-  const world=createWorld(scene,seed,duo)
+  const world=createWorld(scene,seed,count)
   let phase='setup',theme=-1,timed=true,deck=[],index=-1,active=me,picks=[],remaining=seconds
   let paused=false,dead=false,focusTarget,clock,meter,remoteStatus,lastSync=0,summary
-  const scores=[0,0],results=[]
-  const total=()=>scores[0]+scores[1]+results.reduce((a,b)=>a+b.extra,0)
+  const scores=Array(count).fill(0),results=[]
+  const extras=()=>results.reduce((a,b)=>a+b.extra,0)
+  const total=()=>scores.reduce((a,b)=>a+b,extras())
   const topic=()=>deck[index]
   const signal=(event,data={})=>{if(online)send({type:'dc',seed,event,index,...data})}
   const validPick=i=>Number.isInteger(i)&&i>=-2&&i<topic().answers.length
@@ -130,11 +143,12 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
     const description=el('p','desc','Name the rarest answer you know.')
     const title=el('h1','logo','Deep ')
     title.append(el('span','cut','Cut'))
-    const count=Math.min(length,theme<0?topics.length:byTheme[theme].length)
+    const rounds=Math.min(length,theme<0?topics.length:byTheme[theme].length)
     const radio=el('img','radio')
     radio.src='./flight/radio.png'
     radio.alt=''
-    const info=row('kicker',radio,label((duo?online?'Online duo':'Pass & play':'Solo')+'   /   '+count+' rounds'))
+    const modeLabel=group?count+' players · P'+(me+1):online?'Online duo':local?'Pass & play':'Solo'
+    const info=row('kicker',radio,label(modeLabel+'   /   '+rounds+' rounds'))
     const menu=el('select','theme')
     menu.setAttribute('aria-label','Theme')
     menu.add(new Option('All themes',-1))
@@ -164,7 +178,7 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
       timer.append(b)
     }
     const start=host?button('Start game',()=>{signal('start',{theme,timed});begin()}):row('waiting',mark('Radio'),'Waiting for the host…')
-    const rules=el('p','rules','20–100 points per answer.'+(duo?' Different answers earn +25 for the team.':'')+' Rarity is hand-ranked.')
+    const rules=el('p','rules','20–100 points per answer.'+(group?' Each distinct pick after the first adds 25 team points.':multi?' Different answers earn +25 for the team.':'')+' Rarity is hand-ranked.')
     show('setup',row('intro',info,title,description,row('settings',choose,timer,start,rules)),host?start:null)
   }
   function begin(){
@@ -174,7 +188,7 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
   }
   function next(){
     index++
-    picks=[null,duo?null:-1]
+    picks=Array(count).fill(null)
     active=me
     remaining=seconds
     lastSync=0
@@ -182,9 +196,21 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
   }
   function hud(){
     const head=row('hud')
-    if(duo)for(let i=0;i<2;i++)head.append(row('score',player(i),label(scores[i],'value')))
-    head.append(row('score',label(duo?'Team':'Score'),label(total(),'value'),mark('Medal'),label(meta.target,'target')))
+    if(multi)scores.forEach((score,i)=>{
+      const seat=row('score',player(i),label(score,'value'))
+      if(group&&i===me)seat.classList.add('dc-me')
+      head.append(seat)
+    })
+    head.append(row('score',label(multi?'Team':'Score'),label(total(),'value'),mark('Medal'),label(target,'target')))
     return head
+  }
+  function updateLocks(){
+    if(group){
+      remoteStatus.textContent=picks.filter(p=>p!=null).length+' / '+count+' locked in'
+      view.querySelectorAll('.dc-hud .dc-score').forEach((item,i)=>{
+        item.classList.toggle('dc-ready',picks[i]!=null)
+      })
+    }else if(phase==='question')remoteStatus.textContent=picks[1-me]==null?'Partner is thinking…':'Partner locked in'
   }
   function challenge(){
     const t=topic()
@@ -239,15 +265,18 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
     clock=label(timed?seconds+'s':'Relaxed','clock')
     clock.setAttribute('role','timer')
     meter=el('div','meter')
-    const status=row('status',duo?player(active):mark('UserRound'),local?'Your turn':'Your answer')
+    const status=row('status',multi?player(active):mark('UserRound'),local?'Your turn':'Your answer')
     if(online){
-      remoteStatus=label(picks[1-me]==null?'Partner is thinking…':'Partner locked in','remote')
+      remoteStatus=label('','remote')
+      remoteStatus.setAttribute('role','status')
       status.append(remoteStatus)
     }
     status.append(clock)
     form.append(status,row('entry',input,lock),row('under',message,skip))
     if(timed)form.append(row('track',meter))
     show('question',row('play',hud(),challenge(),form),input)
+    if(online)updateLocks()
+    last=performance.now()
     updateClock()
   }
   function submit(pick){
@@ -261,33 +290,40 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
       return
     }
     if(host&&!picks.includes(null)){reveal();return}
-    const wait=row('waiting',mark('CircleCheck'),picks[1-me]==null?'Waiting for your partner…':'Checking both answers…')
+    const wait=row('waiting',mark('CircleCheck'),group?remoteStatus:picks[1-me]==null?'Waiting for your partner…':'Checking both answers…')
+    if(group&&timed)wait.append(clock)
     show('locked',row('play',hud(),challenge(),row('locked',label(pick>=0?'Answer locked':pick===-1?'Skipped':'Time’s up'),wait)),null)
-    signal('lock',host?{}:{pick})
+    if(group)updateLocks()
+    signal('lock',host?{seat:me}:{pick})
   }
   function reveal(){
     if(host)signal('reveal',{picks})
     const t=topic()
-    const extra=duo&&picks.every(i=>i>=0)&&picks[0]!==picks[1]?bonus:0
+    const distinct=new Set(picks.filter(i=>i>=0)).size
+    const extra=Math.max(0,distinct-1)*bonus
     const values=picks.map(i=>pointValue(i,t))
     values.forEach((v,i)=>{scores[i]+=v})
     results.push({picks:[...picks],values,extra})
     world.boost(values,scores,extra)
     fx(extra?'win':values.some(Boolean)?'bell':'hit',1,.8)
     const board=row('board')
-    for(let i=0;i<(duo?2:1);i++){
+    for(let i=0;i<count;i++){
       const p=picks[i],value=values[i]
-      const name=p<0?p===-2?'Time’s up':'Skipped':answerName(p,t)
-      const verdict=row('verdict',duo?player(i):mark('Disc3'),label(value?rank(value):'No answer'),el('strong','gain','+'+value))
+      const name=pickName(p,t)
+      const verdict=row('verdict',multi?player(i):mark('Disc3'),label(value?rank(value):'No answer'),el('strong','gain','+'+value))
       const result=row('result',verdict,el('h3','pick',name))
+      if(group){
+        result.style.setProperty('--pilot',pilotColors[i])
+        result.classList.toggle('dc-me',i===me)
+      }
       result.classList.toggle('dc-best',value>=90)
       result.classList.toggle('dc-scored',value>0)
       result.style.setProperty('--dc-flight',value+'%')
       board.append(result)
     }
     const notes=row('notes')
-    if(extra)notes.append(row('extra',mark('Zap'),'+25 team bonus'))
-    else if(duo&&picks[0]>=0&&picks[0]===picks[1])notes.append(label('Same pick · no bonus','same'))
+    if(extra)notes.append(row('extra',mark('Zap'),'+'+extra+' team bonus'+(group?' · '+distinct+' distinct picks':'')))
+    else if(multi&&picks.filter(i=>i>=0).length>1)notes.append(label('Same pick · no bonus','same'))
     let rare=t.answers.length-1
     while(picks.includes(rare)&&rare>0)rare--
     notes.append(row('example',label('Another pick','hint'),el('strong','exampleName',answerName(rare,t)),'+'+pointValue(rare,t)))
@@ -301,30 +337,51 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
     show('reveal',row('play',hud(),challenge(),bottom),host?advance:null)
   }
   function recap(){
-    const won=total()>=meta.target
-    const title=duo?scores[0]===scores[1]?'It’s a tie!':'Player '+(scores[0]>scores[1]?1:2)+' wins!':won?'Medal earned!':'Run complete'
-    const score=row('summaryScore',mark(won?'Medal':'Star'),total()+(duo?' team':'')+' points')
+    const won=total()>=target
+    const order=scores.map((_,i)=>i).sort((a,b)=>scores[b]-scores[a])
+    const winners=order.filter(i=>scores[i]===scores[order[0]])
+    const title=multi?winners.length>1?'It’s a tie!':'Player '+(order[0]+1)+' wins!':won?'Medal earned!':'Run complete'
+    const score=row('summaryScore',mark(won?'Medal':'Star'),total()+(multi?' team':'')+' points')
     const log=row('log')
-    const top=row('loghead',label('Round'),duo?player(0):label('Your answer'))
-    if(duo)top.append(player(1))
-    log.append(top)
-    results.forEach(({picks,values,extra},n)=>{
-      const t=deck[n]
-      const line=row('logline',row('logtheme',label(n+1),t.theme))
-      line.title=t.prompt
-      for(let i=0;i<(duo?2:1);i++){
-        const p=picks[i]
-        line.append(row('logpick',label(p<0?p===-2?'Time’s up':'Skipped':answerName(p,t),'logname'),el('b','logpoints',values[i])))
+    const standings=row('standings')
+    function review(seat){
+      const top=row('loghead',label('Round'),multi?player(seat):label('Your answer'))
+      if(count===2)top.append(player(1))
+      if(group){
+        top.lastChild.append(seat===me?' · Your answers':' · Answers')
+        order.forEach((id,n)=>standings.children[n].setAttribute('aria-pressed',String(id===seat)))
       }
-      if(extra)line.firstChild.title='+25 team bonus'
-      log.append(line)
-    })
-    const extras=total()-scores[0]-scores[1]
-    const detail=duo?'Player 1 earned '+scores[0]+' points and Player 2 earned '+scores[1]+'. Team bonuses added '+extras+' points.':
+      log.replaceChildren(top)
+      results.forEach(({picks,values,extra},n)=>{
+        const t=deck[n]
+        const line=row('logline',row('logtheme',label(n+1),t.theme))
+        line.title=t.prompt
+        for(const i of count===2?[0,1]:[seat]){
+          line.append(row('logpick',label(pickName(picks[i],t),'logname'),el('b','logpoints',values[i])))
+        }
+        if(extra)line.firstChild.title='+'+extra+' team bonus'
+        log.append(line)
+      })
+    }
+    if(group){
+      standings.setAttribute('role','group')
+      standings.setAttribute('aria-label','Review answers by player')
+      order.forEach(i=>{
+        const item=button('',()=>review(i),'standing','')
+        item.append(player(i),String(scores[i]))
+        item.classList.toggle('dc-leader',winners.includes(i))
+        item.setAttribute('aria-label','Review Player '+(i+1)+' · '+scores[i]+' points')
+        standings.append(item)
+      })
+    }
+    review(group?me:0)
+    const detail=group?'Top score: '+scores[order[0]]+' · '+winners.map(i=>'P'+(i+1)).join(', ')+'. Team bonuses added '+extras()+' points.':
+      multi?'Player 1 earned '+scores[0]+' points and Player 2 earned '+scores[1]+'. Team bonuses added '+extras()+' points.':
       results.filter(r=>r.picks[0]>=0).length+' of '+deck.length+' answered. '+results.filter(r=>r.values[0]>=90).length+' deep cuts.'
-    summary={win:won,title,detail}
+    summary={win:won,title,detail,target}
     const end=host?button('Finish',()=>{signal('finish');complete()},'primary','Check'):row('waiting',mark('Radio'),'Waiting for the host…')
     const recap=row('recap',score,el('h2','question',title),log,el('p','rules',detail),end)
+    if(group)log.before(standings)
     show('recap',row('play',hud(),recap),host?end:null)
     fx(won?'win':'bell')
   }
@@ -332,8 +389,9 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
     phase='done'
     finish(total(),summary)
   }
-  function receive(m){
+  function receive(m,from=count===2?1-me:null){
     if(dead||!online||m?.type!=='dc'||m.seed!==seed||m.index!==index)return
+    if(!Number.isInteger(from)||from<0||from>=count||from===me||(!host&&from!==0))return
     if(!host&&phase==='setup'&&['options','start'].includes(m.event)){
       if(!Number.isInteger(m.theme)||m.theme< -1||m.theme>=themes.length||typeof m.timed!=='boolean')return
       theme=m.theme;timed=m.timed
@@ -342,12 +400,16 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
       return
     }
     if(phase==='question'||phase==='locked'){
-      if(m.event==='lock'&&picks[1-me]==null){
-        if(host&&!validPick(m.pick))return
-        picks[1-me]=host?m.pick:-1
-        if(phase==='question')remoteStatus.textContent='Partner locked in'
-        else if(host)reveal()
-      }else if(!host&&m.event==='reveal'&&Array.isArray(m.picks)&&m.picks.length===2&&m.picks.every(validPick)){
+      if(m.event==='lock'){
+        // Only the host receives answers. Guests get the seat number until reveal.
+        const seat=host?from:m.seat??0
+        if(!Number.isInteger(seat)||seat<0||seat>=count||seat===me||picks[seat]!=null)return
+        if(host&&(!validPick(m.pick)||m.pick===-2))return
+        picks[seat]=host?m.pick:-1
+        if(host&&!picks.includes(null)){reveal();return}
+        if(host&&group)signal('lock',{seat})
+        updateLocks()
+      }else if(!host&&m.event==='reveal'&&Array.isArray(m.picks)&&m.picks.length===count&&m.picks.every(validPick)){
         picks=[...m.picks]
         reveal()
       }else if(!host&&m.event==='clock'&&Number.isFinite(m.remaining)&&m.remaining>=0&&m.remaining<=seconds){
@@ -368,10 +430,10 @@ export function runTrivia({root,mode,me,seed,send,finish,fx}){
     last=now
     if(timed&&(phase==='question'||phase==='locked')){
       remaining=Math.max(0,remaining-dt)
-      if(phase==='question')updateClock()
+      if(phase==='question'||group)updateClock()
       if(host&&online&&now-lastSync>500){lastSync=now;signal('clock',{remaining})}
       if(remaining<=0&&host){
-        if(online)picks[1]??=-2
+        if(online)for(let i=1;i<count;i++)picks[i]??=-2
         if(phase==='question')submit(-2)
         else reveal()
       }

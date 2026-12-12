@@ -189,3 +189,16 @@ nav .selected:after{height:2px;bottom:13px}
 .party-line small{font-size:11px;color:#8af1cd;letter-spacing:1.45px;font-weight:800}
 .party-line #modalTitle{font-size:23px;margin-top:3px;padding:0}
 #stage[data-party]:not([data-party=""])::after{content:attr(data-party);position:absolute;bottom:5px;right:9px;font-size:12px;color:#95f7d7;background:#081321b5;font-weight:600;pointer-events:none;padding:2px 8px;border-radius:7px}
+/* The party panel keeps empty and occupied seats visible while the link is open. */
+.seat-grid,.group-ready{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.seat-grid span,.group-ready b{background:#101321;border:1px dashed #48485b;border-radius:11px;text-align:center;color:#c2bdd1;padding:10px 4px;font-size:15px;font-weight:800}
+.seat-grid b{display:block;font-size:13px;font-weight:500;margin-top:2px}
+.seat-grid .taken,.group-ready .voted{background:#103632;border:1px solid #56c8a674;color:#a4ffda}
+.seat-grid .mine{color:#ffe084;background:#493618;border-color:#f1c061}
+.group-ready{display:flex;gap:5px}
+.group-ready b{padding:6px 1px;flex:1;border-radius:7px;font-size:13px}
+.group-goal{font-size:14px}
+#score.cup{top:auto;bottom:1%;padding:4px 10px;font-size:clamp(10px,1.03vw,17px);white-space:pre;background:#060b19eb;color:#f6f1df;max-width:80%;font-variant-numeric:tabular-nums}
+#score.cup span{color:var(--gold);font-size:.75em}
+#score.cup #points{letter-spacing:.1px}
+@media(max-width:800px){#score.cup{font-size:9px;max-width:94%}#score.cup span{display:none}}

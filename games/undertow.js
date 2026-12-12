@@ -9,9 +9,12 @@ export const meta = {
 const tau = Math.PI*2, {cos,sin,abs,hypot,max,min} = Math
 const aqua = '#5ff5ff', rose = '#ff819b', gold = '#ffdb62', white = '#ecffff'
 const bell = {x:640,y:142}
-const vents=[334,946]
+export const suitColors=['#5ff5ff','#ff819b','#8aff90','#ffd75a','#c299ff','#ff9b60','#83acff','#ff8afb']
+const vents=[334,946], teamVents=[214,495,785,1066]
+const perDive=s=>s.divers.length*2
+const currents=s=>s.divers.length>=5?teamVents:vents
 function current(s,x,y){
-  return s.n>=4 && y>205 && vents.some(cx=>abs(x-cx)<65)
+  return s.n>=perDive(s) && y>205 && currents(s).some(cx=>abs(x-cx)<65)
 }
 function clamp(x,l,h){ return max(l,min(h,x)) }
 function distance(p,q){ return hypot(p.x-q.x,p.y-q.y) }
@@ -23,6 +26,18 @@ function shark(x,y,d=-1) {
   return {x,y,d,vy:0,vx:d*86,mode:'sweep',wait:4.8,tx:640,ty:500,mark:0}
 }
 function spread(s) {
+  if(s.divers.length>2){
+    // Distinct shelves on each side keep every chest reachable and visible.
+    for(const side of [-1,1]){
+      const shelves=[[120,321],[255,420],[406,345],[545,432],[123,521],[269,583],[415,515],[567,590]]
+      for(let i=0;i<s.divers.length;i++){
+        const [[x,y]]=shelves.splice(Math.floor(random(s)*shelves.length),1)
+        s.loot.push({x:640+side*(640-x)+random(s)*48-24,y:y+random(s)*42-21})
+      }
+    }
+    s.flare=s.t
+    return
+  }
   const spots = [[146,326],[205,560],[437,510],[841,522],[1072,559],[1134,310]]
   const wave = s.n/4
   for(let k=0;k<2;k++) {
@@ -35,14 +50,26 @@ function spread(s) {
   }
   s.flare=s.t
 }
-export function create(seed,solo) {
+export function create(seed,solo,size=2) {
   const s = {seed:seed>>>0, solo, t:0, score:0, n:0, air:75, flare:0, loot:[], lures:[],
     extra:0, pairs:0, last:null, combo:0, net:0, saves:0,
     divers:[0,1].map(i=>({x:556+168*i,y:213,d:i?1:-1,vx:0,vy:0,bag:false,dash:0,
       dx:0,dy:0,boost:0,sonar:0,down:0,safe:0,blink:0})),
     sharks:[shark(1170,450)]}
+  if(!solo && size>2){
+    s.divers=Array.from({length:size},(_,i)=>{
+      const x=(i-(size-1)/2)*108
+      return {...s.divers[0],x:640+x,y:246-abs(x)*.22,d:x<0?-1:1}
+    })
+  }
   spread(s)
   if(random(s)<.5) s.sharks[0]=shark(110,450,1)
+  for(let j=1;j<Math.ceil((s.divers.length-1)/3);j++){
+    const d=j===1?-s.sharks[0].d:s.sharks[0].d
+    const h=shark(d>0?110:1170,j===1?326:580,d)
+    h.wait+=j*1.25
+    s.sharks.push(h)
+  }
   return s
 }
 function pilot(s) {
@@ -72,10 +99,12 @@ function swim(s,p,u,i,dt,fx) {
   if(u.ap && !p.sonar) {
     s.lures.push({x:p.x,y:p.y,life:3.1,i})
     p.sonar=7.5
-    if(s.lures.length===2){
+    if(s.lures.length%2===0){
       // A well-timed reply grants the same full window, even over a slow connection.
-      s.lures[0].life=3.1
+      const a=s.lures.at(-2), b=s.lures.at(-1)
+      a.life=3.1
       s.net++
+      if(s.divers.length>2)a.net=b.net=s.net
       fx('hum',1.52,.85)
     }else fx('pop',.66,.75)
   }
@@ -98,11 +127,11 @@ function swim(s,p,u,i,dt,fx) {
       fx('gem',1.85)
     }else s.last={i,at:s.t}
     fx('gem',1+(s.n%4)*.13)
-    if(s.n===8) {
+    if(s.n===perDive(s)*2) {
       const h=shark(s.sharks[0].x<640?1270:10,540,s.sharks[0].x<640?-1:1)
       h.wait=2.6; s.sharks.push(h)
     }
-    if(s.n%4===0 && s.n<12) spread(s)
+    if(s.n%perDive(s)===0 && s.n<perDive(s)*3) spread(s)
   }
   if(!p.bag) {
     const j=s.loot.findIndex(l=>distance(p,l)<43)
@@ -113,12 +142,14 @@ function swim(s,p,u,i,dt,fx) {
   }
 }
 function hunt(s,h,dt,fx,j) {
-  const tier=Math.floor(s.n/4)
-  if(s.lures.length===2 && h.net!==s.net){
-    const [a,b]=s.lures, dx=b.x-a.x, dy=b.y-a.y
+  const tier=Math.floor(s.n/perDive(s))
+  for(let i=0;i+1<s.lures.length;i+=2){
+    const a=s.lures[i],b=s.lures[i+1],dx=b.x-a.x,dy=b.y-a.y
+    const net=a.net??s.net
+    if(h.net===net || h.mode==='stun')continue
     const frac=clamp(((h.x-a.x)*dx+(h.y-a.y)*dy)/max(1,dx*dx+dy*dy),0,1)
     if(hypot(h.x-a.x-frac*dx,h.y-a.y-frac*dy)<53){
-      h.net=s.net; h.mode='stun'; h.wait=2.8; h.vx=h.vy=0
+      h.net=net; h.mode='stun'; h.wait=2.8; h.vx=h.vy=0
       s.score+=25; fx('splash',1.35,.8)
     }
   }
@@ -133,6 +164,14 @@ function hunt(s,h,dt,fx,j) {
     h.vy=cos(s.t*1.8+j)*36
   }else if(h.mode==='hunt'){
     let mark=s.lures[s.lures.length-1], best=1e5
+    if(s.divers.length>2) {
+      // A distant lure cannot pull every shark off the other side of the reef.
+      mark=null
+      for(const l of s.lures){
+        const d=distance(h,l)
+        if(d<430 && d<best){best=d;mark=l}
+      }
+    }
     if(!mark){
       for(const p of s.divers){
         if(p.down || p.safe || distance(p,bell)<84) continue
@@ -192,19 +231,22 @@ export function update(s,inputs,dt,fx) {
   // Let the player lead the first dive. The partner then swims independently.
   if(s.solo && (inputs[0].x || inputs[0].y || inputs[0].bp || inputs[0].ap)) s.started=true
   swim(s,s.divers[1],s.solo?(s.started?pilot(s):{x:0,y:0}):inputs[1],1,dt,fx)
-  const [a,b]=s.divers
-  if(!!a.down!==!!b.down && distance(a,b)<56){
-    revive(a.down?a:b); s.saves++
+  for(let i=2;i<s.divers.length;i++)swim(s,s.divers[i],inputs[i],i,dt,fx)
+  for(const a of s.divers)if(a.down){
+    const b=s.divers.find(p=>!p.down && distance(a,p)<56)
+    if(!b)continue
+    revive(a); s.saves++
     a.safe=b.safe=2; a.boost=b.boost=0
     fx('gem',1.3,.85)
   }
   for(let j=0;j<s.sharks.length;j++) hunt(s,s.sharks[j],dt,fx,j)
-  if(s.n===12) {
+  const total=perDive(s)*3
+  if(s.n===total) {
     const bonus=Math.ceil(s.air*10)
     s.score+=bonus
     const rescued=s.saves===1?'1 rescue':s.saves+' rescues'
-    s.end={win:true,title:'Treasure recovered!',detail:'All 12 aboard with '+Math.ceil(s.air)+'s to spare. You earned '+s.pairs*2+'s of air and made '+rescued+'.'}
-  }else if(!s.air) s.end={win:false,title:'Out of air',detail:'You recovered '+s.n+' of 12 chests before surfacing.'}
+    s.end={win:true,title:'Treasure recovered!',detail:'All '+total+' aboard with '+Math.ceil(s.air)+'s to spare. You earned '+s.pairs*2+'s of air and made '+rescued+'.'}
+  }else if(!s.air) s.end={win:false,title:'Out of air',detail:'You recovered '+s.n+' of '+total+' chests before surfacing.'}
 }
 
 // The reef is painted once. The animals, water, beams and signals move over it.
@@ -457,8 +499,8 @@ function divingBell(c,s) {
   paint(c,'M-33 38 L33 38 L69 135 L-69 135Z',ramp(c,0,38,0,124,'#ffe17857','#ffe17800'))
   c.restore()
 }
-function diver(c,p,i,t,k,cover) {
-  const col=i?rose:aqua, dark=i?'#bc3657':'#068dba'
+function diver(c,p,i,t,k,cover,team=false) {
+  const col=suitColors[i], dark=i>1?'#33446c':i?'#bc3657':'#068dba'
   const y=p.y+sin(t*3.6+i)*2,fin=sin(t*10+i*3)*7
   let rot=cover?(i?-.18:.12):clamp(p.vy*.0022,-.6,.6)*p.d
   if(p.down) rot=-1.02
@@ -512,7 +554,7 @@ function diver(c,p,i,t,k,cover) {
     spot(c,0,0,36+sin(8*t)*3,null,36+sin(8*t)*3,p.safe?col:gold,2)
   }
   c.restore()
-  if(!cover){
+  if(!cover && !team){
     if(p.down){
       block(c,p.x-46,p.y-54,92,24,12,'#4b1432')
       text(c,'+ SAVE  '+Math.ceil(p.down),p.x,p.y-41,14,'#ffb5b9')
@@ -526,7 +568,7 @@ function diver(c,p,i,t,k,cover) {
 export function diveSignals(c,s,view) {
   c.save()
   const t=s.t
-  if(s.n>=4) for(const x of vents){
+  if(s.n>=perDive(s)) for(const x of currents(s)){
     for(let j=0;j<26;j++){
       const f=(j*.381+t*(.24+.032*(j%4)))%1
       const u=x+sin(j*31)*53+cos(t*4+j)*5, v=637-f*444
@@ -541,9 +583,9 @@ export function diveSignals(c,s,view) {
     c.globalAlpha=1
     spot(c,x,633,47,'#244e78bf',8,'#82fce1',2)
   }
-  if(s.lures.length===2){
-    const [a,b]=s.lures, dx=b.x-a.x, dy=b.y-a.y
-    const col=ramp(c,a.x,a.y,b.x,b.y,a.i?rose:aqua,white,b.i?rose:aqua)
+  for(let i=0;i+1<s.lures.length;i+=2){
+    const a=s.lures[i],b=s.lures[i+1],dx=b.x-a.x,dy=b.y-a.y
+    const col=ramp(c,a.x,a.y,b.x,b.y,suitColors[a.i],white,suitColors[b.i])
     c.globalAlpha=min(1,a.life*3)
     c.save()
     c.translate(a.x,a.y); c.rotate(Math.atan2(dy,dx))
@@ -567,40 +609,63 @@ export function diveSignals(c,s,view) {
       beam(c,x-4,y,x+4,y,gold,2);beam(c,x,y-6,x,y+6,white,2)
     }
   }
-  const last=s.last, lure=s.lures[0], next=lure?1-lure.i:0
+  const last=s.last, lure=s.lures.at(-1), team=s.divers.length>2
+  const next=team?view.me:lure?1-lure.i:0
+  const partner=last && s.divers.some((p,i)=>i!==last.i && p.bag)
+  const wave=perDive(s)
   const prompt=s.combo?'PAIRED DELIVERY   +2s AIR   •   +40':
-    last && s.divers[1-last.i].bag?'RETURN TO POD   •   +2s AIR':
-    s.lures.length===2?'SONAR NET   •   '+lure.life.toFixed(1)+'s':
-    lure && !s.divers[next].sonar && !(s.solo&&next)?
+    partner?'RETURN TO POD   •   +2s AIR':
+    s.lures.length && s.lures.length%2===0?'SONAR NET   •   '+lure.life.toFixed(1)+'s':
+    lure && next!==lure.i && !s.divers[next].sonar && !(s.solo&&next)?
       'P'+(next+1)+'   '+(view.local&&next?'ENTER':'SPACE')+' TO LINK SONAR':
     t<4 && !s.n?(s.divers.some(p=>p.bag)?'CARRY GOLD TO THE POD':'DIVE 1   •   SWIM TO A CHEST'):
-    s.n>=4&&s.n%4===0&&t-s.flare<3.5?(s.n===4?'DIVE 2   •   RIDE BUBBLES UP':'DIVE 3   •   TWO SHARKS'):null
+    s.n>=wave&&s.n%wave===0&&t-s.flare<3.5?(s.n===wave?'DIVE 2   •   RIDE BUBBLES UP':team?'DIVE 3   •   '+s.sharks.length+' SHARKS':'DIVE 3   •   TWO SHARKS'):null
   if(prompt){
     const w=prompt.length*9+58
     block(c,640-w/2,665,w,38,16,'#041832e3')
     text(c,prompt,640,684,16,s.combo?gold:white)
-    if(last && !s.combo && s.divers[1-last.i].bag){
+    if(partner && !s.combo){
       const f=clamp(1-(t-last.at)/2.5,0,1)
       block(c,640-90*f,697,180*f,3,2,gold)
     }
   }
   c.restore()
 }
-function status(c,s) {
+export function teamHud(c,s,view){
+  const me=view.me??0,size=s.divers.length
+  for(let j=1;j<=size;j++){
+    const i=(j+me)%size,p=s.divers[i],col=suitColors[i],mine=i===me
+    const title=p.down?(mine?'YOU':'SAVE P'+(i+1))+'  '+Math.ceil(p.down):mine?'YOU':'P'+(i+1)
+    const w=title.length*9+16,y=p.y<125?p.y+47:p.y-46
+    if(mine)spot(c,p.x,p.y,40,null,40,'#ffffffcd',2)
+    block(c,p.x-w/2,y-11,w,22,10,p.down?'#641636':mine?col:ink)
+    text(c,title,p.x,y,14,p.down?white:mine?ink:col)
+  }
+  block(c,1010,666,248,38,17,'#041832dd')
+  s.divers.forEach((p,i)=>{
+    const x=1134+(i-(size-1)/2)*29
+    text(c,p.down?'+':p.bag?'◆':String(i+1),x,684,17,p.down?rose:p.bag?gold:suitColors[i])
+    if(!p.sonar)block(c,x-8,695,16,3,1,suitColors[i])
+  })
+}
+function status(c,s,view) {
   const air=s.air<15?'#ff7189':aqua
   block(c,22,18,277,46,20,'#051833dc')
   chest(c,49,41,.6,s.t,false)
-  text(c,s.n+' / 12',79,41,19,gold,'left')
+  text(c,s.n+' / '+perDive(s)*3,79,41,19,gold,'left')
   beam(c,153,29,153,53,'#568198',1)
   text(c,'AIR',171,34,12,white,'left')
   text(c,Math.ceil(s.air)+'s',277,35,16,air,'right')
   block(c,172,47,106,6,3,'#284565')
   if(s.air>0) block(c,172,47,106*s.air/75,6,3,air)
-  for(let i=0;i<2;i++) {
-    const p=s.divers[i],col=i?rose:aqua
-    place(c,i?1022:22,666)
+  const team=s.divers.length>2
+  if(team)teamHud(c,s,view)
+  for(let i=0;i<s.divers.length;i++) {
+    if(team && i!==(view.me??0))continue
+    const p=s.divers[i],col=suitColors[i]
+    place(c,!team&&i?1022:22,666)
     block(c,0,0,236,38,17,'#041832dd')
-    text(c,i?(s.solo?'AI':'P2'):'P1',25,19,16,col)
+    text(c,team?'P'+(i+1):i?(s.solo?'AI':'P2'):'P1',25,19,16,col)
     for(let j=0;j<2;j++) {
       const cd=j?p.boost:p.sonar,x=49+j*93
       text(c,j?'DASH':'SONAR',x,13,12,cd?'#9bbccc':white,'left')
@@ -629,7 +694,7 @@ export function draw(c,s,view) {
   diveSignals(c,s,view)
   for(const l of s.loot) chest(c,l.x,l.y+sin(2*t+l.x)*4,1,t)
   for(const l of s.lures){
-    const col=l.i?rose:aqua
+    const col=suitColors[l.i]
     for(let k=0;k<3;k++){
       const a=(3.1-l.life+k/3)%1
       c.globalAlpha=(1-a)*.9
@@ -653,7 +718,7 @@ export function draw(c,s,view) {
     if(h.mode==='strike')light(c,h.x,h.y,96,'#ff283f93')
     sharkArt(c,h.x,h.y,h.d,.93,a,t,h.mode==='lock'||h.mode==='strike')
   }
-  for(let i=0;i<2;i++)diver(c,s.divers[i],i,t,1,false)
-  status(c,s)
+  s.divers.forEach((p,i)=>diver(c,p,i,t,1,false,s.divers.length>2))
+  status(c,s,view)
   c.restore()
 }

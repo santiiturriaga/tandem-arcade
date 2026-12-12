@@ -650,8 +650,14 @@ function door(k,s){
   }
 }
 
-export function buildAnnex(scene,initial){
-  const k=atelier(scene,719),windows=glazing(k),books=archive(k)
+// Yield between independent batches so the main floor can render during setup.
+export function* buildAnnex(scene,initial){
+  const k=atelier(scene,719)
+  yield
+  const windows=glazing(k)
+  yield
+  const books=archive(k)
+  yield
   scene.background=new T.Color(0x162336)
   scene.fog=new T.FogExp2(0x202138,.025)
   scene.add(new T.HemisphereLight(0xffeedc,0x9ca6c7,1.29))
@@ -662,6 +668,7 @@ export function buildAnnex(scene,initial){
   for(const draw of [rotunda,()=>glasshouse(k,windows),billiards,()=>study(k,books)]){
     draw(k)
     k.finish()
+    yield
   }
   function moving(name,draw){
     const group=new T.Group(),start=scene.children.length
@@ -672,6 +679,7 @@ export function buildAnnex(scene,initial){
     return group
   }
   const shelf=moving('Hidden archive',()=>slidingShelf(k,books))
+  yield
   const doors=sides.map(s=>moving('Study door',()=>door(k,s)))
   function update(s){
     windows.time.value=s.t||0

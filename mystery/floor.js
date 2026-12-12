@@ -43,10 +43,19 @@ export function nearest(s,i){
   return best||findStop(s,p)||null
 }
 export function paired(s,index){
+  if(s.panels)return pairAt(s,index).length===2
   return s.solo||s.p.every(p=>distance(p,s.targets[index+s.cast.length])<3.22)
 }
+export function pairAt(s,index){
+  const q=s.targets[index+s.cast.length]
+  return s.p.map((p,i)=>({i,d:distance(p,q)}))
+    .filter(({i,d})=>d<3.22&&!s.panels[i]&&i!==s.study.guard&&canSee(s.p[i],q))
+    .sort((a,b)=>a.d-b.d||a.i-b.i).slice(0,2).map(({i})=>i)
+}
+export const followUps=s=>Math.max(0,Math.min(s.p.length-2,s.cast.length)-s.pressed.filter(Boolean).length)
+export const waitingForHelp=(s,i)=>s.wait.findIndex((t,j)=>i!==j&&t>0)
 export function nextLead(s,i){
-  const partner=1-i,p=s.p[i],up=upstairs(p.z),v=s.study
+  const partner=waitingForHelp(s,i),p=s.p[i],up=upstairs(p.z),v=s.study
   const travel=up?lobby:lift
   if(v.time>0)return !up?lift:!s.solo&&i===v.guard?guard:shelf
   if(!s.solo&&s.wait[partner]>0){
@@ -55,7 +64,7 @@ export function nextLead(s,i){
   }
   let best=null,d=Infinity,remote=false
   for(const q of s.targets){
-    if(q.person?s.talk[q.index]:s.found[q.index])continue
+    if(q.person?s.talk[q.index]&&(!s.panels||s.pressed[q.index]||!followUps(s)):s.found[q.index]||s.tables?.[q.index])continue
     if(upstairs(q.z)!==up){remote=true;continue}
     const r=distance(p,q)
     if(r<d){best=q;d=r}
@@ -66,7 +75,7 @@ export function nextLead(s,i){
   return null
 }
 export function detective(i){
-  return {x:i?.65:-.65,z:4.32,yaw:0,pitch:0,step:0,moving:false,height:0,vy:0,jumpHeld:false}
+  return {x:[-.65,.65,-1.95,1.95][i%4],z:i<4?4.32:3.18,yaw:0,pitch:0,step:0,moving:false,height:0,vy:0,jumpHeld:false}
 }
 export function jump(p,fx){
   if(p.height||p.vy)return

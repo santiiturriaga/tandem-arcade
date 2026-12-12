@@ -1,3 +1,5 @@
+import {GroupRoom} from './lib/groupRoom.js'
+import {isCup,players} from './lib/cup.js'
 import {icon,initIcons} from './lib/icons.js'
 import {games,covers} from './lib/catalog.js'
 import {profile,noteGame,record,save} from './lib/profile.js'
@@ -23,11 +25,21 @@ const closeBtn='<button data-action="close" class="icon close" aria-label="Close
 const helpKeys='<small>Move with WASD, arrows or a mouse drag. Click or tap A for Space, right-click or tap B for Shift.</small>'
 let selected,room,active,engine,paused=false,finished=false,locked=false,toastId,invited=false,request
 const guest=()=>room?.connected&&!room.host
-const send=m=>room?.send(m)
+const send=m=>{
+  if(group()&&active&&['input','ticks','stop','pause','dc'].includes(m.type))m.round=deal
+  room?.send(m)
+}
 let venue=-1,caseIndex=-1,deal=null
 const partyKey=()=>new URLSearchParams(location.hash.slice(1)).get('party')
 const partyPanel=()=>room?.party
 const rules=3
+const group=()=>room instanceof GroupRoom
+const seat=()=>group()?room.me:Number(guest())
+const partySize=()=>group()?room.size:room?.connected?2:1
+const seats=()=>partySize()+'/'+(room?.capacity||2)
+const groupButton=()=>btn('group','Start an 8-player party','Users','secondary')
+let votes=null
+
 const firstPerson=id=>id==='alibi'||id==='recital'
 function immersive(){
   if(!document.fullscreenElement&&document.fullscreenEnabled&&navigator.userActivation?.isActive)
@@ -48,6 +60,7 @@ function show(body,{cover='',lock=false}={}){
   focus?.focus({preventScroll:true})
 }
 function hide(){
+  if(group()&&votes){cancelGroup();return}
   if(invited){send({type:'decline',deal});invited=false;request=null;deal=null}
   locked=false;modal.close();modal.classList.remove('party-prompt');document.title='Tandem — Co-op arcade'
 }
@@ -62,7 +75,7 @@ function sound(){
 function toggleSound(){profile.muted=!profile.muted;save();sound();fx('bell')}
 function roomButtons(){
   $('#members').innerHTML=room?
-    btn('room',room.phase==='opening'?'Connecting…':room.connected?'Party 2/2 <span class="wide">· P'+(room.host?'1':'2')+'</span>':'Party 1/2 <span class="wide">· Waiting</span>','Users','room'+(room.connected?' live':'')):
+    btn('room',room.phase==='opening'?'Connecting…':room.connected?'Party '+seats()+' <span class="wide">· P'+(seat()+1)+'</span>':'Party '+seats()+' <span class="wide">· Waiting</span>','Users','room'+(room.connected?' live':'')):
     btn('join','<span>Join<span class="wide"> room</span></span>','LogIn')+btn('host','<span>Create<span class="wide"> room</span></span>','Plus','primary')
 }
 function promptParty(game,receiving){
@@ -82,19 +95,19 @@ function openGame(id,invite=false,preserveVenue=false){
   const m=games.get(id).meta, best=profile.games[id]?.best
   const online=room?.connected
   if(invite)return promptParty(id,true)
-  if(partyPanel()&&!online&&!preserveVenue)return roomDialog()
+  if(partyPanel()&&!online)return roomDialog()
   if(partyPanel()&&online&&!preserveVenue){immersive();return offer()}
   const options=online?
     btn('invite','Play together','Users','primary')+
       textBtn('close','Keep browsing'):
     btn('together',room?'Show invite':'Invite a friend','UserPlus','primary')+
       row(btn('solo','Play solo','UserRound'),btn('local',id==='deepcut'?'Pass & play':firstPerson(id)?'Split screen':'One keyboard','Keyboard'))
-  show(`<div class="quick"><span class="eyebrow">${online?(invite?'Your friend picked this':guest()?'Player 2 · Guest':'Player 1 · Host'):m.genre+(hasScene(id)||id==='deepcut'?' 3D':'')+' &nbsp; · &nbsp; 1–2 players'}</span>
+  show(`<div class="quick"><span class="eyebrow">${online?(invite?'Your friend picked this':guest()?'Player '+(seat()+1)+' · Guest':'Player 1 · Host'):m.genre+(hasScene(id)||id==='deepcut'?' 3D':'')+' &nbsp; · &nbsp; 1–8 players'}</span>
     <span class="best">${icon('Trophy')} ${best?'Best '+number(best):'Medal at '+number(m.target)}</span></div>
     ${heading(m.title)}<p class="goal">${m.goal}</p>
     <div class="instructions"><p><strong>How to play</strong>${m.controls}</p><small>${m.tip}</small></div>
     ${id==='alibi'?'<div class="case-select"></div>':''}
-    ${options}`,{cover:id})
+    ${options}${!room?groupButton():''}`,{cover:id})
   if(id==='alibi'){
     const choose=picker(venues,profile.solved||[],{venue,index:caseIndex},choice=>{
       venue=choice.venue;caseIndex=choice.index
@@ -121,9 +134,15 @@ function privacy(){
 }
 function roomDialog(){
   if(!room)return
+  if(group()){
+    const n=room.size
+    const spots=Array.from({length:room.capacity},(_,i)=>'<span class="'+(i<n?'taken':'')+(i===room.me?' mine':'')+'">P'+(i+1)+' <b>'+(i===room.me?'You':i===0?'Host':i<n?'Here':'Open')+'</b></span>').join('')
+    show(heading('Party '+seats())+'<div class="seat-grid">'+spots+'</div><p>Share the link with up to seven friends. '+(n>1?'You can start with this group. Pick a game, then everyone here accepts.':'Keep this page open while they join.')+'</p>'+btn('copy','Copy party link','Link2','primary')+textBtn('close','Browse games')+textBtn('leave','Leave party','danger'))
+    return
+  }
   if(partyPanel()){
     const live=room.connected
-    show(heading(live?'Party 2/2':'Party 1/2')+'<p>'+(live?'You’re Player '+(room.host?'1':'2')+'. Both players are here. Pick a game to invite your friend.':'Send the same link to your friend. Keep this tab open and wait for Party 2/2.')+'</p>'+btn('copy','Copy party link','Link2','primary')+textBtn('close','Browse games')+textBtn('leave','Leave party','danger'))
+    show(heading(live?'Party 2/2':'Party 1/2')+'<p>'+(live?'You’re Player '+(room.host?'1':'2')+'. Both players are here. Pick a game to invite your friend.':'Send the same link to your friend. Keep this tab open and wait for Party 2/2.')+'</p>'+btn('copy','Copy party link','Link2','primary')+textBtn('close','Browse games')+(live?'':groupButton())+textBtn('leave','Leave party','danger'))
     return
   }
   if(room.connected){
@@ -131,8 +150,112 @@ function roomDialog(){
   }else if(room.phase==='waiting'){
     show(heading('Invite a friend')+'<p>Send the link or share this room code. Keep this tab open while your friend joins.</p>'+
       btn('copy-code',room.code,'Copy','code')+btn('copy','Copy invite link','Link2','primary')+
-      '<div class="quick"><span class="wait">'+icon('Radio')+' Waiting for player 2…</span></div>'+privacy()+textBtn('leave','Close room','danger'))
+      '<div class="quick"><span class="wait">'+icon('Radio')+' Waiting for player 2…</span></div>'+groupButton()+privacy()+textBtn('leave','Close room','danger'))
   }else show(heading(room.host?'Creating your room…':'Connecting…')+'<p>Connecting you both. If direct play fails, the relay takes over.</p>'+textBtn('leave','Cancel'),{lock:true})
+}
+function joinGroup(key,showPanel=false,via=new URLSearchParams(location.hash.slice(1)).get('via')==='1'?1:0){
+  const featured=selected||$('#hero').dataset.art
+  if(room?.connected||active)return
+  room?.close();room=null;hide()
+  const link=new URL(location.href)
+  link.hash=new URLSearchParams({party:key,seats:8,via,game:featured}).toString()
+  history.replaceState(null,'',link)
+  room=new GroupRoom(key,(kind,msg)=>{
+    if(kind==='error'||kind==='left'){
+      votes=null;invited=false;request=null
+      if(active?.mode==='online')stopGame(false)
+      if(kind==='error'){
+        room=null;hide();roomButtons()
+        show(heading('Party unavailable')+'<p>'+safe(msg)+'</p>'+btn('reload','Rejoin party','RotateCcw','primary')+
+          (/relay|encrypted|open the party/i.test(msg)?btn('alternate','New link on the other relay','Users')+'<small>Everyone must open the new link.</small>':'')+
+          textBtn('close','Back to arcade'))
+        return
+      }
+      hide();toast('A player left. Pick a new game with the remaining party.')
+    }
+    roomButtons()
+    if(active)return
+    if(modal.open&&$('.seat-grid'))roomDialog()
+    else if(kind==='connected'&&modal.open&&!votes)hide()
+    else if(kind==='connected'||kind==='roster')toast('Party '+seats()+' · You’re P'+(seat()+1)+'.')
+    else if(kind==='waiting'&&!showPanel)toast('Party 1/8 · Waiting for friends…')
+  },receive,8)
+  roomButtons()
+  if(showPanel)roomDialog()
+}
+function groupCaption(id,count){
+  const m=games.get(id).meta
+  if(count<=2)return m.goal
+  if(isCup(id,count))return 'Team cup · '+players(Math.floor(seat()/2),count)+' · Same course for every pair. Highest score wins in up to three minutes.'
+  if(id==='undertow')return 'Bring back '+6*count+' chests together. Swim into a stranded diver to rescue them.'
+  if(id==='starhold')return 'Defend the reactor together. Shift links your ship to another pilot.'
+  if(id==='rollmate')return 'One lane for each pair. Follow your controls and collect hoops together.'
+  if(id==='alibi')return 'Split up to interview guests. The two closest detectives work each table. Everyone votes.'
+  if(id==='deepcut')return 'Answer together. Different answers add to the team bonus.'
+  return 'Explore together. Hold Shift to see your map and notes.'
+}
+function showVotes(){
+  if(!votes)return
+  const n=votes.filter(Boolean).length,yes=votes[seat()],m=games.get(selected).meta
+  const controls=yes?row('<span>Waiting for the party…</span>',btn('cancel','Cancel')):
+    row(btn('close','Decline'),btn('accept','Join game','Play','primary'))
+  const marks=votes.map((ok,i)=>'<b class="'+(ok?'voted':'')+'">P'+(i+1)+'</b>').join('')
+  show('<div class="party-line"><img src="'+covers(selected)+'" alt=""><div><small>PARTY '+seats()+'   ·   '+n+' READY</small>'+heading(m.title)+'</div></div>'+
+     '<div class="group-ready">'+marks+'</div><p class="group-goal">'+safe(groupCaption(selected,votes.length))+'</p>'+controls,{lock:true})
+  modal.classList.add('party-prompt')
+}
+function clearVotes(){
+  votes=null;request=null;invited=false;deal=null
+  room.locked=false;hide()
+}
+function cancelGroup(){
+  send({type:'groupCancel',deal})
+  clearVotes()
+}
+function announce(){
+  if(!votes||!room.host)return
+  if(votes.every(Boolean)){
+    votes=null;hostStart(selected);return
+  }
+  send({type:'groupVotes',game:selected,deal,venue,caseIndex,votes:[...votes],rules})
+  showVotes()
+}
+function nominate(id,proposer,idTag){
+  if(!room.connected||!games.has(id))return
+  selected=request=id;deal=idTag;room.locked=true
+  votes=Array.from({length:room.size},(_,i)=>i===proposer)
+  prepare(id)
+  if(room.host){
+    if(proposer)fx('gem')
+    announce()
+  }else{
+    send({type:'groupOffer',game:id,deal,venue,caseIndex,rules})
+    showVotes()
+  }
+}
+function groupMessage(m,from){
+  if(m.type==='groupVotes'&&!room.host&&active&&!finished)engine?.flush?.()
+  if(m.type==='groupOffer'&&room.host&&(!active||finished)&&!votes&&games.has(m.game)&&typeof m.deal==='string'){
+    if(active)stopGame(false)
+    venue=Number.isInteger(m.venue)&&venues[m.venue]?m.venue:-1
+    caseIndex=Number.isInteger(m.caseIndex)&&venues[venue]?.cases[m.caseIndex]?m.caseIndex:-1
+    nominate(m.game,from,m.deal)
+  }else if(m.type==='groupVotes'&&!room.host&&(!active||finished)&&games.has(m.game)&&Array.isArray(m.votes)&&m.votes.length===room.size){
+    if(active)stopGame(false)
+    const fresh=!votes||deal!==m.deal
+    if(fresh){fx('gem');document.title='Join '+games.get(m.game).meta.title+' · Tandem'}
+    selected=request=m.game;deal=m.deal;room.locked=true
+    venue=m.venue;caseIndex=m.caseIndex
+    const accepted=!fresh&&votes[seat()]
+    votes=m.votes.map(Boolean);votes[seat()]||=accepted
+    prepare(selected);showVotes()
+  }else if(m.type==='groupReady'&&room.host&&votes&&deal===m.deal){
+    votes[from]=true;announce()
+  }else if(m.type==='groupCancel'&&m.deal===deal){
+    if(room.host)send(m)
+    if(active)stopGame(false)
+    clearVotes();toast('Invitation cancelled. Choose a game together.')
+  }
 }
 function connect(code,party=null){
   if(room)return
@@ -178,6 +301,7 @@ async function copyInvite(code){
 }
 function offer(){
   if(!room?.connected)return
+  if(group())return nominate(selected,seat(),crypto.getRandomValues(new Uint32Array(2)).join('-'))
   invited=false
   request=selected
   deal=crypto.getRandomValues(new Uint32Array(2)).join('-')
@@ -185,6 +309,12 @@ function offer(){
   promptParty(selected,false)
 }
 function accept(){
+  if(group()&&votes){
+    votes[seat()]=true
+    if(room.host)announce()
+    else{send({type:'groupReady',deal});showVotes()}
+    return
+  }
   if(!invited||!room?.connected)return
   invited=false
   if(room.host)hostStart(selected)
@@ -220,14 +350,22 @@ function hostStart(id){
   send({type:'start',game:id,seed,deal,rules})
   startGame(id,'online',seed)
 }
-function receive(m){
+function receive(m,from=guest()?0:1){
   if(!room?.connected)return
+  if(group()){
+    if(m.type.startsWith('group'))return groupMessage(m,from)
+    if(room.host&&!['input','pause','stop','dc'].includes(m.type))return
+    if(!['start','input','ticks','pause','stop','dc'].includes(m.type))return
+    if(m.type!=='start'&&m.round!==deal)return
+    if(room.host&&(m.type==='pause'||m.type==='stop'))send(m)
+    if(m.type==='start'&&request===m.game&&deal===m.deal)votes=null
+  }
   if((!active||finished)&&games.has(m.game)&&m.rules!==rules&&
     (m.type==='invite'||(m.type==='accept'||m.type==='start')&&m.deal===deal)){
     send({type:'decline',deal:m.deal})
     request=null;invited=false;deal=null
     if(active)stopGame(false)
-    show(heading('Update needed')+'<p>You have different versions of this game. Both players should reload the arcade and open the same party link again.</p>'+btn('close','Got it','Check','primary'))
+    show(heading('Update needed')+'<p>You have different versions of this game. Players should reload the arcade and open the same party link again.</p>'+btn('close','Got it','Check','primary'))
     return
   }
   switch(m.type){
@@ -258,7 +396,7 @@ function receive(m){
       if(active?.mode==='online'&&!finished)pause(!!m.value,false)
       return
     default:
-      if(active?.mode==='online')engine?.receive(m)
+      if(active?.mode==='online')engine?.receive(m,from)
   }
 }
 function startGame(id,mode,seed=randomSeed()){
@@ -266,12 +404,14 @@ function startGame(id,mode,seed=randomSeed()){
   selected=id;request=null;invited=false;hide();finished=false;paused=false
   const game=games.get(id)
   const bonus=id==='deepcut'
-  const me=mode==='online'&&guest()?1:0
+  const me=mode==='online'?seat():0,size=mode==='online'?partySize():2
+  if(group()&&mode==='online')room.locked=true
+  $('#score').classList.toggle('cup',isCup(id,size))
   active={id,mode,me,seed}
   if(mode!=='online')deal=null
   $('#home').inert=true
   stage.hidden=false
-  stage.dataset.party=mode==='online'?'Party 2/2 · P'+(me+1):''
+  stage.dataset.party=mode==='online'?'Party '+seats()+' · P'+(me+1):''
   stage.getAnimations().forEach(a=>a.cancel())
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
     stage.animate([{opacity:.15,transform:'perspective(1600px) translateZ(-200px) rotateY(8deg)'},{opacity:1,transform:'none'}],{duration:410,easing:'cubic-bezier(.15,.68,.2,1)'})
@@ -281,7 +421,7 @@ function startGame(id,mode,seed=randomSeed()){
   $('#score span').textContent=mode==='solo'?'SCORE':'TEAM'
   $('#fps').hidden=!profile.showFPS||bonus
   $('#touch').hidden=bonus||mode==='local'
-  engine=(bonus?game.runTrivia:runArcade)({game,mode,seed,me,relay:!!room?.conn?.relay,send:m=>{if(mode==='online')send(m)},finish,fx,
+  engine=(bonus?game.runTrivia:runArcade)({game,mode,seed,me,size,relay:!!room?.conn?.relay,send:m=>{if(mode==='online')send(m)},finish,fx,
     root:$('#bonus'),canvas:$('#game'),touch:$('#touch'),scoreEl:$('#points'),fpsEl:$('#fps')})
   if(id==='alibi'){
     const {cast,tasks}=engine.state
@@ -292,6 +432,7 @@ function startGame(id,mode,seed=randomSeed()){
   if(!bonus)$('#game').focus({preventScroll:true})
 }
 function stopGame(tell=true){
+  if(group())room.locked=false
   if(tell&&active?.mode==='online')send({type:'stop'})
   engine?.destroy();engine=null;active=null;paused=false;finished=false;invited=false;selected=null;request=null;deal=null
   stage.hidden=true;$('#home').inert=false
@@ -301,7 +442,7 @@ function stopGame(tell=true){
 function finish(score,end){
   if(finished||!active)return
   finished=true
-  const m=games.get(active.id).meta
+  const meta=games.get(active.id).meta,m=end.target?{...meta,target:end.target}:meta
   if(m.id==='alibi'&&end.win){
     const title=games.get(m.id).facts(engine.state).file.title
     profile.lastCase=title
@@ -328,7 +469,7 @@ function pause(on,tell=true){
     ${firstPerson(active.id)?'<small>Click for mouse look. L releases the mouse. T/G tilts up and down. In split screen, Player 2 uses ↑ ↓ to walk, ← → to turn, Enter to interact and / for notes.</small>':active.mode==='local'&&active.id!=='deepcut'?'<small>Player 2 uses arrows, Enter and /.</small>':active.id==='deepcut'?'':helpKeys}</div>`+
     btn('resume','Resume','Play','primary')+row(btn('mute',profile.muted?'Sound off':'Sound on',profile.muted?'VolumeX':'Volume2','soundlabel secondary'),
     active.id==='deepcut'?'':btn('fps',profile.showFPS?'Hide FPS':'Show FPS','Zap'))+
-    (firstPerson(active.id)?btn('graphics','Graphics · '+(profile.graphics==='performance'?'Performance':'Auto'),'SlidersHorizontal','secondary graphics'):'')+
+    (hasScene(active.id)?btn('graphics','Graphics · '+(profile.graphics==='performance'?'Performance':'Auto'),'SlidersHorizontal','secondary graphics'):'')+
     textBtn('exit','Back to arcade'),{lock:true})
 }
 function fullscreen(){
@@ -336,16 +477,22 @@ function fullscreen(){
   else document.documentElement.requestFullscreen?.().catch(()=>toast('Fullscreen is unavailable.'))
 }
 const actions={
+  group(via=0){joinGroup(Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join(''),true,via)},
+  alternate(){actions.group(new URLSearchParams(location.hash.slice(1)).get('via')==='1'?0:1)},
+  reload(){location.reload()},
   host(){selected=null;connect()},join(){selected=null;joinForm()},
   connect(){
-    const code=roomCode($('#roomcode').value)
+    const raw=$('#roomcode').value.trim()
+    const params=new URLSearchParams(raw.split('#')[1]||'')
+    if(validParty(params.get('party'))&&params.get('seats')==='8')return joinGroup(params.get('party'))
+    const code=roomCode(raw)
     if(code)connect(code)
     else{$('#warning').hidden=false;$('#warning').textContent='Enter the seven characters of your room code.'}
   },
   room:roomDialog,leave,copy:()=>copyInvite(false),'copy-code':()=>copyInvite(true),close:hide,
   together:()=>room?roomDialog():connect(),back:()=>openGame(selected,false,true),
   solo:()=>startGame(selected,'solo'),local:()=>selected==='deepcut'?startGame(selected,'local'):localGuide(),'local-go':()=>startGame(selected,'local'),
-  invite:offer,accept,cancel(){send({type:'decline',deal});request=null;invited=false;deal=null;hide()},
+  invite:offer,accept,cancel(){if(group())return cancelGroup();send({type:'decline',deal});request=null;invited=false;deal=null;hide()},
   choosecase(){venue=-1;caseIndex=-1;openGame('alibi',false,true)},
   again(){
     caseIndex=-1
@@ -381,7 +528,7 @@ $('.sound').onclick=toggleSound
 $('#pause').onclick=()=>pause(true)
 $('#expand').onclick=fullscreen
 $('#help').onclick=()=>show(heading('Playing together')+
-  '<p><strong>Online</strong> &nbsp;Create a room, share the link and pick a game. Both players need to keep Tandem open.</p><p><strong>One keyboard</strong> &nbsp;Use WASD, Space and Shift for the first player. Your partner uses the arrow keys, Enter and slash.</p><p><strong>Solo</strong> &nbsp;Play on your own with a helper or a challenge tuned for one.</p><div class="instructions">'+helpKeys+'<small>Press Esc to pause or F for fullscreen. On touchscreens turn sideways for more space.</small></div><p class="fine">Progress and favorites stay on this browser. There are no accounts or ads.</p>'+btn('close','Got it','Check','primary'))
+  '<p><strong>Online</strong> &nbsp;Create a room, share the link and pick a game. Keep Tandem open. For 2–8 people, choose Start an 8-player party and share the link.</p><p><strong>One keyboard</strong> &nbsp;Use WASD, Space and Shift for the first player. Your partner uses the arrow keys, Enter and slash.</p><p><strong>Solo</strong> &nbsp;Play on your own with a helper or a challenge tuned for one.</p><div class="instructions">'+helpKeys+'<small>Press Esc to pause or F for fullscreen. On touchscreens turn sideways for more space.</small></div><p class="fine">Progress and favorites stay on this browser. There are no accounts or ads.</p>'+btn('close','Got it','Check','primary'))
 modal.oncancel=e=>{e.preventDefault();if(paused)pause(false);else if(!locked)hide()}
 modal.onclick=e=>{if(e.target===modal&&!locked&&e.target===document.elementFromPoint(e.clientX,e.clientY))hide()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!finished)pause(true)})
@@ -393,9 +540,11 @@ window.addEventListener('pageshow',e=>{
     toast('Room closed while you were away. You can reconnect now.')
   }
 })
-if(/^[A-Za-z0-9_-]{22,48}$/.test(partyKey()||'')){
+function validParty(value){return /^[A-Za-z0-9_-]{22,48}$/.test(value||'')}
+if(validParty(partyKey())){
   prepare(new URLSearchParams(location.hash.slice(1)).get('game')||'alibi')
-  connect(null,partyKey())
+  if(new URLSearchParams(location.hash.slice(1)).get('seats')==='8')joinGroup(partyKey())
+  else connect(null,partyKey())
 }else if(location.hash.startsWith('#room=')){
   const code=roomCode(location.hash)
   history.replaceState(null,'',location.pathname+location.search)
@@ -405,4 +554,4 @@ if(location.hash.startsWith('#game=')&&!partyKey()){
   const id=new URLSearchParams(location.hash.slice(1)).get('game')
   if(games.has(id))openGame(id)
 }
-if(import.meta.env.DEV)window.tandem=()=>({active,paused,finished,state:engine?.state,room:room?.phase,games:[...games.keys()]})
+if(import.meta.env.DEV)window.tandem=()=>({active,paused,finished,state:engine?.state,camera:engine?.camera,room:room?.phase,size:partySize(),seat:seat(),games:[...games.keys()]})

@@ -626,6 +626,7 @@ export function buildHouse(scene){
   for(let i=0;i<6;i++)k.at((i%3-1)*12,0,i<3?-5:5,0,()=>room(k,i))
   k.finish()
   const glints=polish(k,house)
+  trimBatches(house)
   const dust=motes(k,house)
   scene.add(house)
   const hemi=new T.HemisphereLight(0xffe4cb,0xc6a294,1.5)
@@ -712,6 +713,33 @@ function polish(k,house){
     }
   }
   return glints
+}
+
+// Each material's indices follow the order in which rooms were built.
+// Trim off-screen blocks from either end without splitting draw calls,
+// reordering triangles or uploading new geometry for each camera.
+function trimBatches(house){
+  const projection=new T.Matrix4(),frustum=new T.Frustum(),v=new T.Vector3()
+  const block=3*512
+  for(const mesh of house.children){
+    const g=mesh.geometry
+    if(mesh.material.transparent||g.index.count<3*10000)continue
+    const indices=g.index.array,position=g.attributes.position,boxes=[]
+    for(let i=0;i<indices.length;i+=block){
+      const box=new T.Box3(),end=Math.min(i+block,indices.length)
+      for(let j=i;j<end;j++)box.expandByPoint(v.fromBufferAttribute(position,indices[j]))
+      boxes.push(box.expandByScalar(.001))
+    }
+    mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+      frustum.setFromProjectionMatrix(projection)
+      let start=0,end=boxes.length
+      while(start<end&&!frustum.intersectsBox(boxes[start]))start++
+      while(end>start&&!frustum.intersectsBox(boxes[end-1]))end--
+      const first=Math.min(indices.length,start*block)
+      g.setDrawRange(first,Math.min(indices.length,end*block)-first)
+    }
+  }
 }
 
 function motes(k,house){
