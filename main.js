@@ -93,17 +93,17 @@ function joinForm(code=''){
   show(heading('Join a room')+'<p>Enter the code from your friend or paste their invite link.</p><input id="roomcode" class="field" aria-label="Room code" placeholder="Room code" maxlength="220" spellcheck="false" autocapitalize="characters" autocomplete="off" value="'+safe(code)+'"><div class="fine danger" id="warning" hidden></div>'+btn('connect','Join room','ArrowRight','primary')+privacy())
 }
 function privacy(){
-  return '<p class="fine">Share only with a friend you trust. Direct connections can reveal network addresses to each other.</p>'
+  return '<p class="fine">Share only with a friend you trust. Direct play can reveal network addresses to your friend. If needed, encrypted game messages use a public relay.</p>'
 }
 function roomDialog(){
   if(!room)return
   if(room.connected){
-    show(heading('You’re connected')+`<p><span class="dot"></span> &nbsp;Room <strong>${room.code}</strong> &nbsp;·&nbsp; You’re Player ${room.host?'1':'2'}.</p><p>Pick any game. Your friend can accept or suggest another. You’ll stay together between games.</p>`+btn('close','Browse games','Gamepad2','primary')+textBtn('leave','Leave room','danger'))
+    show(heading('You’re connected')+`<p><span class="dot"></span> &nbsp;Room <strong>${room.code}</strong> &nbsp;·&nbsp; ${room.conn?.relay?'Relay':'Direct'} · You’re Player ${room.host?'1':'2'}.</p><p>Pick any game. Your friend can accept or suggest another. You’ll stay together between games.</p>`+btn('close','Browse games','Gamepad2','primary')+textBtn('leave','Leave room','danger'))
   }else if(room.phase==='waiting'){
     show(heading('Invite a friend')+'<p>Send the link or share this room code. Keep this tab open while your friend joins.</p>'+
       btn('copy-code',room.code,'Copy','code')+btn('copy','Copy invite link','Link2','primary')+
       '<div class="quick"><span class="wait">'+icon('Radio')+' Waiting for player 2…</span></div>'+privacy()+textBtn('leave','Close room','danger'))
-  }else show(heading(room.host?'Creating your room…':'Connecting…')+'<p>Setting up a direct connection for two.</p>'+textBtn('leave','Cancel'),{lock:true})
+  }else show(heading(room.host?'Creating your room…':'Connecting…')+'<p>Connecting you both. If direct play fails, the relay takes over.</p>'+textBtn('leave','Cancel'),{lock:true})
 }
 function connect(code){
   if(room)return
@@ -334,5 +334,9 @@ if(location.hash.startsWith('#room=')){
   const code=roomCode(location.hash)
   history.replaceState(null,'',location.pathname+location.search)
   joinForm(code)
+}
+if(location.hash.startsWith('#game=')){
+  const id=new URLSearchParams(location.hash.slice(1)).get('game')
+  if(games.has(id))openGame(id)
 }
 if(import.meta.env.DEV)window.tandem=()=>({active,paused,finished,state:engine?.state,room:room?.phase,games:[...games.keys()]})

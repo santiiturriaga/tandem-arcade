@@ -32,7 +32,7 @@ The 73 prompts have 3,719 curated answer entries across music, television, movie
 
 Eighteen titles support real-time 3D. WebGL scenes load on demand. The other seventeen have alternate rendering for browsers without WebGL 2. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
 
-GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Game inputs travel over WebRTC. Peers and connection services can see network addresses, so share your code only with someone you trust. The room has two seats, no identity checks and no anti-cheat. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
+GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Game inputs normally travel over WebRTC. For restricted networks, [relay mode](https://santiiturriaga.github.io/tandem-arcade/?relay=1) uses encrypted messages through the public EMQX or HiveMQ WebSocket brokers. Both peers should refresh before creating a new room. These free services have no availability guarantee. Peers and connection services can see network addresses, so share your code only with someone you trust. The room has two seats, no identity checks and no anti-cheat. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
 
 ## Development
 
