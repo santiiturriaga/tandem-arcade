@@ -8,8 +8,9 @@ out=Path('public/shots')
 Path('.tmp').mkdir(exist_ok=True)
 with sync_playwright() as pw:
     b=pw.chromium.launch(headless=True,args=['--enable-gpu'])
-    for arg in (sys.argv[1:] or sorted(i.stem for i in Path('scenes').glob('*.js'))):
+    for arg in (sys.argv[1:] or sorted(i.stem for i in Path('scenes').glob('*.js') if i.stem!='alibi')):
         name,_,val=arg.partition(':')
+        if name=='alibi':raise SystemExit('Use tests/first_person.py --capture with the Vite server.')
         p=b.new_page(viewport={'width':1280,'height':720})
         errors=[]
         p.on('pageerror',lambda e: errors.append(str(e)))

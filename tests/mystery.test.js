@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindInputs,unpack} from '../lib/input.js'
 import {venues} from '../mystery/cases.js'
-import {create,update,meta,names,facts,testimony,evidence,tag,ready,witnessX,benchX} from '../mystery/game.js'
+import {create,update,meta,names,facts,testimony,evidence,tag,ready,witnesses,benches} from '../mystery/game.js'
 
 // Interpret the same two clues and guest badges a player sees. The walkthrough
 // never reads the answer in order to choose a suspect.
@@ -43,7 +43,8 @@ test('Murder Mystery • all case files fit the book and all possible culprits m
   assert.equal(pairs.size,24*names.length)
 })
 
-// Connect the real local keyboard mapper to DOM-compatible event targets.
+// Exercise the walking simulation via digital buttons along world axes.
+// The separate browser test covers the local walk-and-turn mapping.
 // Only the input adapter needs a window, and only while attaching listeners.
 function keyboard(s){
   const target=new EventTarget(),previous=globalThis.window
@@ -87,11 +88,21 @@ function keyboard(s){
 
 const steer=(d,i,dead=3)=>Math.abs(d)<=dead?null:
   i?(d<0?'ArrowLeft':'ArrowRight'):(d<0?'KeyA':'KeyD')
-function walkTo({s,step,until},x){
-  const a=()=>steer(x-(s.solo?0:38)-s.p[0].x,0)
-  const b=()=>s.solo?null:steer(x+38-s.p[1].x,1)
-  until(()=>!a()&&!b(),()=>step(a(),b()))
-  step()
+function walkTo({s,step,until},[x,z]){
+  // Traverse the clear centre aisle, then approach the table or witness.
+  const walkAxis=(axis,target,keys)=>{
+    const move=i=>{
+      if(i&&s.solo)return null
+      const d=target(i)-s.p[i][axis]
+      return Math.abs(d)<.05?null:keys[i][Number(d>0)]
+    }
+    until(()=>!move(0)&&!move(1),()=>step(move(0),move(1)))
+    step()
+  }
+  const fore=[['KeyW','KeyS'],['ArrowUp','ArrowDown']]
+  walkAxis('z',()=>0,fore)
+  walkAxis('x',i=>x+(i?.33:-.33),[['KeyA','KeyD'],['ArrowLeft','ArrowRight']])
+  walkAxis('z',()=>z-Math.sign(z)*1.14,fore)
   assert.equal(s.view,'walk')
 }
 function dismiss({s,wait,tap}){
@@ -151,7 +162,7 @@ function ledger({s,step,until},takeRisk){
 }
 function investigate(driver,k,takeRisk){
   const {s,tap,wait}=driver
-  walkTo(driver,witnessX[k])
+  walkTo(driver,witnesses[k])
   const score=s.score
   const interview=()=>!s.solo&&k%2?tap(null,'Enter'):tap('Space')
   interview()
@@ -164,7 +175,7 @@ function investigate(driver,k,takeRisk){
   dismiss(driver)
   assert.equal(s.score,score+150,'a repeated interview should pay only once')
   if(k===3)return
-  walkTo(driver,benchX[k])
+  walkTo(driver,benches[k])
   tap('Space')
   assert.equal(s.view,'puzzle')
   assert.equal(s.index,k)
@@ -244,7 +255,7 @@ for(const [venue,room] of venues.entries()){
       played.add(s.caseNo)
       const d=keyboard(s)
       try{
-        if(s.caseNo===0)d.wait(390)
+        if(s.caseNo===0)d.wait(680)
         else d.tap('Space')
         assert.equal(s.view,'brief')
         dismiss(d)
@@ -274,11 +285,13 @@ test('Murder Mystery • early book, station rendezvous, cancellation and retry'
     assert.equal(s.page,0,'no accusation before the evidence and interviews are complete')
     tap(null,'Slash')
     assert.equal(s.view,'walk')
-    until(()=>s.p[1].x>2020,()=>step('KeyD','ArrowRight'))
+    until(()=>s.p[0].x< -2.2,()=>step('KeyA'))
+    until(()=>s.p[0].z< -3,()=>step('KeyW'))
     tap('Space')
     assert.equal(s.view,'walk')
     assert.ok(s.wait[0]>0,'a partner is required at the station')
-    until(()=>s.view==='puzzle',()=>step(null,'ArrowLeft'))
+    until(()=>s.p[1].x< -1.78,()=>step(null,'ArrowLeft'))
+    until(()=>s.view==='puzzle',()=>step(null,'ArrowUp'))
     assert.equal(s.index,1)
     wait(60)
     tap(null,'Slash')
@@ -297,7 +310,7 @@ for(const solo of [true,false])test('Murder Mystery • ledger requires a lookou
   try{
     d.tap('Space')
     dismiss(d)
-    walkTo(d,benchX[2])
+    walkTo(d,benches[2])
     d.tap('Space')
     assert.equal(s.view,'puzzle')
     assert.equal(s.index,2)

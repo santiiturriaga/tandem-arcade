@@ -1,21 +1,9 @@
-import {names,roles,tag,testimony,facts,evidence,nearest,ready,stations,methods,benchX,witnessX,objectName} from './game.js'
-import {portrait,actor,closeup,warmup} from './people.js'
+import {names,roles,tag,testimony,facts,evidence,nearest,ready,stations,methods,objectName} from './game.js'
+import {targets,distance,paired,nextLead,zone} from './floor.js'
+import {portrait} from './people.js'
 import {clamp,glow,rect,circle,line,TAU} from '../lib/kit.js'
-import {venues} from './cases.js'
 
 const cream='#fff1d6',brass='#fac678',ice='#70f4ef',warm='#ffb16b',ink='#0e1119',faint='#bbbfcb',red='#ff857b'
-const plates=new Map()
-export const loaded=s=>!!plates.get(venues[s.venue].id)?.naturalWidth
-let warmed=false
-export function loadRoom(id){
-  if(!warmed){warmed=true;setTimeout(warmup,60)}
-  if(!plates.has(id)){
-    const im=new Image()
-    im.src='./case/'+id+'.webp'
-    plates.set(id,im)
-  }
-  return plates.get(id)
-}
 function txt(c,str,x,y,size=20,col=cream,align='left',weight=600,serif=false){
   c.fillStyle=col;c.textAlign=align;c.textBaseline='middle'
   c.font=weight+' '+size+'px '+(serif?'Georgia, serif':'Outfit, sans-serif')
@@ -57,204 +45,8 @@ function pill(c,text,x,y,col=cream){
   rect(c,x-w/2,y-15,w,30,'#050a13ed',7)
   txt(c,text,x,y,16,col,'center',800)
 }
-const smooth=t=>t*t*(3-2*t)
-function backdrop(c,s,venue){
-  const im=loadRoom(venue.id)
-  const intro=s.view==='intro',t=s.clock
-  let zoom=1,cam=s.cam,cy=360
-  if(intro){
-    if(t<1.04){cam=512+155*t;zoom=1.42-.12*t;cy=300}
-    else if(t<1.97){cam=2675-129*(t-1.04);zoom=1.48-.1*(t-1.04);cy=338}
-    else{const k=smooth(clamp((t-1.97)/1.18,0,1));zoom=1.25-.25*k;cy=298+62*k;cam=1600}
-  }
-  if(s.view==='witness')zoom=1+.08*smooth(Math.min(1,s.clock*2))
-  c.save();c.translate(640,360);c.scale(zoom,zoom);c.translate(-cam,-cy)
-  if(im.naturalWidth)c.drawImage(im,0,0,3200,720)
-  else rect(c,0,0,3200,720,'#20212e')
-  rect(c,0,0,3200,720,'#09102018')
-  const gold=venue.id==='pool'||venue.id==='stadium'?ice:brass
-  for(let i=0;i<3;i++){
-    const x=benchX[i]
-    if(Math.abs(x-cam)>750)continue
-    const col=s.found[i]?ice:brass
-    c.save();c.translate(x,504)
-    c.fillStyle='#0509125c';c.beginPath();c.ellipse(0,4,43,9,0,0,TAU);c.fill()
-    for(const dx of [-22,22]){
-      line(c,dx,0,dx*.86,-56,'#20171a',6);line(c,dx-1,0,dx*.86-1,-56,'#b7894b',1)
-    }
-    rect(c,-31,-61,62,9,'#35252a',2);rect(c,-31,-62,62,3,'#d6ad70',1)
-    if(i===1){
-      c.beginPath();c.ellipse(0,-94,21,32,.18,0,TAU)
-      const g=c.createLinearGradient(-20,-110,12,-73)
-      g.addColorStop(0,'#4c99af');g.addColorStop(.5,'#f8f8d9');g.addColorStop(.55,'#99b9c0');g.addColorStop(1,'#3b4a56')
-      c.fillStyle=g;c.fill();c.strokeStyle=brass;c.lineWidth=4;c.stroke()
-    }else if(i===0){
-      rect(c,-24,-92,48,30,'#412e21',5)
-      for(let j=0;j<4;j++)rect(c,-22,-87+j*5,44,2,'#c78f55')
-    }else{
-      rect(c,-25,-74,50,12,'#601e1f',2);rect(c,-25,-72,48,6,'#f4d9ac',1)
-      rect(c,-17,-80,38,5,'#314439')
-    }
-    if(s.view==='walk'){
-      const y=-254+Math.sin(s.t*2.6+i)*4
-      glow(c,0,y,49,col+'77');diamond(c,0,y,14,'#0a1017',true);diamond(c,0,y,14,col)
-      txt(c,s.found[i]?'✓':String(i+1),0,y,18,col,'center',800)
-      pill(c,stations[i],0,y-40,col)
-    }
-    c.restore()
-  }
-  const arr=[...s.cast.map((idx,i)=>({idx,i,x:witnessX[i],y:517+14*(i%2),dir:i>1?-1:1,step:0})),...s.p.map((p,i)=>({...p,i,idx:8+i}))]
-  arr.sort((a,b)=>a.y-b.y)
-  for(const p of arr){
-    if(Math.abs(cam-p.x)>760)continue
-    const h=155+(p.y-496)*.245
-    const f=p.idx>=8
-    const color=f?(p.i?warm:ice):s.talk[p.i]?faint:brass
-    const step=p.moving?p.step:0
-    // Low-contrast, foreshortened reflection in polished floors.
-    c.save()
-    c.translate(p.x,p.y);c.scale(1,-.46);c.globalAlpha=.125
-    actor(c,p.idx,0,0,h,p.dir,step,p.moving)
-    c.restore()
-    if(f){
-      c.beginPath();c.ellipse(p.x,p.y+1,37,8,0,0,TAU)
-      c.lineWidth=2.2;c.strokeStyle=color;c.stroke()
-      glow(c,p.x,p.y,62,color+'38')
-    }
-    actor(c,p.idx,p.x,p.y,h,p.dir,step,p.moving)
-    if(s.view==='walk'){
-      const y=p.y-h-22+Math.sin(s.t*2+p.idx)*2
-      if(f)pill(c,s.solo&&p.i?'Partner':'P'+(p.i+1),p.x,y,color)
-      else if(Math.abs(cam-p.x)<586&&!s.p.some(q=>Math.abs(q.x-p.x)<68))pill(c,(s.talk[p.i]?'✓  ':'')+names[p.idx].split(' ')[0],p.x,y,color)
-    }
-  }
-  // Dust follows the air currents, sliding against the far wall with camera motion.
-  for(let n=0;n<85;n++){
-    const x=(n*1847.23+Math.sin(n+s.t*.28)*34)%1400-60+cam*1.14-855
-    const y=(n*1257.23+s.t*(2+n%6))%680
-    c.globalAlpha=.16+.14*Math.sin(s.t+n)
-    circle(c,x,y,.65+n%4*.28,gold)
-  }
-  c.restore()
-  const shade=c.createRadialGradient(640,326,240,640,326,757)
-  shade.addColorStop(0,'#070c1300');shade.addColorStop(1,'#000617aa')
-  rect(c,0,0,1280,720,shade)
-  const sky=c.createLinearGradient(0,0,0,149)
-  sky.addColorStop(0,'#020512cc');sky.addColorStop(1,'#02051200');rect(c,0,0,1280,149,sky)
-}
-function hud(c,s,venue,view){
-  const num=s.talk.filter(Boolean).length,find=s.found.filter(Boolean).length
-  const zone=venue.zones[s.cam<1130?0:s.cam>2070?2:1]
-  rect(c,18,16,370,62,'#080c17d9',6)
-  small(c,venue.name,35,34)
-  txt(c,zone,35,56,19,cream,'left',600)
-  txt(c,num+'/4 statements    '+find+'/3 clues',1100,34,18,cream,'right')
-  const x0=440,span=400
-  rect(c,x0-26,654,span+52,51,'#050916db',9)
-  line(c,x0,678,x0+span,678,'#947452',2)
-  const xx=x=>x0+x/3200*span
-  for(const [k,x] of witnessX.entries())circle(c,xx(x),678,5,s.talk[k]?'#5d635e':cream)
-  for(const [k,x] of benchX.entries())diamond(c,xx(x),678,5,s.found[k]?'#4f6f76':brass,true)
-  s.p.forEach((p,i)=>{circle(c,xx(p.x),668+i*20,5,i?warm:ice,'#10101e',1)})
-  pill(c,'Shift   Casebook',1090,680,brass)
-  pill(c,'←   Explore   →',174,680)
-  let prompt=''
-  for(let i=0;i<(s.solo?1:2);i++){
-    const a=nearest(s,i)
-    if(a){
-      const key=view.local&&i?'Enter':'Space'
-      const k=a.index,label=s.solo?'':('P'+(i+1)+'   ')
-      prompt=label+(a.person?key+'   Question '+names[s.cast[k]]:s.found[k]?key+'   Review clue':s.solo||s.p.every(p=>Math.abs(p.x-benchX[k])<205)?key+'   '+methods[k]:'Bring both detectives to '+stations[k].toLowerCase())
-      break
-    }
-  }
-  if(s.wait.some(t=>t>0))prompt='Waiting for your partner at the gold marker'
-  else if(ready(s))prompt='All clues collected   ·   Shift to name the killer'
-  else if(s.flash>0)prompt='Walk up to a guest or a gold marker'
-  else if(!prompt&&s.talk.every(x=>!x)&&s.found.every(x=>!x))prompt='Move to a gold marker or guest, then press Space'
-  if(prompt)pill(c,prompt,640,621,cream)
-}
-function title(c,t,x,y,size=47,col=cream,align='left'){
-  txt(c,t,x,y,size,col,align,400,true)
-}
-function hint(c,text,y=596){txt(c,text,640,y,18,brass,'center',600)}
-function cover(c,s,venue,file){
-  const t=s.clock
-  if(t>1.97){
-    const k=smooth(clamp((t-1.97)/.49,0,1))
-    c.save()
-    c.globalAlpha=k
-    const g=c.createLinearGradient(0,305,0,720)
-    g.addColorStop(0,'#04061700');g.addColorStop(1,'#090616ff')
-    rect(c,0,305,1280,415,g)
-    glow(c,828,388,345,'#df884b96')
-    glow(c,424,348,270,'#3abacf63')
-    closeup(c,9,864+82*(1-k),318,601,-1)
-    closeup(c,8,482-93*(1-k),369,689,1)
-    for(let j=0;j<58;j++){
-      const x=120+(j*341)%1000+Math.sin(t+j)*16,y=651-((j*231+t*36)%325)
-      c.globalAlpha=k*(.32+.31*Math.sin(j+t*2))
-      circle(c,x,y,1+j%3,'#ffcb82')
-    }
-    c.restore()
-  }
-  if(t<1.97){
-    rect(c,0,0,1280,70,'#050709');rect(c,0,635,1280,85,'#050709')
-    small(c,t<1.04?venue.name:'The case of '+file.victim,54,678)
-    txt(c,'Space   Skip',1224,678,15,faint,'right')
-  }else{
-    c.save();c.globalAlpha=clamp((t-2.57)*5,0,1)
-    const v=c.createLinearGradient(0,360,0,720)
-    v.addColorStop(0,'#02041000');v.addColorStop(.78,'#020410eb');rect(c,0,360,1280,360,v)
-    small(c,'A Tandem mystery',640,504,brass,'center')
-    title(c,'Murder Mystery',640,574,83,cream,'center')
-    small(c,venue.name,640,655,brass,'center');c.restore()
-  }
-}
-function backdropPanel(c){
-  rect(c,0,0,1280,720,'#02040d8a')
-  box(c,144,93,992,535)
-}
-function brief(c,s,venue,file){
-  backdropPanel(c)
-  small(c,'Detective bureau    /    '+venue.name,204,152)
-  title(c,file.title,204,215,48)
-  line(c,204,256,1074,256,'#876f50')
-  wrap(c,file.brief,204,294,857,24,cream,true)
-  wrap(c,file.cause,204,399,855,21,faint)
-  for(let i=0;i<4;i++){
-    const x=204+217*i
-    portrait(c,s.cast[i],x,478,65)
-    txt(c,names[s.cast[i]],x+77,501,17,cream)
-    txt(c,roles[s.cast[i]],x+77,523,15,brass)
-  }
-  hint(c,'Space   Begin the investigation',584)
-}
-function witness(c,s,file){
-  const i=s.index,idx=s.cast[i],solved=s.view==='solved'
-  const who=solved?s.cast[s.killer]:idx
-  rect(c,0,0,1280,720,'#09051477')
-  box(c,144,157,992,407)
-  portrait(c,who,172,185,351)
-  small(c,solved?'Case solved':roles[who]+'   /   Statement',565,223)
-  title(c,names[who],565,276,42)
-  if(!solved){
-    txt(c,objectName(s).toUpperCase()+'     '+tag(s.pins[i]),565,324,18,brass)
-    wrap(c,'“'+testimony(s,i)+'”',565,382,515,24,cream,true)
-  }else{
-    wrap(c,file.motive,565,336,508,23,cream,true)
-    wrap(c,file.twist,565,424,500,18,faint)
-  }
-  txt(c,solved?'Space   Close the case':'Space   Continue',565,512,18,brass)
-}
-function reveal(c,s,file){
-  box(c,201,198,878,324)
-  small(c,'Evidence    /    0'+(s.index+1),250,245)
-  title(c,stations[s.index],250,302,42)
-  wrap(c,evidence(s,s.index),250,353,770,s.index===2?19:22,cream,true)
-  txt(c,'Space   Return to the scene',250,480,17,brass)
-}
-function book(c,s){
+
+function book(c,s,view){
   rect(c,0,0,1280,720,'#03060dc7')
   box(c,77,87,1126,562)
   const accuse=s.page===2
@@ -285,72 +77,221 @@ function book(c,s){
       else hint(c,'Match the metal and shape on the '+objectName(s)+'. Check the ledger against each alibi.',563)
     }
   }
-  hint(c,accuse?'← →   Select     ·     Space   Confirm     ·     Shift   Back to the scene':ready(s)?'← →   Notes     ·     Space   Make an accusation':'← →   Switch between statements and evidence',613)
+  hint(c,accuse?(view.local?'A/D or arrows    ·    Space and Enter to confirm    ·    Shift to explore':'← →   Select     ·     Space   Confirm     ·     Shift   Back to the scene'):ready(s)?'← →   Notes     ·     Space   Make an accusation':'← →   Switch between statements and evidence',613)
 }
-function puzzle(c,s){
-  const k=s.index,v=s.clue
-  backdropPanel(c)
-  const b=s.solo?'Partner':s.local?'P2   Enter':'P2   Space'
-  small(c,'Investigation   /   '+stations[k],204,144)
-  title(c,methods[k],204,199,44)
-  txt(c,'Shift   Cancel',1070,151,17,faint,'right')
+
+function title(c,t,x,y,size=44,col=cream,align='left'){
+  txt(c,t,x,y,size,col,align,400,true)
+}
+function hint(c,text,y=596){txt(c,text,640,y,18,brass,'center',600)}
+function fade(c,y,h,top,bottom){
+  const g=c.createLinearGradient(0,y,0,y+h)
+  g.addColorStop(0,top);g.addColorStop(1,bottom);rect(c,0,y,1280,h,g)
+}
+const done=(s,q)=>q.person?s.talk[q.index]:s.found[q.index]
+const name=(s,q)=>q.person?names[s.cast[q.index]]:stations[q.index]
+function plan(c,s,i,w,yaw){
+  const x=22,y=627,scale=5.1
+  rect(c,x,y,184,73,'#090f19c9',7)
+  c.strokeStyle='#d5ba8685';c.lineWidth=1;c.strokeRect(x+6,y+6,172,61)
+  const X=a=>x+92+a*scale,Z=b=>y+36+b*scale
+  for(const a of [-6,6]){
+    line(c,X(a),y+6,X(a),y+20,'#d5ba8685')
+    line(c,X(a),y+52,X(a),y+67,'#d5ba8685')
+  }
+  for(const q of targets){
+    const col=done(s,q)?'#71737b':q.person?cream:brass
+    if(q.person)circle(c,X(q.x),Z(q.z),3.25,col)
+    else diamond(c,X(q.x),Z(q.z),3.5,col,true)
+  }
+  for(const j of [1-i,i]){
+    const p=s.p[j]
+    c.save();c.translate(X(p.x),Z(p.z));c.rotate(j===i?yaw:p.yaw)
+    c.fillStyle=j?warm:ice;c.strokeStyle=ink;c.lineWidth=1.5
+    c.beginPath();c.moveTo(0,-7);c.lineTo(5,5);c.lineTo(0,3);c.lineTo(-5,5);c.closePath();c.stroke();c.fill()
+    c.restore()
+  }
+}
+function compass(c,s,p,yaw,item,w){
+  const mid=w/2,y=w===640?90:41
+  if(!item)return
+  const d=distance(p,item),a=Math.atan2(item.x-p.x,p.z-item.z)-yaw
+  const offset=Math.atan2(Math.sin(a),Math.cos(a))
+  const text=name(s,item)+'   ·   '+Math.ceil(d)+' m'
+  pill(c,text,mid,y,brass)
+  if(Math.abs(offset)>.36){
+    const side=Math.sign(offset),x=mid+side*(c.measureText(text).width/2+30)
+    for(const dy of [-1,1])line(c,x,y+dy*6,x+side*6,y,brass,2.5)
+  }
+}
+export function paintView(c,s,view,i,w,project){
+  const {venue}=facts(s),p=s.p[i],pal=s.p[1-i],split=view.local
+  const item=nearest(s,i),guide=nextLead(s,i)
+  const yaw=view.me===i&&view.eye?view.eye[0]:p.yaw
+  const primary=split&&i?'Enter':'Space',secondary=split&&i?'/':'Shift'
+  fade(c,0,117,'#03060caa','#03060c00')
+  fade(c,610,110,'#05070b00','#070a1294')
+  if(split){
+    const offset=i?101:0
+    txt(c,'P'+(i+1),offset+24,36,20,i?warm:ice,'left',800)
+    txt(c,venue.zones[zone(p.x)],offset+66,36,20,cream)
+  }else{
+    small(c,venue.name,28,31)
+    title(c,venue.zones[zone(p.x)],28,63,27)
+    txt(c,s.talk.filter(Boolean).length+'/4 guests     '+s.found.filter(Boolean).length+'/3 clues',1108,37,18,cream,'right')
+  }
+  for(const q of targets){
+    const d=distance(p,q)
+    if(d>9.5)continue
+    const at=project(q.x,q.person?2.01:2.05,q.z)
+    if(!at||at[1]<104||at[1]>552)continue
+    const [x,y]=at,col=done(s,q)?'#adaeae':q.person?cream:brass
+    c.save()
+    c.globalAlpha=clamp((10-d)/2,.22,1)
+    if(x>80&&x<w-80&&d<7.6)pill(c,(done(s,q)?'✓   ':'')+name(s,q),x,y-21,col)
+    if(q.person)circle(c,x,y+5,4,col,'#0c141d',1.7)
+    else {diamond(c,x,y+6,7,'#13101d',true);diamond(c,x,y+6,5,col,true)}
+    c.restore()
+  }
+  const above=project(pal.x,2.04,pal.z)
+  if(above&&above[1]>96&&above[0]>60&&above[0]<w-60){
+    pill(c,s.solo?'Partner':'P'+(2-i),above[0],above[1],i?ice:warm)
+  }
+  circle(c,w/2,360,item?5:2.8,item?brass:'#ffffffdc','#07091a95',1.6)
+  if((!item||done(s,item))&&!ready(s))compass(c,s,p,yaw,guide,w)
+  const mx=w/2
+  let prompt=''
+  if(ready(s))prompt=secondary+'    Compare clues and accuse'
+  else if(s.wait[i]>0)prompt='Called your partner   ·   Stay here'
+  else if(!s.solo&&s.wait[1-i]>0&&!item)prompt='Your partner needs you at the marked clue'
+  else if(item){
+    const k=item.index
+    const verb=item.person?'Talk to '+name(s,item):s.found[k]?'Review '+name(s,item):paired(s,k)?methods[k]:'Call partner to '+stations[k].toLowerCase()
+    prompt=primary+'    '+verb
+  }else if(s.flash>0)prompt='Get closer to a guest or gold marker'
+  if(prompt)pill(c,prompt,mx,572,cream)
+  plan(c,s,i,w,yaw)
+  if(split){
+    txt(c,i?'↑ ↓  Walk    ← →  Turn':'WASD  Walk    Q E  Turn',311,663,15,cream,'center')
+    txt(c,primary+'  Interact    '+secondary+'  Book',311,686,15,brass,'center')
+  }else{
+    if(!view.locked&&s.age<12)pill(c,'WASD   Walk     ·     Drag or Q / E   Look     ·     Click   Mouse look',640,643,faint)
+    txt(c,'Space    Interact        Shift    Casebook',640,683,17,cream,'center')
+  }
+}
+function letterbox(c,s,reduced){
+  const {venue,file}=facts(s),t=s.clock
+  rect(c,0,0,1280,63,'#08090b');rect(c,0,639,1280,81,'#08090b')
+  small(c,venue.name,39,678)
+  txt(c,'Space   Skip',1235,678,16,faint,'right')
+  if(t>4.31||reduced){
+    c.save()
+    c.globalAlpha=reduced?1:clamp((t-4.31)*4,0,1)
+    fade(c,350,289,'#03070a00','#030509d9')
+    small(c,'Case file    /    '+String(1+s.venue*4+s.caseNo).padStart(2,'0'),640,488,brass,'center')
+    title(c,file.title,640,550,57,cream,'center')
+    c.restore()
+  }
+}
+function briefing(c,s){
+  const {venue,file}=facts(s)
+  fade(c,0,720,'#080b1455','#050812dc')
+  box(c,92,106,627,504,'#0c111bef')
+  small(c,'Assignment   /   '+venue.name,136,154)
+  title(c,file.title,136,212,39)
+  line(c,136,253,676,253,'#a08a5c')
+  const y=wrap(c,file.brief,136,293,535,22,cream,true)
+  wrap(c,file.cause,136,Math.max(y+20,404),534,18,faint)
+  txt(c,'Question four guests. Find three clues.',136,510,19,cream)
+  txt(c,'Space    Start investigating',136,561,19,brass,'left',800)
+}
+function interview(c,s){
+  const solved=s.view==='solved',k=solved?s.killer:s.index
+  const id=s.cast[k],file=facts(s).file
+  fade(c,334,386,'#04081200','#03050afa')
+  const color=solved?ice:brass
+  small(c,solved?'Case solved':roles[id],129,479,color)
+  title(c,names[id],126,521,36)
+  if(!solved){
+    txt(c,objectName(s).toUpperCase()+'     '+tag(s.pins[k]),1151,519,18,brass,'right')
+    wrap(c,'“'+testimony(s,k)+'”',128,578,1005,25,cream,true)
+  }else{
+    const y=wrap(c,file.motive,128,565,1014,22,cream,true)
+    wrap(c,file.twist,128,y+6,999,17,faint)
+  }
+  txt(c,solved?'Space    Close the case':'Space    Continue',1150,673,17,color,'right')
+}
+function reveal(c,s){
+  fade(c,308,412,'#04081200','#050812fe')
+  const k=s.index
+  small(c,'Evidence    /    0'+(k+1),117,478)
+  title(c,stations[k],115,522,35)
+  wrap(c,evidence(s,k),117,566,1025,21,cream,true)
+  txt(c,'Space    Return to the scene',1153,674,17,brass,'right')
+}
+function puzzle(c,s,view){
+  const k=s.index,v=s.clue,second=s.solo?'Partner':view.local?'P2   Enter':'P2   Space'
+  fade(c,0,118,'#050815ed','#05081500')
+  small(c,stations[k],34,31)
+  title(c,methods[k],34,69,33)
+  txt(c,'Shift   Cancel',1096,38,17,faint,'right')
+  fade(c,439,281,'#04071100','#040711f8')
+  const guide=(a,b)=>{
+    txt(c,a,640,585,20,ice,'center')
+    txt(c,b,640,616,20,warm,'center')
+  }
   if(k===0){
-    txt(c,'P1   Hold Space to raise the shutter.',204,260,23,ice)
-    txt(c,s.solo?'Your partner catches the three latches. Keep the shutter up.':b+'   Tap as the needle crosses the gold band. Catch all three latches.',204,298,20,warm)
-    rect(c,220,353,183,166,'#292d3c',5)
-    const y=502-v.a*131
-    for(let i=0;i<9;i++){
-      const yy=355+i*17
-      if(yy<y)rect(c,225,yy,173,14,'#93694c',2)
-    }
-    line(c,211,414,411,414,ice,4)
-    txt(c,v.a>.68?'OPEN':'LIFT',311,481,18,ice,'center',800)
-    for(let i=0;i<3;i++){
-      const x=569+i*170
-      diamond(c,x,395,25,v.n>i?brass:faint,v.n>i)
-      txt(c,v.n>i?'✓':String(i+1),x,395,24,v.n>i?ink:cream,'center')
-    }
-    rect(c,482,460,522,19,'#3d4356',3)
-    rect(c,482+522*(v.target-.18),460,522*.36,19,v.a>=.68?brass:'#827352',3)
-    diamond(c,482+522*v.value,469,13,s.flash?red:cream,true)
+    guide('P1    Hold Space to raise the shutter.',s.solo?'Keep it up while your partner catches the latches.':second+'    Tap when the needle crosses the gold band.')
+    pill(c,v.a>=.68?'OPEN   ·   '+v.n+' / 3':'LIFT   ·   '+Math.round(v.a*100)+'%',640,493,v.a>=.68?ice:cream)
+    rect(c,410,529,460,10,'#434458',5)
+    rect(c,410+460*(v.target-.18),529,460*.36,10,v.a>=.68?brass:'#887658',5)
+    diamond(c,410+460*v.value,534,10,s.flash?red:cream,true)
   }else if(k===1){
-    txt(c,'P1   Steer the blue light with left and right.',204,258,22,ice)
-    txt(c,s.solo?'Your partner aims the amber beam. Keep both lights in the rings.':'P2   Use left and right to aim the amber light. Hold both lights in the rings.',204,295,20,warm)
+    guide('P1    Use A and D to guide the blue light into the center ring.',s.solo?'Your partner aims the amber light. Hold the beams together.':'P2    Steer the amber light with left and right. Hold the beams together.')
     for(let i=0;i<2;i++){
-      const x=235+i*438,y=398,t=i?1-v.target:v.target,q=i?v.b:v.a,col=i?warm:ice
-      rect(c,x,y-6,370,12,'#3c4050',5)
-      circle(c,x+t*370,y,32,'#10131f',brass,3)
-      line(c,x+185,510,x+q*370,y,col+'35',19);line(c,x+185,510,x+q*370,y,col,3)
-      diamond(c,x+185,510,15,col,true)
-      glow(c,x+q*370,y,49,col);circle(c,x+q*370,y,9,cream)
+      const x=302+i*362,y=526,target=i?1-v.target:v.target,value=i?v.b:v.a,col=i?warm:ice
+      rect(c,x,y-3,314,6,'#3e4051',5)
+      circle(c,x+target*314,y,23,'#141628',brass,2)
+      glow(c,x+value*314,y,31,col+'a8')
+      circle(c,x+value*314,y,7,col)
     }
   }else{
-    txt(c,s.solo?'P1   Hold Space during patrols. Release it to let your partner search.':'P1   Hold Space when the patrol is near to cover the search.',204,254,21,ice)
-    txt(c,s.solo?'Keep watch through every red section.':b+'   Hold to search in green. Release when the patrol passes.',204,293,21,warm)
-    const watch=v.value>2.15/3.6
-    rect(c,220,374,500,19,'#69d9ac',4);rect(c,720,374,340,19,red,4)
-    diamond(c,220+v.value*840,384,16,cream,true)
-    txt(c,watch?'Patrol approaching   ·   Take cover':'All clear   ·   Search the records',640,441,27,watch?red:ice,'center')
-    txt(c,'Suspicion',222,493,18,faint)
-    meter(c,328,490,730,1-v.trust,red)
+    guide(s.solo?'Hold Space during patrols. Release it while the path is clear.':'P1    Hold Space when the patrol passes to cover the search.',
+      s.solo?'Your partner searches during the green part.':second+'    Hold to search in green. Release during red.')
+    const danger=v.value>2.15/3.6
+    pill(c,danger?'Patrol approaching   ·   Take cover':'All clear   ·   Search the records',640,491,danger?red:ice)
+    rect(c,354,528,342,12,'#69d9ac',5);rect(c,696,528,230,12,red,5)
+    diamond(c,354+v.value*572,534,10,cream,true)
+    if(v.trust<1)meter(c,353,550,572,1-v.trust,red)
   }
-  meter(c,207,553,865,v.hold,brass)
-  hint(c,s.flash?'Try again, you’re close.':'Evidence recovered   ·   '+Math.round(v.hold*100)+'%',588)
+  meter(c,284,652,712,v.hold,brass)
+  hint(c,s.flash?'Try again':'Evidence recovered    '+Math.round(v.hold*100)+'%',684)
 }
-export function draw(c,s,view){
-  const {venue,file}=facts(s)
-  backdrop(c,s,venue)
-  if(s.view==='intro')cover(c,s,venue,file)
-  if(s.view==='brief')brief(c,s,venue,file)
-  if(s.view==='walk')hud(c,s,venue,view)
-  if(s.view==='witness'||s.view==='solved')witness(c,s,file)
-  if(s.view==='puzzle')puzzle(c,{...s,local:view.local})
-  if(s.view==='book')book(c,s)
-  if(s.view==='evidence')reveal(c,s,file)
-  if(s.view==='wrong'){
-    box(c,253,210,774,300);small(c,'Review your theory',304,266)
-    title(c,'The evidence disagrees',304,328,43)
-    wrap(c,'That guest could not have left both traces. Check your notes and compare the statements again.',304,387,644,22)
-    hint(c,'Space   Reopen evidence',473)
+export function paintOverlay(c,s,view,reduced){
+  if(s.view==='walk'){
+    if(view.local){
+      line(c,640,0,640,720,'#09090d',5)
+      pill(c,s.talk.filter(Boolean).length+'/4 guests      '+s.found.filter(Boolean).length+'/3 clues',640,38,cream)
+    }
+    return
   }
+  if(s.view==='intro')letterbox(c,s,reduced)
+  if(s.view==='brief')briefing(c,s)
+  if(s.view==='witness'||s.view==='solved')interview(c,s)
+  if(s.view==='puzzle')puzzle(c,s,view)
+  if(s.view==='book')book(c,s,view)
+  if(s.view==='evidence')reveal(c,s)
+  if(s.view==='wrong'){
+    fade(c,320,400,'#05081400','#070910fa')
+    title(c,'The evidence disagrees',640,504,41,cream,'center')
+    hint(c,'That guest could not have left both traces. Check the statements again.',565)
+    hint(c,'Space    Reopen the casebook',645)
+  }
+}
+// Shown only while WebGL initializes, never as a substitute for the scene.
+export function draw(c,s,view){
+  rect(c,0,0,1280,720,'#0a0c13')
+  title(c,'Murder Mystery',640,306,54,cream,'center')
+  hint(c,view.failed?'WebGL 2 is unavailable. Check graphics acceleration, then reopen the game.':'Entering '+facts(s).venue.name+'…',395)
+  if(view.failed)hint(c,'Esc    Back to the pause menu',464)
 }

@@ -14,7 +14,13 @@ A co-op arcade for two. Scroll the cabinet or use the arrow keys. Select **Play 
 
 Choose a location or take a random case. Six venues hold 24 case files. Each round draws four guests from a cast of eight. Question them, operate the shutter, align the two light beams, and keep watch while your partner searches the ledger. Open the casebook with Shift to compare clues. Both detectives have to agree on a suspect. Random selection favors files the host hasn't solved.
 
-Murder Mystery uses a side-scrolling 2.5D stage, painted characters and pre-rendered 3D architecture. The six Blender interiors and the actor drawing code live under `mystery/`. Case details and the cast change while the core set of paired puzzles repeats.
+Walk in first person through three connected spaces in each venue. The opening camera moves through the building before you take control. Press Space to skip it. Interviews, the final reveal and the three paired puzzles use dedicated camera angles. The cases and guests change, while the three kinds of puzzle recur.
+
+- **Solo and online** — Use WASD to walk. Drag to look around or click once for continuous mouse look. L releases or captures the mouse. Turn with Q/E or the left and right arrows and tilt with T/G. Use Space to interact and Shift to open your casebook.
+- **Shared keyboard** — The left detective uses WASD and Q/E. The right detective walks with up/down and turns with left/right. Use Enter and slash for the right detective’s actions. You share one view for conversations, puzzles and the casebook.
+- **Finding your way** — Dots mark guests and diamonds mark clues. Face a guest or clue at close range. If you reach a puzzle first, press Space to call your partner. Both detectives can roam independently between shared events.
+
+The interiors, actors and instruments are rendered in real time from the meshes and materials in `mystery/world/`. The casebook uses illustrated portraits. Murder Mystery requires WebGL 2.
 
 ## Deep Cut
 
@@ -24,7 +30,7 @@ The 73 prompts have 3,719 curated answer entries across music, television, movie
 
 ## Rendering and privacy
 
-Seventeen titles support real-time 3D. WebGL scenes load on demand, with an alternate renderer for browsers without WebGL 2. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
+Eighteen titles support real-time 3D. WebGL scenes load on demand. The other seventeen have alternate rendering for browsers without WebGL 2. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
 
 GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Game inputs travel over WebRTC. Peers and connection services can see network addresses, so share your code only with someone you trust. The room has two seats, no identity checks and no anti-cheat. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
 
@@ -42,6 +48,6 @@ python tests/trivia.py http://127.0.0.1:4381/
 
 For a full simulated two-browser case, pass the development server URL to `python tests/case_online.py`. It uses the development inspector to time real keyboard events and read the discovered evidence. `tests/render_rate.py` samples uncapped browser callbacks, which can differ substantially from displayed frame rate.
 
-To refresh the game captures, run `python tests/capture.py` with a production preview on port 4381, and `python tests/scenes.py` with the Vite dev server on port 4397. Rebuild afterward. The 3D studio harness draws the same game state, scene and in-game HUD used during play. The browser menu, pause controls and shared score are outside the captured canvas.
+To refresh the game captures, run `python tests/capture.py` with a production preview on port 4381, and `python tests/scenes.py` with the Vite dev server on port 4397. For Murder Mystery, run `python tests/first_person.py --capture` with that same Vite server and Pillow. Rebuild afterward. The 3D studio harness draws the same game state, scene and in-game HUD used during play. The browser menu, pause controls and shared score are outside the captured canvas.
 
 Third-party notices are included in [NOTICES.txt](public/NOTICES.txt).
