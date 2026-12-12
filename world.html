@@ -1,0 +1,26 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8"><title>Venue lighting studio</title>
+<style>*{margin:0}body{background:#0c0b10}canvas{display:block;width:1280px;height:720px}</style>
+<canvas id="world" width="1280" height="720"></canvas>
+<script type="module">
+import * as T from 'three'
+const q=new URLSearchParams(location.search)
+const id=['manor','museum','theatre','pool','stadium','observatory'][Number(q.get('v')||0)]
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true,alpha:false,preserveDrawingBuffer:true})
+const camera=new T.PerspectiveCamera(67,16/9,.045,360)
+const scene=new T.Scene()
+scene.background=new T.Color('#162138')
+scene.fog=new T.FogExp2('#20253a',.013)
+const {build}=await import(/* @vite-ignore */ './mystery/world/'+id+'.js')
+const animate=build(scene)
+const move=(x,z,yaw=0,pitch=0,y=1.62)=>{
+  camera.position.set(x,y,z)
+  camera.rotation.set(pitch,-yaw,0,'YXZ')
+}
+move(Number(q.get('x')||0),Number(q.get('z')??5),Number(q.get('yaw')||0),Number(q.get('pitch')||0),Number(q.get('y')||1.62))
+const draw=(time=2)=>{if(typeof animate==='function')animate(time,1/60);renderer.render(scene,camera)}
+draw()
+window.demo={scene,camera,renderer,move,draw,animate,T}
+window.worldReady=true
+if(q.has('animate')){renderer.setAnimationLoop(t=>draw(t/1000))}
+</script></html>

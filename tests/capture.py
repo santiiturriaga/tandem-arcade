@@ -10,7 +10,7 @@ base=Path(__file__).resolve().parents[1]
 out=base/'public'/'shots'
 out.mkdir(exist_ok=True,parents=True)
 games=sorted(x.stem for x in (base/'games').glob('*.js'))
-selected=sys.argv[1:] or [g for g in games if not (base/'scenes'/(g+'.js')).exists()]+['alibi','deepcut']
+selected=sys.argv[1:] or [g for g in games if not (base/'scenes'/(g+'.js')).exists()]+['deepcut']
 def serve(route):
     path=route.request.url.split('127.0.0.1:4001/')[-1]
     if path=='':
@@ -30,22 +30,7 @@ with sync_playwright() as pw:
     p.evaluate("""async()=>{ document.fonts.add(await new FontFace('Outfit','url(/font)',{weight:'800'}).load()) }""")
     for game in selected:
         if game=='alibi':
-            url=p.evaluate('''async()=>{
-              const g=await import('/mystery/game.js')
-              const {loadRoom}=await import('/mystery/scene.js')
-              await loadRoom('manor').decode()
-              const canvas=document.querySelector('canvas'),c=canvas.getContext('2d',{alpha:false})
-              const s=g.create(108,false)
-              for(let n=0;n<305;n++){
-                const u={x:0,y:n>448&&n<515?1:0,ap:n===421}
-                g.update(s,[u,u],1/120,()=>{})
-              }
-              c.setTransform(1.25,0,0,1.25,0,0)
-              g.draw(c,s,{me:0,local:true,time:s.t,cover:false})
-              return canvas.toDataURL('image/webp',.94)
-            }''')
-            (out/'alibi.webp').write_bytes(base64.b64decode(url.split(',')[1]))
-            continue
+            raise SystemExit('Use tests/first_person.py --capture against the Vite server.')
         if game=='deepcut':
             p.goto(os.environ.get('PREVIEW_URL','http://127.0.0.1:4381/'),wait_until='networkidle')
             p.locator('nav [data-tab=all]').click()

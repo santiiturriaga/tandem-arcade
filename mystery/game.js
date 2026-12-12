@@ -1,19 +1,19 @@
 import {clamp,rng} from '../lib/kit.js'
 import {venues} from './cases.js'
 import {accounts} from './statements.js'
-export {draw,loaded} from './scene.js'
+import {detective,nearest,paired,takeStep} from './floor.js'
+export {nearest,benches,witnesses} from './floor.js'
+export {draw} from './scene.js'
 
 export const meta={
   id:'alibi',title:'Murder Mystery',genre:'Adventure',color:'#ffcd83',
   goal:'Investigate a murder together. Compare four statements with three pieces of evidence and name the killer.',
-  controls:'Move with WASD or arrows. Press Space to question a witness or use a clue. Shift opens your casebook.',
-  tip:'Follow the gold markers. Bring both detectives to a clue to start a paired investigation. Your partner helps automatically in solo.',
-  target:2300,tags:'detective murder mystery crime mansion building manor swim club museum theater stadium observatory noir co-op'
+  controls:'Walk with WASD. Drag to look or turn with Q and E. Space interacts. Shift opens the casebook.',
+  tip:'Follow your compass to a guest or clue. Meet at each instrument to examine it together. Click the scene for mouse look.',
+  target:2300,tags:'first person 3D detective murder mystery crime mansion building manor swim club museum theater stadium observatory noir co-op'
 }
 export const names=['Celia Hart','Omar Reed','Mei Lin','Elias Voss','Anika Shah','Nico Cruz','June Bellamy','Laurent Vale']
 export const roles=['Collector','Architect','Journalist','Historian','Attorney','Photographer','Composer','Promoter']
-export const witnessX=[180,1040,2160,3020]
-export const benchX=[596,1600,2604]
 export const stations=['Service hatch','Silvered mirror','Private ledger']
 export const methods=['Lift the shutter','Catch the reflection','Keep watch']
 const traces=[
@@ -46,61 +46,27 @@ function shuffle(arr,pick){
 export function create(seed,solo){
   const pick=rng(seed),venue=seed%venues.length
   return {
-    seed,solo,t:0,score:0,venue,caseNo:Math.floor(pick()*venues[venue].cases.length),
+    seed,solo,t:0,age:0,score:0,venue,caseNo:Math.floor(pick()*venues[venue].cases.length),
     cast:shuffle([0,1,2,3,4,5,6,7],pick).slice(0,4),killer:Math.floor(pick()*4),
     pins:shuffle([0,1,2,3],pick),talk:[false,false,false,false],found:[false,false,false],
-    p:[{x:1428,y:550,dir:1,step:0},{x:1772,y:555,dir:-1,step:1.5}],
-    view:'intro',clock:0,page:0,owner:0,index:-1,cam:1600,attempts:0,agree:[false,false],
+    p:[detective(0),detective(1)],
+    view:'intro',clock:0,page:0,owner:0,index:-1,attempts:0,agree:[false,false],
     chosen:[0,0],wait:[0,0],clue:null,oldX:[0,0],flash:0
   }
 }
 export const ready=s=>s.found.every(Boolean)&&s.talk.every(Boolean)
-export function nearest(s,i){
-  const p=s.p[i]
-  for(const [index,x] of witnessX.entries())if(Math.abs(p.x-x)<108)return {index,person:true}
-  for(const [index,x] of benchX.entries())if(Math.abs(p.x-x)<142)return {index,person:false}
-  return null
-}
-const both=(s,index)=>s.solo||s.p.every(p=>Math.abs(p.x-benchX[index])<=205)
 const change=(s,view,owner=s.owner,index=s.index)=>{
   s.view=view;s.owner=owner;s.index=index;s.clock=0;s.flash=0
 }
-function play(s){change(s,'walk');s.cam=clamp((s.p[0].x+s.p[1].x)/2,640,2560)}
+function play(s){change(s,'walk');s.wait=[0,0]}
 function enter(s,i,index,fx){
   s.clue={a:0,b:0,value:.12,hold:0,n:0,focus:.5,target:.39+(s.seed%19)/100,trust:1,seen:false}
   change(s,'puzzle',i,index);fx('pop',.74)
 }
 function walk(s,inputs,dt,fx){
+  s.age+=dt
   const count=s.solo?1:2
-  for(let i=0;i<2;i++){
-    const p=s.p[i],q=s.p[1-i]
-    let {x,y}=inputs[i]
-    if(i===1&&s.solo){
-      // Leave space for the clue and the person being questioned.
-      const ahead=q.dir>0?-1:1
-      const xTarget=q.x+ahead*104
-      const target=benchX.some(x=>Math.abs(x-xTarget)<72)?q.x+ahead*193:xTarget
-      x=clamp((target-p.x)*.035,-1,1);y=clamp((q.y+32-p.y)*.04,-1,1)
-    }
-    const scale=1/Math.max(1,Math.hypot(x,y))
-    p.x=clamp(p.x+x*dt*298*scale,75,3125);p.y=clamp(p.y+y*dt*173*scale,493,640)
-    p.moving=Math.abs(x)+Math.abs(y)>.12
-    if(Math.abs(x)>.05)p.dir=Math.sign(x)
-    if(p.moving)p.step+=dt*10
-  }
-  const [a,b]=s.p
-  const d=a.x-b.x
-  if(Math.abs(d)>1040){
-    const excess=(d-Math.sign(d)*1040)/2
-    a.x-=excess;b.x+=excess
-  }
-  if(Math.abs(d)<50&&Math.abs(a.y-b.y)<35){
-    const force=dt*(50-Math.abs(d))*4*Math.sign(d||-1)
-    a.x=clamp(a.x+force,74,3126);b.x=clamp(b.x-force,74,3126)
-  }
-  const focus=clamp((a.x+b.x)/2,640,2560)
-  s.cam=clamp(s.cam+(focus-s.cam)*dt*8,Math.max(a.x,b.x)-576,Math.min(a.x,b.x)+576)
-  s.cam=clamp(s.cam,640,2560)
+  for(let i=0;i<2;i++)takeStep(s,i,inputs[i],dt,fx)
   for(let i=0;i<count;i++){
     const u=inputs[i]
     if(u.bp){
@@ -116,14 +82,14 @@ function walk(s,inputs,dt,fx){
       s.talk[k]=true;change(s,'witness',i,k);fx('tick',.73);return
     }
     if(s.found[k]){change(s,'evidence',i,k);return}
-    if(!both(s,k)){s.wait[i]=4;fx('pop',.62);continue}
+    if(!paired(s,k)){s.wait[i]=12;fx('pop',.62);continue}
     enter(s,i,k,fx);return
   }
   for(let i=0;i<count;i++)if(s.wait[i]>0){
     s.wait[i]-=dt
     const item=nearest(s,i)
     if(!item||item.person){s.wait[i]=0;continue}
-    if(both(s,item.index)){s.wait=[0,0];enter(s,i,item.index,fx);return}
+    if(paired(s,item.index)){s.wait=[0,0];enter(s,i,item.index,fx);return}
   }
 }
 function puzzle(s,u,dt,fx){
@@ -215,7 +181,7 @@ export function update(s,inputs,dt,fx){
   const u=s.solo?[inputs[0],{}]:inputs
   const go=u.some(k=>k.ap)
   if(s.view==='intro'){
-    if(s.clock>3.15||go){change(s,'brief');fx('hum',.82)}
+    if(s.clock>5.55||go){change(s,'brief');fx('hum',.82)}
   }else if(s.view==='walk')walk(s,u,dt,fx)
   else if(s.view==='puzzle')puzzle(s,u,dt,fx)
   else if(s.view==='book')book(s,u,fx)

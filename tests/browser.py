@@ -19,6 +19,7 @@ with sync_playwright() as pw:
     assert len(ids)==len(set(ids))==32
     p.locator('[data-genre="3D"]').click()
     spatial=p.locator('.card-name [data-game]').evaluate_all('els=>els.map(x=>x.dataset.game)')
+    assert 'alibi' in spatial
     p.locator('[data-genre="All"]').click()
     p.locator('[data-fav="undertow"]').first.click()
     p.reload(wait_until='networkidle')

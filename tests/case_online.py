@@ -69,7 +69,7 @@ def dismiss(pages):
     both(pages, "s.view==='walk'")
 
 
-def steer(pages, values, targets, tolerance, timeout=12):
+def steer(pages, values, targets, tolerance, timeout=16, keys=("a","d")):
     """Steer each detective independently, including corrections for input latency."""
     held = [None, None]
     deadline = monotonic() + timeout
@@ -77,7 +77,7 @@ def steer(pages, values, targets, tolerance, timeout=12):
         while monotonic() < deadline:
             current = observe(pages[0], values)
             for i, (pos, target) in enumerate(zip(current, targets)):
-                key = None if abs(pos-target) <= tolerance else 'd' if pos < target else 'a'
+                key = None if abs(pos-target) <= tolerance else keys[1] if pos < target else keys[0]
                 if held[i] != key:
                     if held[i]:
                         pages[i].keyboard.up(held[i])
@@ -96,8 +96,13 @@ def steer(pages, values, targets, tolerance, timeout=12):
                 page.keyboard.up(key)
 
 
-def walk(pages, x):
-    steer(pages, 's.p.map(p=>p.x)', [x-38, x+38], 30)
+def walk(pages, coords):
+    x,z=coords
+    # Use a shared aisle before approaching each station from its open side.
+    steer(pages,'s.p.map(p=>p.z)',[0,0],.31,keys=('w','s'))
+    steer(pages,'s.p.map(p=>p.x)',[x-.43,x+.43],.33)
+    target=z+1.03 if z<0 else z-1.03
+    steer(pages,'s.p.map(p=>p.z)',[target,target],.28,keys=('w','s'))
 
 
 def shutter(host, guest):
@@ -149,9 +154,23 @@ def investigate(host, guest):
     pages = (host, guest)
     both(pages, "s.view==='brief'")
     dismiss(pages)
+    # Each machine controls its own first-person heading. Return to true north
+    # with an equal and opposite drag before the fixed-axis route below.
+    for player,dx in zip(pages,[-160,160]):
+        player.mouse.move(480,300)
+        player.mouse.down()
+        player.mouse.move(480+dx,300,steps=6)
+        player.mouse.up()
+    both(pages,"s.p[0].yaw<-.6 && s.p[1].yaw>.6")
+    for player,dx in zip(pages,[-160,160]):
+        player.mouse.down()
+        player.mouse.move(480,300,steps=6)
+        player.mouse.up()
+    both(pages,"s.p.every(p=>Math.abs(p.yaw)<.01)")
+    print('PASS independent camera turns on both peers',flush=True)
     witnesses, benches = host.evaluate("""async () => {
-        const {witnessX, benchX}=await import('./mystery/game.js')
-        return [witnessX, benchX]
+        const {witnesses, benches}=await import('./mystery/game.js')
+        return [witnesses, benches]
     }""")
     pins, clues = [], []
     for index, x in enumerate(witnesses):
@@ -183,6 +202,8 @@ def investigate(host, guest):
 
 def verdict(host, guest, suspect):
     pages = (host, guest)
+    host.mouse.click(475,325)
+    host.wait_for_function("document.pointerLockElement?.id==='game'")
     guest.keyboard.press('Shift')
     both(pages, "s.view==='book' && s.clock>.17")
     host.keyboard.press('Space')
@@ -197,6 +218,7 @@ def verdict(host, guest, suspect):
     both(pages, "s.view==='solved' && s.clock>.3 && s.score===2700 && !s.attempts")
     guest.keyboard.press('Space')
     both(pages, 's.end?.win && window.tandem().finished')
+    host.wait_for_function('!document.pointerLockElement')
     results = []
     for i, page in enumerate(pages):
         page.locator('[data-action=again]').wait_for()

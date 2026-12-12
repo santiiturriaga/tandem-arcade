@@ -6,7 +6,6 @@ import {unlock,silence,fx} from './lib/audio.js'
 import {Room,roomCode} from './lib/room.js'
 import {runArcade} from './lib/engine.js'
 import {venues} from './mystery/cases.js'
-import {loadRoom} from './mystery/scene.js'
 import {hasScene,prepare} from './lib/spatial.js'
 
 const $=s=>document.querySelector(s)
@@ -65,14 +64,13 @@ function openGame(id,invite=false,preserveVenue=false){
   prepare(id)
   invited=invite
   if(!invite&&!preserveVenue)venue=-1
-  if(id==='alibi')loadRoom(venues[Math.max(0,venue)].id)
   const m=games.get(id).meta, best=profile.games[id]?.best
   const online=room?.connected
   const options=online?
     btn(invite?'accept':'invite',invite?'Ready to play':guest()?'Suggest to host':'Play together',invite?'Check':'Users','primary')+
       textBtn('close',invite?'Decline':'Keep browsing'):
     btn('together',room?'Show invite':'Invite a friend','UserPlus','primary')+
-      row(btn('solo','Play solo','UserRound'),btn('local',id==='deepcut'?'Pass & play':'One keyboard','Keyboard'))
+      row(btn('solo','Play solo','UserRound'),btn('local',id==='deepcut'?'Pass & play':id==='alibi'?'Split screen':'One keyboard','Keyboard'))
   show(`<div class="quick"><span class="eyebrow">${online?(invite?'Your friend picked this':guest()?'Player 2 · Guest':'Player 1 · Host'):m.genre+(hasScene(id)||id==='deepcut'?' 3D':'')+' &nbsp; · &nbsp; 1–2 players'}</span>
     <span class="best">${icon('Trophy')} ${best?'Best '+number(best):'Medal at '+number(m.target)}</span></div>
     ${heading(m.title)}<p class="goal">${m.goal}</p>
@@ -81,10 +79,14 @@ function openGame(id,invite=false,preserveVenue=false){
     ${options}`,{cover:id})
   if($('.venue')){
     $('.venue').value=String(venue)
-    $('.venue').onchange=e=>{venue=Number(e.target.value);if(venue>=0)loadRoom(venues[venue].id)}
+    $('.venue').onchange=e=>{venue=Number(e.target.value)}
   }
 }
 function localGuide(){
+  if(selected==='alibi'){
+    show(heading('Split screen')+'<p>Explore separately, then meet at each clue. You share the same view for interviews, evidence and the casebook.</p><div class="instructions"><p><strong style="color:#67edff">Player 1 · Left</strong>WASD to walk, Q/E or mouse to turn. Space interacts, Shift opens notes.</p><p><strong style="color:#ffbc7c">Player 2 · Right</strong>Up/down to walk, left/right to turn. Enter interacts, slash opens notes.</p></div>'+btn('local-go','Start case','Play','primary')+textBtn('back','Back'),{cover:selected})
+    return
+  }
   show(heading('One keyboard')+`<p>${games.get(selected).meta.controls}</p><div class="instructions"><p><strong style="color:#67edff">Player 1</strong>WASD &nbsp;·&nbsp; Space &nbsp;·&nbsp; Left Shift</p><p><strong style="color:#ff8ba4">Player 2</strong>Arrows &nbsp;·&nbsp; Enter &nbsp;·&nbsp; /</p></div>`+btn('local-go','Start game','Play','primary')+textBtn('back','Back'),{cover:selected})
 }
 function joinForm(code=''){
@@ -218,7 +220,6 @@ function startGame(id,mode,seed=randomSeed()){
   selected=id;request=null;invited=false;hide();finished=false;paused=false
   const game=games.get(id)
   const bonus=id==='deepcut'
-  if(id==='alibi')loadRoom(venues[seed%6].id)
   const me=mode==='online'&&guest()?1:0
   active={id,mode,me,seed}
   if(mode!=='online')deal=null
@@ -228,7 +229,7 @@ function startGame(id,mode,seed=randomSeed()){
   stage.getAnimations().forEach(a=>a.cancel())
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
     stage.animate([{opacity:.15,transform:'perspective(1600px) translateZ(-200px) rotateY(8deg)'},{opacity:1,transform:'none'}],{duration:410,easing:'cubic-bezier(.15,.68,.2,1)'})
-  $('#game').hidden=bonus;$('#score').hidden=bonus;$('#bonus').hidden=!bonus
+  $('#game').hidden=bonus;$('#score').hidden=bonus||id==='alibi';$('#bonus').hidden=!bonus
   $('#screen').classList.toggle('trivia',bonus)
   $('#points').textContent='0'
   $('#score span').textContent=mode==='solo'?'SCORE':'TEAM'
@@ -270,7 +271,7 @@ function pause(on,tell=true){
   if(!on){hide();return}
   const m=games.get(active.id).meta
   show(heading('Paused')+`<p>${m.goal}</p><div class="instructions"><p>${m.controls}</p>
-    ${active.mode==='local'&&active.id!=='deepcut'?'<small>Player 2 uses arrows, Enter and /.</small>':active.id==='deepcut'?'':helpKeys}</div>`+
+    ${active.id==='alibi'?'<small>Click for mouse look. L releases the mouse. T/G tilts up and down. In split screen, Player 2 uses ↑ ↓ to walk, ← → to turn, Enter to interact and / for notes.</small>':active.mode==='local'&&active.id!=='deepcut'?'<small>Player 2 uses arrows, Enter and /.</small>':active.id==='deepcut'?'':helpKeys}</div>`+
     btn('resume','Resume','Play','primary')+row(btn('mute',profile.muted?'Sound off':'Sound on',profile.muted?'VolumeX':'Volume2','soundlabel secondary'),
     active.id==='deepcut'?'':btn('fps',profile.showFPS?'Hide FPS':'Show FPS','Zap'))+
     textBtn('exit','Back to arcade'),{lock:true})
@@ -300,13 +301,6 @@ const actions={
   fps(){profile.showFPS=!profile.showFPS;save();$('#fps').hidden=!profile.showFPS;sheet.querySelector('[data-action=fps]').innerHTML=icon('Zap')+(profile.showFPS?'Hide FPS':'Show FPS')}
 }
 initIcons();initLibrary(openGame);roomButtons();sound()
-// The opening cabinet already shows this game. Prepare its cast while the
-// player browses so complex paint operations stay off the first game frame.
-if(!location.hash.startsWith('#room=')&&!navigator.connection?.saveData){
-  const warm=()=>{if(!active)loadRoom('manor')}
-  if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1800})
-  else setTimeout(warm,800)
-}
 document.addEventListener('pointerdown',unlock,{passive:true})
 document.addEventListener('keydown',e=>{
   unlock()
