@@ -23,6 +23,8 @@ let selected,room,active,engine,paused=false,finished=false,locked=false,toastId
 const guest=()=>room?.connected&&!room.host
 const send=m=>room?.send(m)
 let venue=-1,deal=null
+const partyKey=()=>new URLSearchParams(location.hash.slice(1)).get('party')
+const partyPanel=()=>room?.party
 function immersive(){
   if(!document.fullscreenElement&&document.fullscreenEnabled&&navigator.userActivation?.isActive)
     document.documentElement.requestFullscreen?.().catch(()=>{})
@@ -33,6 +35,7 @@ function toast(message){
   clearTimeout(toastId);toastId=setTimeout(()=>el.classList.remove('on'),3400)
 }
 function show(body,{cover='',lock=false}={}){
+  modal.classList.remove('party-prompt')
   locked=lock
   sheet.innerHTML=(lock?'':closeBtn)+(cover?art(cover):'')+'<div class="panel">'+body+'</div>'
   if(!modal.open)modal.showModal()
@@ -42,7 +45,7 @@ function show(body,{cover='',lock=false}={}){
 }
 function hide(){
   if(invited){send({type:'decline',deal});invited=false;request=null;deal=null}
-  locked=false;modal.close()
+  locked=false;modal.close();modal.classList.remove('party-prompt');document.title='Tandem — Co-op arcade'
 }
 function sound(){
   silence(profile.muted)
@@ -55,8 +58,16 @@ function sound(){
 function toggleSound(){profile.muted=!profile.muted;save();sound();fx('bell')}
 function roomButtons(){
   $('#members').innerHTML=room?
-    btn('room',room.phase==='opening'?'Connecting…':room.code,'Users','room'+(room.connected?' live':'')):
+    btn('room',room.phase==='opening'?'Connecting…':room.connected?'Party 2/2 <span class="wide">· P'+(room.host?'1':'2')+'</span>':'Party 1/2 <span class="wide">· Waiting</span>','Users','room'+(room.connected?' live':'')):
     btn('join','<span>Join<span class="wide"> room</span></span>','LogIn')+btn('host','<span>Create<span class="wide"> room</span></span>','Plus','primary')
+}
+function promptParty(game,receiving){
+  const m=games.get(game).meta
+  prepare(game)
+  show('<div class="party-line"><img src="'+covers(game)+'" alt=""><div><small>PARTY 2/2 &nbsp; · &nbsp; '+(receiving?'GAME INVITE':'INVITE SENT')+'</small>'+heading(m.title)+'</div></div>'+
+    (receiving?row(btn('close','Decline'),btn('accept','Join game','Play','primary')):row('<span>Waiting for your friend…</span>',btn('cancel','Cancel'))),{lock:true})
+  modal.classList.add('party-prompt')
+  if(receiving){fx('gem');document.title='Join '+m.title+' · Tandem'}
 }
 function openGame(id,invite=false,preserveVenue=false){
   if(!games.has(id)||active)return
@@ -66,6 +77,9 @@ function openGame(id,invite=false,preserveVenue=false){
   if(!invite&&!preserveVenue)venue=-1
   const m=games.get(id).meta, best=profile.games[id]?.best
   const online=room?.connected
+  if(invite)return promptParty(id,true)
+  if(partyPanel()&&!online)return roomDialog()
+  if(partyPanel()&&online&&!preserveVenue){immersive();return offer()}
   const options=online?
     btn(invite?'accept':'invite',invite?'Ready to play':guest()?'Suggest to host':'Play together',invite?'Check':'Users','primary')+
       textBtn('close',invite?'Decline':'Keep browsing'):
@@ -97,6 +111,11 @@ function privacy(){
 }
 function roomDialog(){
   if(!room)return
+  if(partyPanel()){
+    const live=room.connected
+    show(heading(live?'Party 2/2':'Party 1/2')+'<p>'+(live?'You’re Player '+(room.host?'1':'2')+'. Both players are here. Pick a game to invite your friend.':'Send the same link to your friend. Keep this tab open and wait for Party 2/2.')+'</p>'+btn('copy','Copy party link','Link2','primary')+textBtn('close','Browse games')+textBtn('leave','Leave party','danger'))
+    return
+  }
   if(room.connected){
     show(heading('You’re connected')+`<p><span class="dot"></span> &nbsp;Room <strong>${room.code}</strong> &nbsp;·&nbsp; ${room.conn?.relay?'Relay':'Direct'} · You’re Player ${room.host?'1':'2'}.</p><p>Pick any game. Your friend can accept or suggest another. You’ll stay together between games.</p>`+btn('close','Browse games','Gamepad2','primary')+textBtn('leave','Leave room','danger'))
   }else if(room.phase==='waiting'){
@@ -105,14 +124,15 @@ function roomDialog(){
       '<div class="quick"><span class="wait">'+icon('Radio')+' Waiting for player 2…</span></div>'+privacy()+textBtn('leave','Close room','danger'))
   }else show(heading(room.host?'Creating your room…':'Connecting…')+'<p>Connecting you both. If direct play fails, the relay takes over.</p>'+textBtn('leave','Cancel'),{lock:true})
 }
-function connect(code){
+function connect(code,party=null){
   if(room)return
   try{
     room=new Room(code,(kind,msg)=>{
-      if(kind==='waiting'){roomButtons();roomDialog()}
+      if(kind==='waiting'){roomButtons();if(!party)roomDialog();else toast('Party 1/2 · Waiting for your friend…')}
       if(kind==='connected'){
         roomButtons();fx('gem')
         if(active)return
+        if(party){hide();toast('Party 2/2 · Your friend joined. Press Play now.');return}
         if(selected&&room.host)openGame(selected,false,true)
         else roomDialog()
       }
@@ -121,14 +141,16 @@ function connect(code){
         if(active?.mode==='online')stopGame(false)
         if(kind==='error')room=null
         roomButtons()
+        if(party&&kind==='left'){hide();toast('Party 1/2 · Waiting for your friend to rejoin.');return}
         if(!active)show(heading(kind==='left'?'Friend disconnected':'Room unavailable')+
           '<p>'+safe(msg)+'</p>'+(kind==='left'?btn('room','Show invite','Users','primary'):row(btn('join','Join again','LogIn'),btn('host','New room','Plus','primary')))+textBtn('close','Back to arcade'))
       }
-    },receive)
-    roomButtons();roomDialog()
+    },receive,party)
+    roomButtons();if(!party)roomDialog()
   }catch{room=null;roomButtons();show(heading('Room unavailable')+'<p>This browser couldn’t open a direct connection. Try a browser with WebRTC enabled.</p>')}
 }
 function leave(){
+  if(partyPanel())history.replaceState(null,'',location.pathname+location.search)
   room?.close();room=null;selected=null;invited=false;request=null
   roomButtons();hide()
 }
@@ -150,7 +172,7 @@ function offer(){
   request=selected
   deal=crypto.getRandomValues(new Uint32Array(2)).join('-')
   send({type:'invite',game:selected,venue,deal})
-  show(heading('Waiting for your friend')+'<p>You picked <strong>'+games.get(selected).meta.title+'</strong>. You’ll both start when they’re ready.</p>'+btn('cancel','Cancel','X'),{cover:selected,lock:true})
+  promptParty(selected,false)
 }
 function accept(){
   if(!invited||!room?.connected)return
@@ -226,6 +248,7 @@ function startGame(id,mode,seed=randomSeed()){
   noteGame(id,mode)
   $('#home').inert=true
   stage.hidden=false
+  stage.dataset.party=mode==='online'?'Party 2/2 · P'+(me+1):''
   stage.getAnimations().forEach(a=>a.cancel())
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
     stage.animate([{opacity:.15,transform:'perspective(1600px) translateZ(-200px) rotateY(8deg)'},{opacity:1,transform:'none'}],{duration:410,easing:'cubic-bezier(.15,.68,.2,1)'})
@@ -330,7 +353,10 @@ window.addEventListener('pageshow',e=>{
     toast('Room closed while you were away. You can reconnect now.')
   }
 })
-if(location.hash.startsWith('#room=')){
+if(/^[A-Za-z0-9_-]{22,48}$/.test(partyKey()||'')){
+  prepare('alibi')
+  connect(null,partyKey())
+}else if(location.hash.startsWith('#room=')){
   const code=roomCode(location.hash)
   history.replaceState(null,'',location.pathname+location.search)
   joinForm(code)
