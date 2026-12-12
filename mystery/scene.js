@@ -1,6 +1,6 @@
-import {names,roles,tag,testimony,facts,evidence,nearest,ready,stations,methods,objectName} from './game.js'
-import {targets,distance,paired,nextLead,zone} from './floor.js'
-import {portrait} from './people.js'
+import {names,roles,tag,testimony,detail,exhibit,facts,evidence,nearest,ready,stations,methods,objectName} from './game.js'
+import {distance,paired,nextLead,zone} from './floor.js'
+import {dossier} from './dossier.js'
 import {clamp,glow,rect,circle,line,TAU} from '../lib/kit.js'
 
 const cream='#fff1d6',brass='#fac678',ice='#70f4ef',warm='#ffb16b',ink='#0e1119',faint='#bbbfcb',red='#ff857b'
@@ -46,40 +46,6 @@ function pill(c,text,x,y,col=cream){
   txt(c,text,x,y,16,col,'center',800)
 }
 
-function book(c,s,view){
-  rect(c,0,0,1280,720,'#03060dc7')
-  box(c,77,87,1126,562)
-  const accuse=s.page===2
-  title(c,accuse?'Who broke their alibi?':s.page?'Collected evidence':'The guest list',126,145,38)
-  small(c,'Shift    Close',1142,146,brass,'right')
-  if(s.page===1){
-    for(let k=0;k<3;k++){
-      const y=213+k*112
-      small(c,'0'+(k+1)+'    '+stations[k],129,y)
-      wrap(c,s.found[k]?evidence(s,k):'Investigate the diamond on the map.',129,y+32,980,20,s.found[k]?cream:faint)
-    }
-    wrap(c,facts(s).file.cause,129,562,970,18,faint)
-  }else{
-    s.cast.forEach((id,i)=>{
-      const x=129+i*264, y=199
-      portrait(c,id,x,y,224)
-      txt(c,names[id],x,y+249,22,cream)
-      txt(c,s.talk[i]?tag(s.pins[i]):'Not interviewed',x,y+278,17,brass)
-      if(accuse)for(let p=0;p<(s.solo?1:2);p++){
-        if(s.chosen[p]!==i)continue
-        rect(c,x+p*114,y+301,109,33,p?warm:ice,3)
-        txt(c,'P'+(p+1)+(s.agree[p]?'  ✓':''),x+p*114+54,y+317,17,ink,'center',800)
-      }
-      else if(s.talk[i])wrap(c,testimony(s,i),x,y+315,227,15,faint)
-    })
-    if(accuse){
-      if(s.flash>0)hint(c,'You picked different suspects. Compare your evidence and agree.',561)
-      else hint(c,'Match the metal and shape on the '+objectName(s)+'. Check the ledger against each alibi.',563)
-    }
-  }
-  hint(c,accuse?(view.local?'A/D or arrows    ·    Space and Enter to confirm    ·    Shift to explore':'← →   Select     ·     Space   Confirm     ·     Shift   Back to the scene'):ready(s)?'← →   Notes     ·     Space   Make an accusation':'← →   Switch between statements and evidence',613)
-}
-
 function title(c,t,x,y,size=44,col=cream,align='left'){
   txt(c,t,x,y,size,col,align,400,true)
 }
@@ -89,7 +55,7 @@ function fade(c,y,h,top,bottom){
   g.addColorStop(0,top);g.addColorStop(1,bottom);rect(c,0,y,1280,h,g)
 }
 const done=(s,q)=>q.person?s.talk[q.index]:s.found[q.index]
-const name=(s,q)=>q.person?names[s.cast[q.index]]:stations[q.index]
+const name=(s,q)=>q.person?names[s.cast[q.index]]:stations[s.tasks[q.index]]
 function plan(c,s,i,w,yaw){
   const x=22,y=627,scale=5.1
   rect(c,x,y,184,73,'#090f19c9',7)
@@ -99,7 +65,7 @@ function plan(c,s,i,w,yaw){
     line(c,X(a),y+6,X(a),y+20,'#d5ba8685')
     line(c,X(a),y+52,X(a),y+67,'#d5ba8685')
   }
-  for(const q of targets){
+  for(const q of s.targets){
     const col=done(s,q)?'#71737b':q.person?cream:brass
     if(q.person)circle(c,X(q.x),Z(q.z),3.25,col)
     else diamond(c,X(q.x),Z(q.z),3.5,col,true)
@@ -138,12 +104,12 @@ export function paintView(c,s,view,i,w,project){
   }else{
     small(c,venue.name,28,31)
     title(c,venue.zones[zone(p.x)],28,63,27)
-    txt(c,s.talk.filter(Boolean).length+'/4 guests     '+s.found.filter(Boolean).length+'/3 clues',1108,37,18,cream,'right')
+    txt(c,s.talk.filter(Boolean).length+'/'+s.cast.length+' guests     '+s.found.filter(Boolean).length+'/'+s.found.length+' clues',1108,37,18,cream,'right')
   }
-  for(const q of targets){
+  for(const q of s.targets){
     const d=distance(p,q)
     if(d>9.5)continue
-    const at=project(q.x,q.person?2.01:2.05,q.z)
+    const at=project(q.x,q.person?2.01:s.tasks[q.index]===6?.92:2.05,q.z)
     if(!at||at[1]<104||at[1]>552)continue
     const [x,y]=at,col=done(s,q)?'#adaeae':q.person?cream:brass
     c.save()
@@ -153,7 +119,7 @@ export function paintView(c,s,view,i,w,project){
     else {diamond(c,x,y+6,7,'#13101d',true);diamond(c,x,y+6,5,col,true)}
     c.restore()
   }
-  const above=project(pal.x,2.04,pal.z)
+  const above=project(pal.x,2.04+pal.height,pal.z)
   if(above&&above[1]>96&&above[0]>60&&above[0]<w-60){
     pill(c,s.solo?'Partner':'P'+(2-i),above[0],above[1],i?ice:warm)
   }
@@ -166,17 +132,17 @@ export function paintView(c,s,view,i,w,project){
   else if(!s.solo&&s.wait[1-i]>0&&!item)prompt='Your partner needs you at the marked clue'
   else if(item){
     const k=item.index
-    const verb=item.person?'Talk to '+name(s,item):s.found[k]?'Review '+name(s,item):paired(s,k)?methods[k]:'Call partner to '+stations[k].toLowerCase()
+    const verb=item.person?'Talk to '+name(s,item):s.found[k]?'Review '+name(s,item):paired(s,k)?methods[s.tasks[k]]:'Call partner to '+stations[s.tasks[k]].toLowerCase()
     prompt=primary+'    '+verb
   }else if(s.flash>0)prompt='Get closer to a guest or gold marker'
   if(prompt)pill(c,prompt,mx,572,cream)
   plan(c,s,i,w,yaw)
   if(split){
     txt(c,i?'↑ ↓  Walk    ← →  Turn':'WASD  Walk    Q E  Turn',311,663,15,cream,'center')
-    txt(c,primary+'  Interact    '+secondary+'  Book',311,686,15,brass,'center')
+    txt(c,primary+'  Interact    '+(i?'K':'J')+'  Jump    '+secondary+'  Book',349,686,15,brass,'center')
   }else{
     if(!view.locked&&s.age<12)pill(c,'WASD   Walk     ·     Drag or Q / E   Look     ·     Click   Mouse look',640,643,faint)
-    txt(c,'Space    Interact        Shift    Casebook',640,683,17,cream,'center')
+    txt(c,(item?'Space    Interact        J    Jump':'Space or J    Jump')+'        Shift    Casebook',640,683,17,cream,'center')
   }
 }
 function letterbox(c,s,reduced){
@@ -188,7 +154,7 @@ function letterbox(c,s,reduced){
     c.save()
     c.globalAlpha=reduced?1:clamp((t-4.31)*4,0,1)
     fade(c,350,289,'#03070a00','#030509d9')
-    small(c,'Case file    /    '+String(1+s.venue*4+s.caseNo).padStart(2,'0'),640,488,brass,'center')
+    small(c,'Case file    /    '+String(1+s.venue*10+s.caseNo).padStart(2,'0'),640,488,brass,'center')
     title(c,file.title,640,550,57,cream,'center')
     c.restore()
   }
@@ -202,7 +168,7 @@ function briefing(c,s){
   line(c,136,253,676,253,'#a08a5c')
   const y=wrap(c,file.brief,136,293,535,22,cream,true)
   wrap(c,file.cause,136,Math.max(y+20,404),534,18,faint)
-  txt(c,'Question four guests. Find three clues.',136,510,19,cream)
+  txt(c,s.cast.length+' guests. '+s.found.length+' clues. One alibi to disprove.',136,510,19,cream)
   txt(c,'Space    Start investigating',136,561,19,brass,'left',800)
 }
 function interview(c,s){
@@ -210,27 +176,59 @@ function interview(c,s){
   const id=s.cast[k],file=facts(s).file
   fade(c,334,386,'#04081200','#03050afa')
   const color=solved?ice:brass
-  small(c,solved?'Case solved':roles[id],129,479,color)
+  small(c,solved?'Case solved':roles[id]+(s.press?'   /   Follow-up':'   /   Statement'),129,479,color)
   title(c,names[id],126,521,36)
   if(!solved){
-    txt(c,objectName(s).toUpperCase()+'     '+tag(s.pins[k]),1151,519,18,brass,'right')
-    wrap(c,'“'+testimony(s,k)+'”',128,578,1005,25,cream,true)
+    txt(c,objectName(s).toUpperCase()+'     '+tag(s.pins[k])+'     /     Shoes  EU '+s.sizes[k],1151,519,18,brass,'right')
+    wrap(c,'“'+(s.press?detail(s,k):testimony(s,k))+'”',128,578,1005,25,cream,true)
+    txt(c,s.press?'Shift    Original statement':'Shift    Ask for details',128,673,17,ice)
   }else{
     const y=wrap(c,file.motive,128,565,1014,22,cream,true)
     wrap(c,file.twist,128,y+6,999,17,faint)
   }
   txt(c,solved?'Space    Close the case':'Space    Continue',1150,673,17,color,'right')
 }
-function reveal(c,s){
-  fade(c,308,412,'#04081200','#050812fe')
-  const k=s.index
-  small(c,'Evidence    /    0'+(k+1),117,478)
-  title(c,stations[k],115,522,35)
-  wrap(c,evidence(s,k),117,566,1025,21,cream,true)
-  txt(c,'Space    Return to the scene',1153,674,17,brass,'right')
+function reveal(c,s,file){
+  const k=s.index,record=exhibit(s)
+  const print=s.tasks[k]===6
+  const header=print?'Shoe print   ·   EU '+s.printSize:[record.metal+' fragment',record.emblem+' emblem',record.object,'Verified timeline','Supporting evidence'][k]
+  const fade=c.createLinearGradient(634,0,1280,0)
+  fade.addColorStop(0,'#080b1300');fade.addColorStop(.21,'#090b12ed');fade.addColorStop(1,'#060811f7')
+  rect(c,634,0,646,720,fade)
+  small(c,'Exhibit 0'+(k+1)+'    /    '+stations[s.tasks[k]],769,144)
+  title(c,header,768,202,33)
+  line(c,769,236,1212,236,'#cdb281a6')
+  const after=wrap(c,evidence(s,k),769,279,438,k===4?20:23,cream,true)
+  const note=print?'Two guests wear this size. Which one also wore the right badge?':[
+    'The metal rules out some of the guests. Check the emblem too.',
+    'Look for this shape on the guest badges in your notes.',
+    'What does this suggest the killer had to lose?',
+    'Compare this record with the statements of the two matching guests.',
+    'Which detail in the interviews does this confirm?'
+  ][k]
+  const next=Math.max(451,after+25)
+  small(c,'Detective’s note',769,next)
+  wrap(c,note,769,next+38,425,19,faint)
+  txt(c,'Space    File evidence',769,642,19,brass)
+  pill(c,'WASD or arrows    Inspect',383,661,cream)
 }
 function puzzle(c,s,view){
-  const k=s.index,v=s.clue,second=s.solo?'Partner':view.local?'P2   Enter':'P2   Space'
+  const k=s.tasks[s.index],v=s.clue,second=s.solo?'Partner':view.local?'P2   Enter':'P2   Space'
+  if(k===6){
+    fade(c,0,90,'#050815dc','#05081500')
+    box(c,741,112,472,494,'#0c101cf5')
+    small(c,'Forensics    /    Footprints',781,158)
+    title(c,'Measure the print',780,213,38)
+    line(c,781,249,1174,249,'#cdb281a6')
+    wrap(c,'Read the EU size on the gauge, then record the matching shoe size.',781,291,380,22,cream,true)
+    rect(c,785,368,380,85,'#222431',7)
+    title(c,'EU  '+v.size,975,409,43,brass,'center')
+    txt(c,'‹',821,402,46,cream,'center');txt(c,'›',1131,402,46,cream,'center')
+    txt(c,s.flash?'Check the gauge and try again.':'←  →    Change size',975,488,19,s.flash?red:faint,'center')
+    pill(c,'Space   Record size',975,549,brass)
+    txt(c,'Shift    Cancel',977,657,17,cream,'center')
+    return
+  }
   fade(c,0,118,'#050815ed','#05081500')
   small(c,stations[k],34,31)
   title(c,methods[k],34,69,33)
@@ -255,6 +253,39 @@ function puzzle(c,s,view){
       glow(c,x+value*314,y,31,col+'a8')
       circle(c,x+value*314,y,7,col)
     }
+  }else if(k===3){
+    guide('P1    Tune the blue frequency with A and D.',s.solo?'Hold the station when the signal turns green.':'P2    Tune amber with left and right. Hold both signals in green.')
+    for(let i=0;i<2;i++){
+      const x=261+402*i,f=v.frequency[i],y=524,val=i?v.b:v.a
+      const ratio=Math.max(0,1-Math.abs(f-val)*.65)
+      rect(c,x-14,y-32,383,71,'#080b12d9',8)
+      txt(c,(i?'AMBER':'BLUE')+'   '+Math.floor(100*ratio)+'%',x+4,y-11,16,i?warm:ice)
+      line(c,x+6,y+14,x+342,y+14,'#707483',4)
+      line(c,x+174+168*f-25,y+14,x+174+168*f+25,y+14,'#68ebad',7)
+      diamond(c,x+174+168*val,y+14,8,i?warm:ice,true)
+    }
+  }else if(k===4){
+    const dial=v.dials[v.n]
+    const digit=i=>s.solo||view.local||view.me!==i?dial[i]:'?'
+    pill(c,'Combination    '+(v.n+1)+' / 3',640,475,brass)
+    for(let i=0;i<2;i++){
+      const x=440+i*400
+      rect(c,x-168,501,336,53,'#060918e0',8)
+      txt(c,(i?'P2':'P1')+'    '+(v.ready[i]?'✓ LOCKED':(i?v.b:v.a)+'    /    Target '+digit(i)),x,528,21,v.ready[i]?'#89f1bd':i?warm:ice,'center',800)
+    }
+    guide(s.solo?'A / D to change your digit. Space to lock it.':view.local?'Set each wheel to its target with A/D and arrows.':'Read out the target for your partner. Your own target is hidden.',
+      s.solo?'Your partner sets the second wheel.':'Tap left or right to change a digit. '+(view.local?'Space and Enter':'Both press Space')+' to lock.')
+  }else if(k===5){
+    const active=s.solo?0:v.n%2,writer=s.solo||view.local||active===view.me
+    const arrow=d=>d<0?'←':'→'
+    for(let n=0;n<6;n++){
+      const x=460+n*72
+      rect(c,x-29,491,58,62,n===v.n?'#ffe09b':'#0a1020ec',7)
+      const visible=n<v.n||n===v.n&&(s.solo||view.local||!writer)
+      txt(c,visible?arrow(v.code[n]):n===v.n?'?':'·',x,519,30,n===v.n?ink:n<v.n?ice:faint,'center',800)
+    }
+    guide(s.solo?'Tap A or D to type each arrow.':view.local?'P'+(active+1)+' types the gold arrow with '+(active?'← / →':'A / D')+'.':writer?'Your turn. Ask your partner which arrow to type.':'Call out the gold arrow to your partner.',
+      s.solo?'A mistake erases the last keystroke.':'Take turns typing. Only the reader can see the next arrow online.')
   }else{
     guide(s.solo?'Hold Space during patrols. Release it while the path is clear.':'P1    Hold Space when the patrol passes to cover the search.',
       s.solo?'Your partner searches during the green part.':second+'    Hold to search in green. Release during red.')
@@ -271,7 +302,7 @@ export function paintOverlay(c,s,view,reduced){
   if(s.view==='walk'){
     if(view.local){
       line(c,640,0,640,720,'#09090d',5)
-      pill(c,s.talk.filter(Boolean).length+'/4 guests      '+s.found.filter(Boolean).length+'/3 clues',640,38,cream)
+      pill(c,s.talk.filter(Boolean).length+'/'+s.cast.length+' guests      '+s.found.filter(Boolean).length+'/'+s.found.length+' clues',640,38,cream)
     }
     return
   }
@@ -279,12 +310,12 @@ export function paintOverlay(c,s,view,reduced){
   if(s.view==='brief')briefing(c,s)
   if(s.view==='witness'||s.view==='solved')interview(c,s)
   if(s.view==='puzzle')puzzle(c,s,view)
-  if(s.view==='book')book(c,s,view)
+  if(s.view==='book'||s.view==='proof')dossier(c,s,view)
   if(s.view==='evidence')reveal(c,s)
   if(s.view==='wrong'){
     fade(c,320,400,'#05081400','#070910fa')
     title(c,'The evidence disagrees',640,504,41,cream,'center')
-    hint(c,'That guest could not have left both traces. Check the statements again.',565)
+    wrap(c,s.failure,252,560,785,20,cream)
     hint(c,'Space    Reopen the casebook',645)
   }
 }

@@ -45,16 +45,22 @@ with sync_playwright() as pw:
           const g=await import('/games/'+id+'.js')
           const canvas=document.querySelector('canvas'), c=canvas.getContext('2d',{alpha:false})
           const s=g.create(id==='undertow'?13:id==='sprint'?123:327,false)
-          const seconds={undertow:3.5,skyline:2.15,starhold:8.58,nightshift:8.4,hollow:2.1,
+          const seconds={undertow:3.5,skyline:2.15,starhold:8.58,nightshift:7.6,hollow:2.1,
             galley:1.16,powder:4.2,volley:3.8,switchyard:2.9,fireflies:1.22,
             tempest:8.3,kiln:3.54,pinball:7.25,museum:1.95,orchard:13.2,
             rescue:3.48,rocket:5.64,bulwark:10.46,runes:1.18,bloom:1.55,
             drift:1.24,bounce:1.7,frost:1.2,haunt:10.2,gold:2.35,
-            cosmos:2.2,sprint:1.9,beat:11.66,wreck:1.75,dragons:2.3}
+            cosmos:2.2,sprint:1.9,beat:11.85,wreck:1.75,dragons:2.3}
           const pad=(i,n)=>{
             const t=n/120,dir=i?1:-1
             let x=0,y=0,a=false,b=false,ap=false,bp=false
             switch(id){
+              case 'beat': {
+                const idx=(n-128)/32
+                if(Number.isInteger(idx)&&idx>=0){const note=s.p[i].notes[idx];ap=note==='a';bp=note==='b'}
+                break
+              }
+              case 'dragons':ap=i===0&&n===200;break
               case 'undertow':
                 x=i?(t<1.1?1:t<1.75?-1:0):(t<.75?1:0); y=t<(i?.95:1.42)?1:0
                 ap=n===(i?310:338);break

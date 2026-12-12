@@ -9,7 +9,7 @@ export const meta = {
 const TAU = Math.PI * 2
 const colors = ['#5ff5ff', '#ff819b']
 const obstacles = [[448,302,832,482],[196,334,318,440],[962,334,1084,440]]
-const limit = 100, reach = 73, beam = 340
+const limit = 100, reach = 73, beam = 340, fadeTime = 1.12
 const dst = (a,b) => Math.hypot(a.x-b.x,a.y-b.y)
 const clamp = (a,l,h) => Math.max(l,Math.min(a,h))
 const exit = {x:640,y:602}
@@ -26,7 +26,7 @@ function staff(x,id) {
 }
 
 function shade(i) {
-  return {x:640,y:395,mode:0,wait:0,burn:0,target:i%2,dir:i*2.3,lit:0}
+  return {x:640,y:395,mode:0,wait:0,burn:0,target:i%2,dir:i*2.3,lit:0,echo:0}
 }
 
 export function create(seed,solo) {
@@ -38,7 +38,7 @@ export function create(seed,solo) {
       boxes.push({x:Math.round(fit(x)),y:Math.round(y),q:0,flash:0})
   }
   return {seed,solo,t:0,score:0,hp:3,grace:0,power:0,boxes,team:[staff(567,0),staff(713,1)],
-    ghosts:[shade(0),shade(1),shade(2)],trail:[],wave:0}
+    ghosts:[shade(0),shade(1),shade(2)],trail:[],wave:0,pulse:0}
 }
 
 function approach(p,x,y,dt,speed) {
@@ -67,7 +67,8 @@ function partner(s) {
   const repair=a.work!==-1?s.boxes[a.work]:null
   const target=arriving?exit:path[0]||repair||a
   const stop=arriving?atCar(b):repair?dst(repair,b)<reach-3:dst(a,b)<35
-  const danger=s.ghosts.some(g=>g.mode===2 && dst(g,b)<185)
+  // Keep the light on as it pushes the ghost past the initial trigger range.
+  const danger=s.ghosts.some((g,i)=>g.mode===2 && dst(g,b)<(b.lit&&i===b.target?beam:185))
   const d=Math.max(1,dst(b,target))
   return {x:stop?0:(target.x-b.x)/d,y:stop?0:(target.y-b.y)/d,a:a.work!==-1,b:danger}
 }
@@ -80,7 +81,7 @@ function spawn(s,g,id) {
   for(let i=0;i<sites.length;i++){
     const [x,y]=sites[(k+i)%sites.length], pos={x,y}
     const proximity=Math.min(...s.team.map(p=>dst(p,pos)))
-    const apart=s.ghosts.every(h=>h===g || h.mode!==2 || dst(h,pos)>169)
+    const apart=s.ghosts.every(h=>h===g || (h.mode!==1&&h.mode!==2) || dst(h,pos)>169)
     const value = (apart?100:0)-Math.abs(proximity-300)+r()*90
     if(value>best) {g.x=x; g.y=y; best=value}
   }
@@ -89,6 +90,8 @@ function spawn(s,g,id) {
 }
 
 function dissolve(g) {
+  // Keep the afterimage independent of the respawn clock.
+  g.echo=g.lit?fadeTime:0
   g.mode=3; g.wait=.52; g.burn=0; g.lit=0
 }
 
@@ -104,15 +107,15 @@ function handleLight(s,p,input,dt,fx) {
   p.lit=!!input.b && !p.empty && !!aim
   p.work=-1
   if(p.lit){
-    if(!was) fx('hum',1.7,.36)
+    if(!was && p.rest<.44) fx('hum',1.7,.36)
     p.rest=.65
     p.battery=Math.max(0,p.battery-.37*dt)
-    if(p.battery<=0) p.empty=true
+    if(p.battery<=0) {p.empty=true; fx('dash',.56,.47)}
     aim.lit++
   } else {
     p.rest=Math.max(0,p.rest-dt)
     if(!p.rest) p.battery=Math.min(1,p.battery+dt*.235)
-    if(p.battery>=.5) p.empty=false
+    if(p.empty && p.battery>=.5) {p.empty=false; fx('keys',1.48,.45)}
     if(input.a){
       p.work=s.boxes.findIndex(b=>b.q<1 && dst(p,b)<reach)
       if(p.work>=0) s.boxes[p.work].crew++
@@ -134,6 +137,7 @@ export function update(s,inputs,dt,fx) {
   s.t+=dt
   if(s.end) return
   s.grace=Math.max(0,s.grace-dt)
+  if((s.t+2.53)%14<dt) fx('boom',.42,.43)
   for(const b of s.boxes) {b.crew=0; b.flash=Math.max(0,b.flash-dt)}
   for(const g of s.ghosts) g.lit=0
   for(const [i,p] of s.team.entries()) {
@@ -147,16 +151,17 @@ export function update(s,inputs,dt,fx) {
     if(b.q===1){
       s.power++; s.score+=160; b.flash=1
       fx('gem',.88+s.power*.15,.8)
-      if(s.power===6) fx('bell',1.4,.9)
+      if(s.power===6) fx('ping',1.18,.9)
     } else if(Math.floor(b.q*7)>Math.floor(last*7)) fx('tick',1.1+b.q,.35)
   }
   for(const [id,g] of s.ghosts.entries()) {
     if(g.mode===0 && (s.t<[4.5,11,17][id] || s.power<[0,2,4][id])) continue
+    g.echo=Math.max(0,g.echo-dt)
     g.wait=Math.max(0,g.wait-dt)
     if(g.mode!==2) {
       if(!g.wait) {
         if(g.mode===0 || g.mode===4) {spawn(s,g,id); fx('hum',.48+id*.09,.7)}
-        else if(g.mode===1) g.mode=2
+        else if(g.mode===1) {g.mode=2; fx('leaf',.45+id*.11,.57)}
         else {g.mode=4; g.wait=2.9-s.power*.205}
       }
       continue
@@ -185,6 +190,17 @@ export function update(s,inputs,dt,fx) {
         s.end={win:false,title:'Room for two',detail:'The ghosts caught you with '+s.power+' of 6 breakers online.'}
         return
       }
+    }
+  }
+  // The heartbeat follows the closest unlit threat, even with three haunts.
+  s.pulse=Math.max(0,s.pulse-dt)
+  if(!s.pulse&&!s.grace){
+    let closest=240
+    for(const g of s.ghosts)if(g.mode===2&&!g.lit)
+      closest=Math.min(closest,dst(s.team[0],g),dst(s.team[1],g))
+    if(closest<240){
+      s.pulse=.32+closest*.0023
+      fx('kick',.68,.47-closest*.0013)
     }
   }
   if(s.power===6 && s.team.every(atCar)) {
@@ -256,7 +272,7 @@ function planter(c,x,y,rnd) {
 }
 
 function motel(c,rnd) {
-  box(c,0,0,1280,210,grad(c,0,130,'#11122f','#533b70','#ed788f'))
+  box(c,0,0,1280,188,grad(c,0,130,'#11122f','#533b70','#ed788f'))
   for(let layer=0;layer<2;layer++){
     for(let x=-15;x<1300;x+=7+rnd()*16) {
       const y=35+layer*26+rnd()*32-26*Math.abs(Math.cos(x/198))
@@ -279,6 +295,9 @@ function motel(c,rnd) {
     box(c,x+15,103,47,75,'#5d4666')
     box(c,x+18,105,41,72,grad(c,104,74,'#101027','#273050'))
     box(c,x+25,115,27,20,'#17192c')
+    txt(c,'0'+(i+1),x+38,125,12,'#ceabc2')
+    box(c,x+32,150,16,18,'#191d39')
+    for(let j=0;j<3;j++) box(c,x+33,152+5*j,14,1,'#58455e')
     box(c,x+23,142,5,3,'#f3b575')
     box(c,x+11,176,54,5,'#9e6980')
     box(c,x+72,106,73,54,'#0a1024',2)
@@ -302,6 +321,10 @@ function motel(c,rnd) {
   box(c,0,100,1280,20,grad(c,100,21,'#ee57843d','#ee578400'))
   box(c,0,174,1280,14,grad(c,174,14,'#322b49','#5c425a','#241b3c'))
   box(c,0,188,1280,15,grad(c,188,15,'#080c2480','#080c2400'))
+  for(let i=0;i<8;i++){
+    const x=160*i+10
+    for(let j=0;j<11;j++)box(c,x-7+rnd()*6,189+j*5,5+rnd()*12,1+rnd()*2,'#ffbc853d')
+  }
 
   // Streamline marquee with a neon crescent.
   for(const m of [-1,1]) {
@@ -320,6 +343,45 @@ function motel(c,rnd) {
   oval(c,634,88,28,28,'#ffce87')
   oval(c,646,79,25,25,'#111731')
   star(c,651,81,11,'#83f4fc'); star(c,640,69,4,'#fff3bb'); star(c,665,95,5,'#fff3bb')
+}
+
+// The motel windows catch lightning before the thunder reaches the courtyard.
+function storm(c,t,power){
+  const flash=Math.max(0,1-(t+3.1)%14*2.75)
+  if(flash){
+    c.save(); c.globalAlpha=flash
+    box(c,0,0,1280,720,grad(c,0,570,'#cbebff5b','#91b6ff31','#8eaaff07'))
+    glow(c,940,28,325,'#e3ecff55')
+    c.restore()
+  }
+  // Someone is moving behind the blinds of one of the dark rooms.
+  const cycle=Math.floor((t+2)/8.7), age=(t+2)%8.7
+  const x=[428,748,1228][cycle%3]
+  const k=clamp(Math.min((age-2)*1.5,(8.2-age)*2.6),0,1)
+  if(k){
+    c.save(); c.globalAlpha=k
+    glow(c,x,133,70,'#eb549447')
+    box(c,x-32,110,65,45,grad(c,110,45,'#f69495','#773763'))
+    const shift=clamp((age-3)*4.6,-3,11)
+    const u=x-14+shift
+    oval(c,u,127,7,11,'#181429')
+    poly(c,'#181429',u-15,155,u-12,139,u-4,133,u+4,134,u+14,141,u+17,155)
+    stroke(c,'#181429',4,u+7,146,u+15,148,u+23,129)
+    for(let f=0;f<4;f++)stroke(c,'#181429',1.5,u+22,132,u+18+f*3,122+Math.abs(f-1)*2)
+    for(const m of [-1,1])oval(c,u+m*3.3,126,1.1,1.8,'#ffdfac')
+    for(let j=0;j<10;j++)box(c,x-32,111+j*4.5,65,1.6,'#120f286e')
+    box(c,x-2,110,4,45,'#11122b')
+    for(const m of [-1,1])poly(c,'#21182b99',x+m*33,110,x+m*17,110,x+m*23,138,x+m*18,155,x+m*33,155)
+    c.restore()
+  }
+  for(const m of [-1,1]) for(let i=0;i<3;i++){
+    const x=m===1?693:515+i*6, y=76+i*13
+    if(power>=i*2+(m===1?2:1)){
+      box(c,x,y,72-i*6,6,'#48e6b6',2)
+      box(c,x,y+2,72-i*6,2,'#d2fff1',1)
+      glow(c,x+35,y,47,'#43faaa58')
+    }
+  }
 }
 
 function basin(c,rnd) {
@@ -355,6 +417,23 @@ function basin(c,rnd) {
   arc(c,773,418,15,'#0a233984',11)
   arc(c,771,414,15,'#ed735e',10)
   for(let j=0;j<4;j++) arc(c,771,414,15,'#ffdaca',10,.085,j*TAU/4+.28)
+}
+function ripples(c,t){
+  c.save();c.beginPath();c.roundRect(465,320,350,141,17);c.clip()
+  for(let j=0;j<28;j++){
+    const x=641+Math.sin(j*47+t*3)*9+Math.sin(j*1.2+t*1.3)*3,y=323+j*4.9
+    const w=(1-j/36)*(19+Math.cos(t*2+j)*14)
+    box(c,x-w,y,w*2,1.8,j%3?'#ffb16e66':'#ff4d8959')
+    box(c,x-w-13,y+1,7,1,'#ffe0b56b')
+  }
+  for(let j=0;j<9;j++){
+    const q=(t*1.18+j*.35)%1, x=469+(j*191+Math.floor(t*1.18+j*.35)*79)%343
+    const y=323+(j*47+Math.floor(t*1.18+j*.35)*97)%137
+    c.globalAlpha=1-q
+    c.beginPath();c.ellipse(x,y,2+q*22,1+q*7,0,0,TAU)
+    c.strokeStyle='#a6f6fa83';c.lineWidth=1.4;c.stroke()
+  }
+  c.restore()
 }
 
 function yard(c) {
@@ -468,10 +547,20 @@ function bolt(c,x,y,col,scale=1) {
   c.restore()
 }
 
-function breaker(c,b,t) {
+function breaker(c,b,t,nearby) {
   const {x,y,q}=b, done=q===1, color=done?'#75ffcb':'#ffd074'
   const pulse=Math.sin(t*3+1.1*x)
+  if(nearby&&!done){
+    c.save()
+    c.setLineDash([6,9]);c.lineDashOffset=-t*13
+    arc(c,x,y,reach,b.crew?'#ffe1817a':'#ffd07454',2)
+    c.restore()
+  }
   glow(c,x,y-12,done?58:85+pulse*8,color+(done?'38':'4c'))
+  for(let j=0;j<9;j++){
+    const u=x+Math.sin(2*t+j*1.2)*8, w=23-j*1.7
+    box(c,u-w*.5,y+16+j*4,w,j%3?1.2:2,color+(j<4?'47':'26'))
+  }
   oval(c,x,y+6,30,10,'#03091f99')
   box(c,x-18,y-16,36,23,'#0b1027',4)
   box(c,x-24,y-47,48,49,'#060f24',8)
@@ -509,7 +598,7 @@ function breaker(c,b,t) {
 
 function lamp(c,p,i,t,cover) {
   const col=colors[i], focus=p.lit, a=p.ang+(focus?0:Math.sin(t*2+i)*.14)
-  const len=cover?410:(focus?beam+15:p.work>=0?83:195)
+  const len=cover?410:(focus?beam+15:p.empty?49:p.work>=0?83:195)
   c.save(); c.translate(p.x,p.y-(cover?47:22)); c.rotate(a)
   c.globalCompositeOperation='lighter'
   glow(c,0,0,cover?197:87,col+'25')
@@ -523,7 +612,23 @@ function lamp(c,p,i,t,cover) {
     poly(c,g,11,-4,len,-w,len,w,11,4)
   }
   glow(c,len*.75,0,len*.29,col+(focus?'29':'11'))
+  if(focus)for(let n=0;n<12;n++){
+    const q=(t*1.9+n*.083)%1
+    const x=q*len,y=Math.sin(n*79+t)*q*33
+    stroke(c,'#f4ffefa9',1.3,x,y,x+7,y)
+  }
   c.restore()
+}
+
+function service(c,s,p,i,t){
+  if(p.work<0)return
+  const b=s.boxes[p.work]
+  if(b.q===1)return
+  const color=colors[i],x=p.x,y=p.y-20
+  stroke(c,'#13152bbc',5,x,y,b.x,b.y-22)
+  stroke(c,color+'a8',2,x,y,b.x,b.y-22)
+  const q=(t*2.6+i*.48)%1
+  star(c,x+(b.x-x)*q,y+(b.y-22-y)*q,4,'#fff9c8')
 }
 
 function worker(c,p,i,t,cover) {
@@ -564,27 +669,57 @@ function worker(c,p,i,t,cover) {
   c.translate(ax,ay); c.rotate(angle)
   box(c,-5,-4,13,8,'#152237',2)
   box(c,3,-6,7,12,'#080f26',2)
-  box(c,8,-5,3,10,'#fff8af',1)
-  glow(c,11,0,17,'#fff5aead')
+  box(c,8,-5,3,10,p.empty?'#ff8158':'#fff8af',1)
+  glow(c,11,0,p.empty?9:17,p.empty?'#ff684f82':'#fff5aead')
   if(p.lit) star(c,11,0,10,'#fff6df')
   c.restore()
 }
 
 function phantom(c,g,t,id,cover) {
   const phase=t*3+id*2.3, waving=Math.sin(phase)
-  const arrive=g.mode===1, vanish=g.mode===3
+  const arrive=g.mode===1, vanish=g.mode===3||g.echo>0
   let scale=cover?2.35:1
   c.save(); c.translate(g.x,g.y)
   if(arrive) {
     const q=1-g.wait/1.5
+    glow(c,0,-21,104,'#74399586')
+    for(let j=0;j<12;j++){
+      const a=j*TAU/12+t,r=62-35*q
+      stroke(c,'#ffaed4a6',1.7,r*Math.cos(a),r*Math.sin(a)-20,(r+8)*Math.cos(a),(r+8)*Math.sin(a)-20)
+    }
     arc(c,0,-20,32+q*27,'#ff9389a6',2)
     arc(c,0,-20,34,'#ffe9b5',3,q)
     scale*=.24+q*.76; c.globalAlpha=.32+q*.68
   } else if(vanish) {
-    c.globalAlpha=Math.min(1,g.wait/.52)
-    const r=(.52-g.wait)*180
-    for(let k=0;k<15;k++) star(c,r*Math.cos(k*2.4),r*Math.sin(k*2.4)-45,5,'#c6faff')
-    scale*=g.wait/.52
+    const q=g.echo?g.echo/fadeTime:g.wait/.52, age=1-q
+    c.globalAlpha=Math.min(1,q*1.5)
+    const r=24+age*89
+    for(let k=0;k<19;k++){
+      const a=k*2.4+age, x=r*Math.cos(a),y=r*.56*Math.sin(a)-36-age*34
+      star(c,x,y,2+k%5,'#e3ffff')
+      stroke(c,'#99deff72',1.5,x,y+4,x+1,y+11+k%12)
+    }
+    if(g.echo){
+      c.translate(0,-age*34)
+      glow(c,0,-32,126,'#6fe9ff9e')
+      scale=1+age*.37
+      c.beginPath()
+      // Shreds of the ghost drift apart when the light breaks its hold.
+      for(let y=-115;y<40;y+=11)c.rect(-102,y,204,11-8*age*age)
+      c.clip()
+    }else scale*=q
+  } else if(!cover){
+    const glowCol=g.lit?'#8cfff9':'#c392ff'
+    for(let j=0;j<11;j++){
+      const x=Math.sin(t*3+j)*8, w=25-j*1.6
+      box(c,x-w,10+j*3,w*2,1.7,glowCol+(j<5?'46':'23'))
+    }
+    if(!g.lit){
+      const a=g.dir
+      arc(c,0,0,30,'#ff638085',2,.21,a-.66)
+      const x=Math.cos(a)*33,y=Math.sin(a)*33
+      glow(c,x,y,15,'#ff50877a')
+    }
   }
   c.scale(scale,scale); c.translate(0,4*waving)
   glow(c,0,-33,92,g.lit?'#a8fdff7d':'#bd79ff74')
@@ -657,6 +792,36 @@ function rain(c,t) {
   c.lineWidth=1; c.strokeStyle='#a4d6ff39'; c.stroke()
 }
 
+function playerName(s,i,view){
+  return s.solo&&i?'AI':!view.local&&!s.solo&&view.me===i?'YOU':'P'+(1+i)
+}
+function readout(c,s,i,view){
+  const p=s.team[i],x=i?967:23,y=665,col=colors[i], b=s.boxes[p.work]
+  const local=view.local&&i, partner=!view.local&&i!==(view.me||0)
+  const repair=s.boxes.some(b=>b.q<1&&dst(p,b)<reach)
+  const target=s.ghosts[p.target]
+  let status='Light ready',accent=col
+  if(s.power===6&&atCar(p))status='At the car'
+  else if(p.lit)status='Repelling'
+  else if(b&&b.q===1)status='Repaired'
+  else if(b)status=(b.crew===2?'Together ':'Repair ')+Math.floor(b.q*100)+'%'
+  else if(p.empty)status='Recharging'
+  else if(target?.mode===2&&!target.lit)status=partner?'In danger':local?'Hold /':'Hold Shift'
+  else if(repair)status=partner?'In range':local?'Hold Enter':'Hold Space'
+  else if(p.battery<1)status='Charging'
+  if(b)accent='#ffe698'
+  else if(p.empty)accent='#ff996f'
+  box(c,x,y,290,43,'#060e23ef',13)
+  txt(c,playerName(s,i,view),x+31,y+22,15,col,900)
+  box(c,x+58,y+13,79,17,'#292d49',4)
+  box(c,x+137,y+18,3,7,'#858099',1)
+  for(let j=0;j<10;j++){
+    const amount=clamp(p.battery*10-j,0,1)
+    if(amount)box(c,x+61+j*7.4,y+16,5.9*amount,11,p.empty?'#ff9066':col,1)
+  }
+  txt(c,status,x+215,y+22,16,accent)
+}
+
 function hud(c,s,view) {
   const left=Math.max(0,Math.ceil(limit-s.t))
   box(c,22,18,240,52,'#080c22ea',16)
@@ -675,25 +840,37 @@ function hud(c,s,view) {
   txt(c,Math.floor(left/60)+':'+String(left%60).padStart(2,'0'),1053,45,25,tc)
   for(let i=0;i<2;i++) {
     const p=s.team[i], col=colors[i]
-    const overlap=dst(s.team[0],s.team[1])<51
-    const x=p.x+(overlap?(i?27:-27):0), y=p.y-73
-    const who=s.solo && i===1?'AI':!view.local && view.me===i && !s.solo?'YOU':'P'+(1+i)
+    const a=s.team[0],b=s.team[1]
+    const side=a.x<=b.x?(i?1:-1):(i?-1:1)
+    const drift=Math.abs(a.y-b.y)<70?Math.max(0,54-Math.abs(a.x-b.x))*.5:0
+    const x=p.x+side*drift, y=p.y-73
+    const who=playerName(s,i,view)
     box(c,x-23,y-12,46,27,'#080c22ee',8)
     txt(c,who,x,y-2,13,col,900)
     box(c,x-17,y+7,34,4,'#373654',2)
     if(p.battery>.03) box(c,x-17,y+7,34*p.battery,4,p.empty?'#ffac72':col,1.8)
+    readout(c,s,i,view)
   }
-  const near=s.team.some(p=>s.boxes.some(b=>b.q<1 && dst(p,b)<reach))
-  const danger=s.team.some(p=>p.target>=0)
+  const controls=view.local?s.team:[s.team[view.me||0]]
+  const near=controls.some(p=>!p.lit&&s.boxes.some(b=>b.q<1 && dst(p,b)<reach))
+  const danger=controls.filter(p=>p.target>=0&&s.ghosts[p.target].mode===2&&!s.ghosts[p.target].lit)
   const working=s.team.some(p=>p.work!==-1)
+  const repelling=s.team.some(p=>p.lit)
   let prompt=''
-  if(s.power===6) prompt=s.team.some(atCar)?'Wait for your partner at the car':'Get to the car together!'
-  else if(danger && s.team.some(p=>p.empty)) prompt='Light depleted  •  Keep moving to dodge'
-  else if(danger && !s.team.some(p=>p.lit)) prompt=view.local?'Hold Shift or / to repel':'Hold Shift to repel the ghost'
-  else if(near && !working) prompt=view.local?'Hold Space or Enter to repair':'Hold Space to repair'
+  if(s.power===6) prompt=s.team.every(atCar)?'Both aboard!':s.team.some(atCar)?'One aboard  ·  Bring your partner to the car':'Get to the car together!'
+  else if(danger.length&&danger.every(p=>p.empty))prompt='Dodge until the light recharges'
+  else if(danger.length)prompt=view.local?'Hold Shift or / to repel the ghost':'Hold Shift to repel the ghost'
+  else if(s.boxes.some(b=>b.crew===2&&b.q<1))prompt='Two on the same breaker  ·  Faster repair'
+  else if(repelling&&!controls.some(p=>p.lit))prompt='Your partner is holding the ghost back'
+  else if(working&&repelling)prompt='Keep the ghost off your partner'
+  else if(repelling)prompt='Keep the light on the ghost'
+  else if(s.ghosts.some(g=>g.mode===1)&&s.wave===1)prompt='Something is stirring in the pool…'
+  else if(s.ghosts.some(g=>g.echo>.32))prompt='Ghost repelled'
+  else if(near&&!working)prompt=view.local?'Hold Space or Enter to repair':'Hold Space to repair'
   else if(s.t<5.5 && !working) prompt='Follow the gold bolts to repair the power'
   if(prompt) {
-    const w=prompt.length*9.5+52
+    c.font='600 17px Outfit, sans-serif'
+    const w=c.measureText(prompt).width+48
     box(c,640-w/2,667,w,38,'#060e23ef',18)
     txt(c,prompt,640,686,17,s.power===6?'#93ffcf':'#fff1d6',600)
   }
@@ -705,7 +882,8 @@ export function draw(c,s,view) {
   const ghosts=cover?[{...shade(0),x:640,y:410,mode:2}]:s.ghosts
   c.save(); c.lineCap='round'; c.lineJoin='round'
   scenery(c)
-  if((t+3.1)%14<.12 || (t+3.32)%14<.05) box(c,0,0,1280,720,'#c9deff18')
+  storm(c,t,s.power)
+  ripples(c,t)
   for(let i=0;i<19;i++) {
     const x=481+(i*127)%276+Math.sin(t*.8+i)*17
     const y=333+(i*71)%117+Math.cos(t*1.3+i)
@@ -715,10 +893,11 @@ export function draw(c,s,view) {
   glow(c,640,95,103+Math.sin(t*3)*12,'#ff739724')
   if(!cover){
     car(c,s.power===6,t)
-    for(const b of s.boxes) breaker(c,b,t)
+    for(const b of s.boxes) breaker(c,b,t,s.team.some(p=>dst(p,b)<reach))
+    for(let i=0;i<2;i++)service(c,s,team[i],i,t)
   }
   for(let i=0;i<2;i++) lamp(c,team[i],i,t,cover)
-  for(const [i,g] of ghosts.entries()) if(g.mode>0 && g.mode<4) phantom(c,g,t,i,cover)
+  for(const [i,g] of ghosts.entries()) if(g.echo>0||g.mode>0&&g.mode<4) phantom(c,g,t,i,cover)
   for(const i of team[0].y>team[1].y?[1,0]:[0,1]) {
     c.save()
     if(!cover && s.grace>0 && Math.cos(t*19)>0) c.globalAlpha=.56

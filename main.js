@@ -6,6 +6,8 @@ import {unlock,silence,fx} from './lib/audio.js'
 import {Room,roomCode} from './lib/room.js'
 import {runArcade} from './lib/engine.js'
 import {venues} from './mystery/cases.js'
+import {picker} from './mystery/picker.js'
+import {castSeed} from './mystery/game.js'
 import {hasScene,prepare} from './lib/spatial.js'
 
 const $=s=>document.querySelector(s)
@@ -22,9 +24,10 @@ const helpKeys='<small>Move with WASD, arrows or a mouse drag. Click or tap A fo
 let selected,room,active,engine,paused=false,finished=false,locked=false,toastId,invited=false,request
 const guest=()=>room?.connected&&!room.host
 const send=m=>room?.send(m)
-let venue=-1,deal=null
+let venue=-1,caseIndex=-1,deal=null
 const partyKey=()=>new URLSearchParams(location.hash.slice(1)).get('party')
 const partyPanel=()=>room?.party
+const rules=2
 function immersive(){
   if(!document.fullscreenElement&&document.fullscreenEnabled&&navigator.userActivation?.isActive)
     document.documentElement.requestFullscreen?.().catch(()=>{})
@@ -74,31 +77,33 @@ function openGame(id,invite=false,preserveVenue=false){
   selected=id
   prepare(id)
   invited=invite
-  if(!invite&&!preserveVenue)venue=-1
+  if(!invite&&!preserveVenue){venue=-1;caseIndex=-1}
   const m=games.get(id).meta, best=profile.games[id]?.best
   const online=room?.connected
   if(invite)return promptParty(id,true)
-  if(partyPanel()&&!online)return roomDialog()
+  if(partyPanel()&&!online&&!preserveVenue)return roomDialog()
   if(partyPanel()&&online&&!preserveVenue){immersive();return offer()}
   const options=online?
-    btn(invite?'accept':'invite',invite?'Ready to play':guest()?'Suggest to host':'Play together',invite?'Check':'Users','primary')+
-      textBtn('close',invite?'Decline':'Keep browsing'):
+    btn('invite','Play together','Users','primary')+
+      textBtn('close','Keep browsing'):
     btn('together',room?'Show invite':'Invite a friend','UserPlus','primary')+
       row(btn('solo','Play solo','UserRound'),btn('local',id==='deepcut'?'Pass & play':id==='alibi'?'Split screen':'One keyboard','Keyboard'))
   show(`<div class="quick"><span class="eyebrow">${online?(invite?'Your friend picked this':guest()?'Player 2 · Guest':'Player 1 · Host'):m.genre+(hasScene(id)||id==='deepcut'?' 3D':'')+' &nbsp; · &nbsp; 1–2 players'}</span>
     <span class="best">${icon('Trophy')} ${best?'Best '+number(best):'Medal at '+number(m.target)}</span></div>
     ${heading(m.title)}<p class="goal">${m.goal}</p>
     <div class="instructions"><p><strong>How to play</strong>${m.controls}</p><small>${m.tip}</small></div>
-    ${id==='alibi'&&!invite?'<select aria-label="Case location" class="venue"><option value="-1">Random location · '+(profile.solved||[]).length+'/24 cases solved</option>'+venues.map((v,i)=>'<option value="'+i+'">'+v.name+' · '+v.cases.filter(f=>profile.solved?.includes(f.title)).length+'/4 solved</option>').join('')+'</select>':''}
+    ${id==='alibi'?'<div class="case-select"></div>':''}
     ${options}`,{cover:id})
-  if($('.venue')){
-    $('.venue').value=String(venue)
-    $('.venue').onchange=e=>{venue=Number(e.target.value)}
+  if(id==='alibi'){
+    const choose=picker(venues,profile.solved||[],{venue,index:caseIndex},choice=>{
+      venue=choice.venue;caseIndex=choice.index
+    })
+    $('.case-select').append(choose)
   }
 }
 function localGuide(){
   if(selected==='alibi'){
-    show(heading('Split screen')+'<p>Explore separately, then meet at each clue. You share the same view for interviews, evidence and the casebook.</p><div class="instructions"><p><strong style="color:#67edff">Player 1 · Left</strong>WASD to walk, Q/E or mouse to turn. Space interacts, Shift opens notes.</p><p><strong style="color:#ffbc7c">Player 2 · Right</strong>Up/down to walk, left/right to turn. Enter interacts, slash opens notes.</p></div>'+btn('local-go','Start case','Play','primary')+textBtn('back','Back'),{cover:selected})
+    show(heading('Split screen')+'<p>Explore separately, then meet at each clue. You share the same view for interviews, evidence and the casebook.</p><div class="instructions"><p><strong style="color:#67edff">Player 1 · Left</strong>WASD to walk, Q/E or mouse to turn. J jumps, Space interacts, Shift opens notes.</p><p><strong style="color:#ffbc7c">Player 2 · Right</strong>Up/down to walk, left/right to turn. K jumps, Enter interacts, slash opens notes.</p></div>'+btn('local-go','Start case','Play','primary')+textBtn('back','Back'),{cover:selected})
     return
   }
   show(heading('One keyboard')+`<p>${games.get(selected).meta.controls}</p><div class="instructions"><p><strong style="color:#67edff">Player 1</strong>WASD &nbsp;·&nbsp; Space &nbsp;·&nbsp; Left Shift</p><p><strong style="color:#ff8ba4">Player 2</strong>Arrows &nbsp;·&nbsp; Enter &nbsp;·&nbsp; /</p></div>`+btn('local-go','Start game','Play','primary')+textBtn('back','Back'),{cover:selected})
@@ -171,7 +176,7 @@ function offer(){
   invited=false
   request=selected
   deal=crypto.getRandomValues(new Uint32Array(2)).join('-')
-  send({type:'invite',game:selected,venue,deal})
+  send({type:'invite',game:selected,venue,caseIndex,deal,rules})
   promptParty(selected,false)
 }
 function accept(){
@@ -180,33 +185,37 @@ function accept(){
   if(room.host)hostStart(selected)
   else{
     request=selected
-    send({type:'accept',game:selected,deal})
+    send({type:'accept',game:selected,deal,rules})
     show(heading('Starting…')+'<p>Waiting for the host.</p>'+textBtn('cancel','Cancel'),{lock:true})
   }
 }
 function randomSeed(){
   let n=crypto.getRandomValues(new Uint32Array(1))[0]
   if(selected!=='alibi')return n
-  // Prefer unsolved files at the chosen location. Only the host picks a seed.
-  const solved=profile.solved||[]
-  const pool=venues.filter((_,i)=>venue<0||i===venue).flatMap(v=>v.cases)
-  const fresh=pool.some(f=>!solved.includes(f.title))
-  for(let i=0;i<150;i++){
-    if(venue>=0)n=Math.floor((n>>>1)/6)*6+venue
-    const sample=games.get('alibi').create(n,false)
-    const file=games.get('alibi').facts(sample).file.title
-    if(fresh?!solved.includes(file):file!==profile.lastCase)break
-    n=crypto.getRandomValues(new Uint32Array(1))[0]
-  }
-  return n
+  const solved=new Set(profile.solved||[])
+  const cases=venues.flatMap((v,i)=>v.cases.map((f,j)=>({i,j,title:f.title})))
+    .filter(c=>(venue<0||c.i===venue)&&(caseIndex<0||c.j===caseIndex))
+  const fresh=cases.filter(c=>!solved.has(c.title))
+  const other=cases.filter(c=>c.title!==profile.lastCase)
+  const pool=fresh.length?fresh:other.length?other:cases
+  const {i,j}=pool[n%pool.length]
+  return castSeed(n,i,j,profile.previousGuests)
 }
 function hostStart(id){
   const seed=randomSeed()
-  send({type:'start',game:id,seed,deal})
+  send({type:'start',game:id,seed,deal,rules})
   startGame(id,'online',seed)
 }
 function receive(m){
   if(!room?.connected)return
+  if((!active||finished)&&m.game==='alibi'&&m.rules!==rules&&
+    (m.type==='invite'||(m.type==='accept'||m.type==='start')&&m.deal===deal)){
+    send({type:'decline',deal:m.deal})
+    request=null;invited=false;deal=null
+    if(active)stopGame(false)
+    show(heading('Update needed')+'<p>You have different versions of Murder Mystery. Both players should reload the arcade and open the same party link again.</p>'+btn('close','Got it','Check','primary'))
+    return
+  }
   switch(m.type){
     case 'invite':
       if(typeof m.deal!=='string'||m.deal.length>24)return
@@ -215,6 +224,7 @@ function receive(m){
       if(active)stopGame(false)
       deal=m.deal
       venue=Number.isInteger(m.venue)&&venues[m.venue]?m.venue:-1
+      caseIndex=Number.isInteger(m.caseIndex)&&venues[venue]?.cases[m.caseIndex]?m.caseIndex:-1
       request=null;openGame(m.game,true);return
     case 'accept':
       if(room.host&&request&&m.game===request&&m.deal===deal)hostStart(request)
@@ -245,7 +255,6 @@ function startGame(id,mode,seed=randomSeed()){
   const me=mode==='online'&&guest()?1:0
   active={id,mode,me,seed}
   if(mode!=='online')deal=null
-  noteGame(id,mode)
   $('#home').inert=true
   stage.hidden=false
   stage.dataset.party=mode==='online'?'Party 2/2 · P'+(me+1):''
@@ -258,8 +267,13 @@ function startGame(id,mode,seed=randomSeed()){
   $('#score span').textContent=mode==='solo'?'SCORE':'TEAM'
   $('#fps').hidden=!profile.showFPS||bonus
   $('#touch').hidden=bonus||mode==='local'
-  engine=(bonus?game.runTrivia:runArcade)({game,mode,seed,me,send:m=>{if(mode==='online')send(m)},finish,fx,
+  engine=(bonus?game.runTrivia:runArcade)({game,mode,seed,me,relay:!!room?.conn?.relay,send:m=>{if(mode==='online')send(m)},finish,fx,
     root:$('#bonus'),canvas:$('#game'),touch:$('#touch'),scoreEl:$('#points'),fpsEl:$('#fps')})
+  if(id==='alibi'){
+    const {cast,tasks}=engine.state
+    profile.previousGuests={cast,tasks}
+  }
+  noteGame(id,mode)
   if(!bonus)$('#game').focus({preventScroll:true})
 }
 function stopGame(tell=true){
@@ -285,7 +299,7 @@ function finish(score,end){
     <div class="quick"><span class="best">${icon('Trophy')} ${number(score)} points</span>
     <span>${outcome.record?'New best!':'Best '+number(outcome.best)}</span></div>
     <p class="fine">${!outcome.saved?'Browser storage unavailable. This result could not be saved.':score>=m.target?'★ Medal earned':'Medal at '+number(m.target)+' points'}</p>`+
-    btn('again','Play again','RotateCcw','primary')+btn('exit','Back to arcade','House'),{lock:true})
+    btn('again',m.id==='alibi'?'Next case':'Play again','RotateCcw','primary')+btn('exit','Back to arcade','House'),{lock:true})
 }
 function pause(on,tell=true){
   if(!active||finished||paused===on)return
@@ -297,6 +311,7 @@ function pause(on,tell=true){
     ${active.id==='alibi'?'<small>Click for mouse look. L releases the mouse. T/G tilts up and down. In split screen, Player 2 uses ↑ ↓ to walk, ← → to turn, Enter to interact and / for notes.</small>':active.mode==='local'&&active.id!=='deepcut'?'<small>Player 2 uses arrows, Enter and /.</small>':active.id==='deepcut'?'':helpKeys}</div>`+
     btn('resume','Resume','Play','primary')+row(btn('mute',profile.muted?'Sound off':'Sound on',profile.muted?'VolumeX':'Volume2','soundlabel secondary'),
     active.id==='deepcut'?'':btn('fps',profile.showFPS?'Hide FPS':'Show FPS','Zap'))+
+    (active.id==='alibi'?btn('graphics','Graphics · '+(profile.graphics==='performance'?'Performance':'Auto'),'SlidersHorizontal','secondary graphics'):'')+
     textBtn('exit','Back to arcade'),{lock:true})
 }
 function fullscreen(){
@@ -314,12 +329,20 @@ const actions={
   together:()=>room?roomDialog():connect(),back:()=>openGame(selected,false,true),
   solo:()=>startGame(selected,'solo'),local:()=>selected==='deepcut'?startGame(selected,'local'):localGuide(),'local-go':()=>startGame(selected,'local'),
   invite:offer,accept,cancel(){send({type:'decline',deal});request=null;invited=false;deal=null;hide()},
+  choosecase(){venue=-1;caseIndex=-1;openGame('alibi',false,true)},
   again(){
+    caseIndex=-1
     const {id,mode}=active
     if(mode==='online'){stopGame(false);selected=id;offer()}
     else startGame(id,mode)
   },
   exit:()=>stopGame(),resume:()=>pause(false),
+  graphics(){
+    profile.graphics=profile.graphics==='performance'?'auto':'performance'
+    engine?.graphics(profile.graphics)
+    save()
+    $('.graphics').innerHTML=icon('SlidersHorizontal')+'Graphics · '+(profile.graphics==='performance'?'Performance':'Auto')
+  },
   mute(){toggleSound();$('.soundlabel').innerHTML=icon(profile.muted?'VolumeX':'Volume2')+(profile.muted?'Sound off':'Sound on')},
   fps(){profile.showFPS=!profile.showFPS;save();$('#fps').hidden=!profile.showFPS;sheet.querySelector('[data-action=fps]').innerHTML=icon('Zap')+(profile.showFPS?'Hide FPS':'Show FPS')}
 }

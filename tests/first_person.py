@@ -25,9 +25,11 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text[:250]) if m.type=='error' else None)
     p.goto(base,wait_until='networkidle')
-    for i in ([0] if '--quick' in sys.argv else range(6)):
+    for i in ([0] if '--quick' in sys.argv else range(7)):
         p.locator('.play').click()
         p.locator('.venue').select_option(str(i))
+        p.locator('.case-file').select_option('8')
+        shot('picker'+str(i))
         p.locator('[data-action=solo]').click()
         p.locator('.scene-layer').wait_for()
         wait("s.view==='intro'&&s.clock>.4")
@@ -46,6 +48,7 @@ with sync_playwright() as pw:
         fire('Space')
         wait("s.view==='walk'&&s.clock>.39")
         assert p.evaluate("window.tandem().state.venue")==i
+        assert p.evaluate("window.tandem().state.caseNo")==8
         shot('room'+str(i))
         if i==0:
             fire('Shift')
@@ -70,16 +73,19 @@ with sync_playwright() as pw:
         p.mouse.move(635,320);p.mouse.down()
         p.mouse.move(900,390,steps=8);p.mouse.up()
         wait("Math.abs(s.p[0].yaw)<.15")
-        hold('w','s.p[0].z<-2.9')
+        hold('w','s.p[0].z<.08')
+        x,z=p.evaluate("window.tandem().state.benches[0]")
+        hold('a' if x<0 else 'd','s.p[0].x'+('<' if x<0 else '>')+str(x))
+        hold('w' if z<0 else 's','s.p[0].z'+('<' if z<0 else '>')+str(z+(1.26 if z<0 else -1.26)))
         fire('Space')
-        wait("s.view==='puzzle'&&s.index===1&&s.clock>.55")
-        shot('mirror'+str(i))
+        wait("s.view==='puzzle'&&s.index===0&&s.clock>.55")
+        shot('station'+str(i))
         fire('Shift')
         wait("s.view==='walk'")
         p.locator('#pause').click()
         p.locator('[data-action=exit]').click()
         assert not errors,errors
-        print('PASS venue',i,'mouse drag, first-person walk, mirror close-up, pause and exit',flush=True)
+        print('PASS venue',i,'mouse drag, first-person walk, station close-up, pause and exit',flush=True)
     p.locator('.play').click()
     p.locator('.venue').select_option('0')
     p.locator('[data-action=local]').click()

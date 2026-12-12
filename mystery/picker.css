@@ -1,0 +1,44 @@
+.case-picker{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);color:var(--white)}
+.case-picker .case-field{position:relative;display:flex;align-items:center}
+.case-picker .case-field svg{position:absolute;width:17px;height:17px;pointer-events:none}
+.case-picker .case-field svg:first-child{left:12px;color:var(--lilac)}
+.case-picker .case-field svg:last-child{right:10px;color:var(--muted)}
+.case-picker select{
+  appearance:none;cursor:pointer;width:100%;min-width:0;height:38px;padding:0 34px 0 38px;
+  color:inherit;background:var(--bg);border:1px solid #414154;border-radius:10px;
+  font:600 15px/1.2 Outfit,system-ui,sans-serif;text-overflow:ellipsis
+}
+.case-picker select:hover{border-color:var(--lilac)}
+.case-picker :is(select,button):focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.case-picker .case-progress{
+  display:flex;align-items:center;gap:12px;color:#dbdaec;font-size:13px;font-weight:600;
+  font-variant-numeric:tabular-nums;white-space:nowrap
+}
+.case-picker .case-progress div{display:flex;gap:3px;flex:1;transform:skew(-18deg)}
+.case-picker .case-progress i{
+  flex:1;height:8px;border-radius:1px;
+  background:linear-gradient(to right,var(--gold) var(--solved),#49495f var(--solved))
+}
+.case-picker .case-progress .current{outline:1px solid var(--white);outline-offset:1px}
+.case-picker button{
+  height:32px;gap:6px;padding:0 11px;border-radius:9px;color:var(--gold);
+  background:#ffcf5814;border:1px solid #ffcf5840
+}
+.case-picker button svg{width:15px;height:15px}
+.case-picker button:hover{background:#ffcf5829;border-color:var(--gold)}
+@media(max-height:880px){
+  #sheet:has(.case-picker) .modal-cover{height:clamp(76px,calc(80vh - 480px),160px);aspect-ratio:auto}
+  #sheet:has(.case-picker) .panel{gap:10px;padding-block:14px 18px}
+  #sheet:has(.case-picker) .instructions{padding:10px 14px;gap:6px}
+}
+@media(max-height:680px){
+  #sheet:has(.case-picker) .modal-cover{display:none}
+  #sheet:has(.case-picker) .best{margin-right:37px}
+}
+@media(max-width:380px){
+  .case-picker .case-progress{gap:8px}
+  .case-picker .case-progress div{gap:2px}
+  .case-picker button{padding:0 7px}
+  .case-picker select{font-size:14px;padding:0 28px 0 33px}
+  .case-picker .case-field svg:first-child{left:9px}
+}

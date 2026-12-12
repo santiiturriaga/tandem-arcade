@@ -5,7 +5,7 @@
 <script type="module">
 import * as T from 'three'
 const q=new URLSearchParams(location.search)
-const id=['manor','museum','theatre','pool','stadium','observatory'][Number(q.get('v')||0)]
+const id=['manor','museum','theatre','pool','stadium','observatory','liner'][Number(q.get('v')||0)]
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true,alpha:false,preserveDrawingBuffer:true})
 const camera=new T.PerspectiveCamera(67,16/9,.045,360)
 const scene=new T.Scene()

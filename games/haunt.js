@@ -8,7 +8,7 @@ export const meta={
   target:2490
 }
 const {sin,cos,abs,min,max,hypot,floor,ceil}=Math
-const colors=['#5ff5ff','#ff819b'], duration=99, cooldown=8.2, stations=5
+const colors=['#5ff5ff','#ff819b'], duration=99, cooldown=8.2, lureTime=3.18, stations=5
 const d=(a,b)=>hypot(a.x-b.x,a.y-b.y)
 const near=(p,s)=>d(p,s.tower)<=114
 // Guide the hiker who still needs the relay, even if their linked partner
@@ -39,7 +39,7 @@ function transmit(s){
 }
 export function create(seed,solo){
   const s={seed,solo,t:0,score:0,done:0,hp:3,p:[hiker(0),hiker(1)],tower:{x:0,y:0},
-    shadow:{x:-610,y:440,state:'wait',timer:7.5,roar:1,target:0},pulse:0,pause:0,
+    shadow:{x:-610,y:440,state:'wait',timer:7.5,roar:1,target:0,beat:0},pulse:0,pause:0,
     alarm:0,lures:[],losses:0,perfect:0}
   transmit(s)
   return s
@@ -60,9 +60,11 @@ function companion(s){
     target.y=s.tower.y+21
   }
   const dist=max(33,d(b,target))
-  const danger=s.shadow.state==='stalk'&&d(b,s.shadow)<153&&!s.lures.length
+  const range=min(d(a,s.shadow),d(b,s.shadow))
+  // Save the second lure for a close call, including when the lead is tuning.
+  const danger=s.shadow.state==='stalk'&&!s.lures.length&&range<(a.cool>1.1?153:88)
   return {x:(target.x-b.x)/dist,y:(target.y-b.y)/dist,
-    a:near(b,s)&&!b.tuning||b.tuning&&!tuned(b,s),bp:danger&&a.cool>1.1}
+    a:near(b,s)&&!b.tuning||b.tuning&&!tuned(b,s),bp:danger}
 }
 function tune(s,p,u,i,dt,fx){
   if(p.lock===2||s.pause||!near(p,s)){
@@ -79,7 +81,7 @@ function tune(s,p,u,i,dt,fx){
       p.note=.125
     }
     const zone=tuned(p,s)
-    if(!p.band&&zone)fx('bell',.78+i*.35,.43)
+    if(!p.band&&zone)fx('keys',1.68+i*.35,.43)
     p.band=zone
   }else if(p.tuning){
     if(tuned(p,s)){
@@ -115,17 +117,18 @@ function haunt(s,dt,fx){
   const g=s.shadow
   g.timer=max(0,g.timer-dt)
   if(g.state==='wait'){
+    if(g.timer<1.18&&g.timer+dt>=1.18)fx('leaf',.53,.75)
     if(!g.timer){
       const sign=s.done?rand(s)<.5?-1:1:(s.tower.x>s.p[0].x?-1:1)
       g.x=camera(s)+640+sign*(s.done?421:538)
       g.y=409+rand(s)*183
-      g.state='rise';g.timer=1.87
+      g.state='rise';g.timer=1.87;g.beat=0;g.roar=.26
       fx('boom',.37,.7)
     }
     return
   }
   if(g.state==='rise'){
-    if(!g.timer)g.state='stalk'
+    if(!g.timer){g.state='stalk';fx('dash',.32,.63)}
     return
   }
   const lure=s.lures[s.lures.length-1]
@@ -135,6 +138,13 @@ function haunt(s,dt,fx){
   const target=s.p[g.target], range=d(target,g)
   if(lure)approach(g,lure,240,dt)
   else{
+    if(range<336){
+      g.beat-=dt
+      if(g.beat<=0){
+        g.beat=.31+.0013*range
+        fx('kick',.8,.48-range*.001)
+      }
+    }
     const pace=149+14*s.done+28*cos(s.t*2.9)
     approach(g,target,range>575?350:pace,dt)
     if(s.p.some(p=>d(p,g)<41)){
@@ -153,7 +163,7 @@ function haunt(s,dt,fx){
 export function update(s,inputs,dt,fx) {
   s.t+=dt
   if(s.end)return
-  s.lures=s.lures.filter(l=>s.t-l.t<3.18)
+  s.lures=s.lures.filter(l=>s.t-l.t<lureTime)
   s.alarm=max(0,s.alarm-dt)
   s.pulse=max(0,s.pulse-dt)
   if(s.pause){
@@ -166,7 +176,7 @@ export function update(s,inputs,dt,fx) {
     if(!s.losses)s.perfect++
     s.score+=45+(s.losses?0:40)
     s.losses=0
-    fx('bell',1.5,.86)
+    fx('ping',1.2,.86)
     if(s.done===stations){
       s.score+=s.hp*100+floor(max(0,duration-s.t)*6)
       s.end={win:true,title:'Signal found',detail:'Rescue heard all five towers, with '+s.perfect+' tuned on the first try.'}
@@ -194,7 +204,7 @@ function poly(c,col,...p){
   c.fill()
 }
 function grad(c,y,h,...cols){
-  const f=c.createLinearGradient(0,y,0,h)
+  const f=c.createLinearGradient(0,y,0,y+h)
   cols.forEach((v,i)=>f.addColorStop(i/(cols.length-1),v))
   return f
 }
@@ -228,15 +238,15 @@ function trunk(c,x,y,h,w,r,col) {
   }
 }
 
-const width=1536
+const width=1536, trunks=[81,211,572,823,1058,1162,1394]
 function sky(c){
   const r=rng(571888)
   rect(c,0,0,1280,720,grad(c,0,475,'#08121e','#2f2634','#af5d4d','#ffbd72','#536361'))
   for(let i=0;i<236;i++)circle(c,r()*1280,r()*266,.2+r()*1.2,'#ffd3ba75')
   glow(c,630,223,333,'#f052378a')
   glow(c,630,223,182,'#ffc080a8')
-  circle(c,630,223,109,grad(c,115,215,'#ffdda1','#ffc575','#fd835d'))
-  circle(c,643,199,101,grad(c,92,193,'#261b27','#6a3037','#e44f3966'))
+  circle(c,630,223,109,grad(c,115,165,'#fff2b6','#ffc575','#fd835d'))
+  circle(c,643,199,101,grad(c,92,174,'#241a2b','#552737','#af3e3b93'))
   for(let i=0;i<125;i++){
     const x=r()*1460-104,y=r()*262
     oval(c,x,y,26+r()*145,1+r()*9,i%2?'#2b1d3022':'#37253b2c',-.07)
@@ -255,12 +265,12 @@ function sky(c){
 function far(c){
   const r=rng(144)
   for(let j=0;j<2;j++)for(let x=0;x<width;x+=17+r()*24) {
-    const h=65+r()*134+j*39
+    const h=56+r()*103+j*33
     fir(c,x,396+j*8,h,h*(.12+r()*.16),j?'#2a2934':'#533341',r)
   }
   rect(c,0,231,width,189,grad(c,231,189,'#d96e4f00','#e98155a4'))
-  for(let i=0;i<2;i++){
-    const x=290+i*768,y=387
+  for(const x of [290,1170]){
+    const y=387
     for(const d of [-1,1])line(c,x+d*52,y,x+d*26,238,'#211e28',7)
     for(let j=0;j<3;j++){
       const b=y-j*49,w=50-j*8
@@ -278,17 +288,19 @@ function far(c){
 function wood(c){
   const r=rng(663201)
   for(let x=44;x<width;x+=19+r()*53) {
-    const h=126+r()*260
-    fir(c,x,392,h,h*.18,'#19222c',r)
+    // Gaps in the canopy let the eclipse and the lookout towers read in silhouette.
+    const h=88+(38+r()*226)*(.52+.48*cos(x*.0128))
+    fir(c,x,392,h,h*.2,'#19222c',r)
   }
-  rect(c,0,237,width,167,grad(c,237,167,'#733e4200','#b75e4b88'))
-  for(let x=127;x<width-100;x+=102+r()*184)trunk(c,x,391,392+r()*140,11+r()*31,r,'#101b25')
+  rect(c,0,196,width,203,grad(c,196,203,'#733e4200','#b75e4b68','#ee926188'))
+  for(const x of trunks)
+    trunk(c,x,391,392+r()*140,11+r()*21,r,'#101b25')
   for(let x=0;x<width;x+=6){
     const h=5+r()*33
     poly(c,'#0c1d25',x-6,403,x-5+r()*19,382-h,x+8,398)
   }
   for(let j=0;j<4;j++){
-    const x=j*384+51,y=139+(j%2)*21
+    const x=j*384+51,y=224+(j%2)*21
     poly(c,'#141823',x-11,390,x-5,y,x+3,y,x+8,392)
     for(let i=0;i<2;i++){
       const h=y+i*24+9
@@ -302,7 +314,7 @@ function wood(c){
 }
 function earth(c){
   const r=rng(53417)
-  rect(c,0,389,width,331,grad(c,389,302,'#183134','#2c4340','#374548','#192d33','#061622'))
+  rect(c,0,389,width,331,grad(c,389,279,'#40383b','#293a3d','#1b3037','#10222e','#061622'))
   for(let i=0;i<124;i++){
     const x=r()*width,y=392+r()*225
     oval(c,x,y,15+r()*81,2+r()*15,i%2?'#0716263b':'#b2927514')
@@ -339,13 +351,54 @@ function layer(c,n,fn,offset){
   }
 }
 
+function dusk(c,t,cam){
+  // A flock crosses behind the near trees. Wings beat out of phase.
+  for(let j=0;j<7;j++){
+    const x=1460-((t*55+670+j*37+cam*.09)%1700+1700)%1700
+    const y=166+17*sin(t*.67+j)+j*4
+    const flap=sin(t*9+j*2.3)*7
+    for(const m of [-1,1])
+      poly(c,'#1b1927',x,y+2,x+m*5,y-5+flap*.48,x+m*11,y+flap,x+m*5,y-2+flap*.48)
+  }
+}
+function mist(c,t,cam){
+  const shade=grad(c,389,217,'#050d1a87','#050d1a3c','#050d1a00')
+  for(const pos of trunks){
+    const x=((pos-cam*.48+128)%width+width)%width-128
+    const end=x+(x-630)*.53
+    poly(c,shade,x-19,389,x+19,389,end+62,608,end-58,608)
+  }
+  c.save()
+  c.scale(1,.17)
+  for(let j=0;j<11;j++){
+    const x=((j*317-cam*.63+t*(7+j%4)+165)%1630+1630)%1630-165
+    const y=374+36*sin(j*7.85+t*.28)
+    glow(c,x,y/.17,157+31*sin(j),'#ffb9882d')
+  }
+  c.restore()
+}
+function torch(c,p,i,t,art){
+  c.save()
+  c.translate(p.x,p.y)
+  c.scale(p.dir*(art?1.85:1),art?1.85:1)
+  c.translate(24,-49+sin(t*3+i)-abs(sin(p.step))*2.8)
+  const reach=p.tuning?104:187+7*sin(t*3+i)
+  c.rotate(.2+sin(t*1.6+i)*.041)
+  const cone=c.createLinearGradient(0,0,reach,0)
+  cone.addColorStop(0,'#fff6c55e');cone.addColorStop(.57,'#ffda8523');cone.addColorStop(1,'#f9c88a00')
+  poly(c,cone,0,-3,reach,-29,reach,40,0,3)
+  c.scale(1,.22)
+  glow(c,reach*.73,91,reach*.56,'#fddf8d2c')
+  c.restore()
+}
 function mast(c,x,y,t,active,art){
   c.save();c.translate(x,y)
   if(art)c.scale(1.29,1.29)
   oval(c,6,8,72,16,'#030a16aa')
-  const col=active?'#7dfbd3':'#ff7757'
+  const col=active?'#7dfbd3':'#ff9963'
   if(!art){
-    c.strokeStyle=col+'8f';c.lineWidth=2.5;c.setLineDash([7,10])
+    glow(c,0,-30,139,col+'33')
+    c.strokeStyle=col+'ce';c.lineWidth=2.5;c.setLineDash([7,10])
     c.lineDashOffset=-t*13;c.beginPath();c.ellipse(0,0,114,114,0,0,TAU);c.stroke();c.setLineDash([])
   }
   for(const m of [-1,1]){
@@ -365,7 +418,7 @@ function mast(c,x,y,t,active,art){
   rect(c,-3,-269,6,59,'#231c21')
   circle(c,0,-269,6,col)
   glow(c,0,-268,42+sin(t*6)*14,col+'a0')
-  flare(c,0,-269,8,col)
+  flare(c,0,-269,12,'#fff1cd')
   for(let i=0;i<3;i++){
     const f=(t*.73+i/3)%1
     c.save();c.globalAlpha=(1-f)*.71
@@ -434,10 +487,16 @@ function creature(c,g,t,art) {
   const amount=g.state==='rise'?clamp(1-g.timer/1.87,.03,1):1
   c.save();c.translate(g.x,g.y)
   const k=art?1.37:1
-  c.scale(k,k*(.22+.78*amount));c.globalAlpha=.28+.72*amount
+  c.scale(k,k*(.22+.78*amount));c.globalAlpha*=.28+.72*amount
   const black='#070c14', pulse=sin(t*2.7), sway=cos(t*2.2)
-  glow(c,0,-141,173,'#080815c4')
+  glow(c,0,-181,201,'#e553344a')
+  glow(c,0,-141,137,'#080815bc')
   oval(c,0,0,69,15,'#09101ecf')
+  for(let j=0;j<20;j++){
+    const q=(t*.51+j*.137)%1,x=sin(j*39)*92+sin(t*1.57+j)*13
+    const y=-q*(120+j%7*27)
+    poly(c,'#090f19a9',x-4,y,x+sin(t+j)*10,y-27,x+5,y-11)
+  }
   for(const j of [-1,1]){
     c.save();c.scale(j,1)
     const knee=39+j*8*pulse,toe=32+j*19*sway
@@ -481,12 +540,29 @@ function creature(c,g,t,art) {
       const x=17+f*4
       poly(c,black,x,-24,x+8*sin(t+f),29+15*cos(f+t),x-6,-17)
     }
-    glow(c,11,-10,19,'#ff220995')
-    oval(c,10,-10,3.3,6.2,'#ffe5bc',.12)
+    glow(c,11,-10,26,'#ff2209cc')
+    flare(c,10,-10,14,'#fa583759')
+    oval(c,10,-10,3.5,6.2,'#fff9d4',.12)
     c.restore()
   }
   poly(c,'#4e1d27',-8,5,0,9,9,4,2,26)
   for(let i=0;i<5;i++)poly(c,'#d29975',-6+i*3,7,-4+i*3,8,-3+i*2,13+i%2*5)
+  c.restore()
+}
+
+function interference(c,s){
+  // A brief, broken image of the antlers remains on the receiver after a hit.
+  const q=clamp((s.alarm-.62)/.53,0,1)
+  if(!q)return
+  const r=rng(floor(s.t*19))
+  c.save();c.beginPath()
+  for(let y=0;y<367;y+=16)c.rect(0,y,1280,8+r()*8)
+  c.clip()
+  c.translate(640+(r()-.5)*28,180)
+  c.scale(3.6+q,3.6+q)
+  // Fade the apparition without affecting the foreground controls.
+  c.globalAlpha=q
+  creature(c,{x:0,y:262,state:'stalk'},s.t,false)
   c.restore()
 }
 
@@ -500,17 +576,35 @@ function tracer(c,l,t){
     c.save();c.globalAlpha=1-k
     circle(c,x,y,k*71,null,col,2);c.restore()
   }
+  if(f===1){
+    c.beginPath();c.arc(x,y,26,-TAU/4,TAU*(1-(t-l.t)/lureTime)-TAU/4)
+    c.lineWidth=3;c.strokeStyle='#fff6dd';c.stroke()
+  }
   flare(c,x,y,21,col);flare(c,x,y,12,'#fff')
+}
+const playerName=(s,i,view)=>s.solo&&i?'AI':!view.local&&!s.solo&&view.me===i?'YOU':'P'+(i+1)
+function dial(c,p,s,i,x,y){
+  const ok=p.band, col=ok?'#a7ffbf':colors[i]
+  const angle=q=>-TAU*.43+q*TAU*.36
+  const arc=(a,b,color,width)=>{
+    c.beginPath();c.arc(x,y,47,angle(a),angle(b))
+    c.lineWidth=width;c.strokeStyle=color;c.stroke()
+  }
+  arc(0,1,'#09141bf7',11)
+  arc(0,1,col+'75',3)
+  arc(p.goal-safeBand(s),p.goal+safeBand(s),ok?'#adffc4':'#46ce84',8)
+  const a=angle(p.dial)
+  circle(c,x+47*cos(a),y+47*sin(a),5.7,'#fff8da','#0a1c26',2)
 }
 function instrument(c,s,i,view){
   const x=i?814:26,y=618,p=s.p[i],color=colors[i]
-  const ai=s.solo&&i, close=near(p,s), locked=p.lock===2
-  const id=ai?'AI':!view.local&&!s.solo&&view.me===i?'YOU':'P'+(i+1)
+  const partner=!view.local&&i!==(view.me||0), close=near(p,s), locked=p.lock===2
+  const id=playerName(s,i,view)
   let hint=''
   if(locked)hint='LINKED'
-  else if(p.tuning)hint=p.band?'RELEASE':'SWEEP'
+  else if(p.tuning)hint=p.band&&!partner?'RELEASE':'SWEEP'
   else if(p.miss>0)hint='RETRY'
-  else if(close)hint=ai?'TUNING':view.local&&i?'HOLD ENTER':'HOLD SPACE'
+  else if(close)hint=partner?'IN RANGE':view.local&&i?'HOLD ENTER':'HOLD SPACE'
   else hint='SEARCH'
   rect(c,x,y,440,89,'#070f17f2',10)
   rect(c,x+2,y+2,436,85,'#212e34',9)
@@ -519,13 +613,14 @@ function instrument(c,s,i,view){
   const hc=p.band||locked?'#96ffc4':p.miss?'#ff775d':'#fffad3'
   label(c,hint,x+156,y+25,17,hc)
   for(let j=0;j<2;j++)circle(c,x+237+19*j,y+25,5.8,p.lock>j?'#a5ffbf':'#233438','#6bb997',1.5)
-  const timer=p.cool?ceil(p.cool)+'s':ai?'READY':view.local&&i?'/':'SHIFT'
+  const timer=p.cool?ceil(p.cool)+'s':partner?'READY':view.local&&i?'/':'SHIFT'
   label(c,'LURE  '+timer,x+351,y+25,15,p.cool?'#f99672':color)
   const u=x+24,v=y+45,w=392
   rect(c,u-4,v-4,w+8,34,'#040e13',4)
   if(!locked&&close){
     const lo=p.goal-safeBand(s),hi=p.goal+safeBand(s)
-    rect(c,u+w*lo,v,w*(hi-lo),26,p.band?'#9affb6':'#328c67',3)
+    rect(c,u+w*lo,v,w*(hi-lo),26,p.band?'#9affb6':'#38a779',3)
+    for(const edge of [lo,hi])rect(c,u+w*edge-1,v,2,26,'#c3ffbb')
     for(let j=0;j<=32;j++){
       const h=j%4===0?11:5
       rect(c,u+j*w/32,v+26-h,1.5,h,'#9ee5c2aa')
@@ -560,10 +655,20 @@ function hud(c,s,view){
   rect(c,479,618,322,89,'#081017ed',11)
   const [a,b]=s.p
   const both=s.p.every(p=>near(p,s)||p.lock===2)
+  const release=s.p.map((p,i)=>p.band&&(!s.solo||!i))
   const middle=s.pause?'TRANSMITTED':both?'ON FREQUENCY':'RELAY  0'+(s.done+1)
   label(c,middle,640,644,17,s.pause?'#79ffbf':'#ffeac7')
   if(s.pause||both){
-    label(c,s.pause?'Signal sent':s.p.some(p=>p.band)?'Release now!':'Lock two tones each',640,679,18,s.pause||s.p.some(p=>p.band)?'#99ffb5':'#fff6e1')
+    const now=release[0]&&release[1]?'Both release!':release[0]?'P1 release!':'P2 release!'
+    const linked=a.lock===2||b.lock===2
+    let cue='Lock two tones each'
+    if(linked){
+      const i=a.lock===2?1:0
+      cue=playerName(s,i,view)+'  ·  '+(s.p[i].lock?'One tone left':'Two tones left')
+    }
+    if(release.some(Boolean))cue=view.local?now:release[view.me||0]?'Release now!':'Partner in tune'
+    if(s.pause)cue='Signal sent'
+    label(c,cue,640,679,18,s.pause||release.some(Boolean)?'#99ffb5':'#fff6e1')
   }else{
     const lag=guide(s)
     const h=s.tower.x-lag.x,v=s.tower.y-lag.y
@@ -580,46 +685,54 @@ function hud(c,s,view){
     poly(c,'#ffd7a2',u-8*k,y-16,u+13*k,y,u-8*k,y+16)
   }
   let msg=''
+  const lure=s.lures.at(-1)
   if(s.alarm>.17)msg='Signal lost! Stay away from the shadow.'
   else if(g.state==='rise'&&!s.lures.length)msg='Something is listening…'
-  else if(g.state==='stalk'&&s.p.some(p=>d(p,g)<292)&&!s.lures.length) {
+  else if(g.state==='stalk'&&lure){
+    const last=lureTime-(s.t-lure.t)<.83
+    msg=last?'Lure fading…':'Shadow distracted  ·  '+ceil(lureTime-s.t+lure.t)+'s'
+  }else if(g.state==='stalk'&&s.p.some(p=>d(p,g)<292)) {
     if(s.p.every(p=>p.cool))msg='Keep moving!'
-    else msg=view.local?'Tap Shift or / to throw a lure':'Tap Shift to throw a lure'
+    else if(view.local)msg=!a.cool&&!b.cool?'Tap Shift or / to throw a lure':!a.cool?'P1  ·  Tap Shift to lure':'P2  ·  Tap / to lure'
+    else msg=s.p[view.me||0].cool?'Dodge while your lure recharges':'Tap Shift to throw a lure'
   }else if(abs(a.x-b.x)>813)msg='Stay close to your partner'
   else if(!s.done&&s.p.some(p=>near(p,s)))msg='Hold to sweep. Release when the needle reaches green.'
   else if(s.t<5.2)msg='Move toward the faster pings'
   if(msg){
-    const w=msg.length*9.25+53
-    rect(c,640-w/2,88,w,40,'#08121bdb',7)
-    label(c,msg,640,108,17,'#ffe6cc')
+    c.font='800 17px Outfit, sans-serif'
+    const w=c.measureText(msg).width+42
+    const gx=g.x-camera(s),offset=g.state==='stalk'&&g.y<474&&abs(gx-640)<w/2+80
+    const cx=offset?(gx>640?320:960):640
+    rect(c,cx-w/2,88,w,40,'#08121bdb',7)
+    label(c,msg,cx,108,17,'#ffe6cc')
   }
   for(const i of [0,1])instrument(c,s,i,view)
 }
 export function draw(c,s,view){
   const art=view.cover,t=art?(view.time||0):s.t,cam=art?0:camera(s)
   c.save();c.lineCap='round';c.lineJoin='round'
-  layer(c,0,sky,0);layer(c,1,far,cam*.18+155);layer(c,2,wood,cam*.48)
+  layer(c,0,sky,0);layer(c,1,far,cam*.18+155);dusk(c,t,cam);layer(c,2,wood,cam*.48)
   layer(c,3,earth,cam)
+  mist(c,t,cam)
   const tower=art?{x:1036,y:526}:s.tower
   const g=art?{x:635,y:562,state:'stalk'}:s.shadow
   const party=art?[{...hiker(0),x:374,y:570},{...hiker(1),x:883,y:601,dir:-1}]:s.p
   c.save();c.translate(-cam,0)
   if(tower.x-cam>-130&&tower.x-cam<1410)mast(c,tower.x,tower.y,t,s.pause&&!art,art)
-  if(!art)for(const l of s.lures)tracer(c,l,t)
+  for(let i=0;i<2;i++)torch(c,party[i],i,t,art)
   creature(c,g,t,art)
-  for(let i=0;i<2;i++){
+  if(!art&&s.lures.length)tracer(c,s.lures.at(-1),t)
+  for(const i of party[0].y>party[1].y?[1,0]:[0,1])wanderer(c,party[i],i,t,art)
+  if(!art)for(let i=0;i<2;i++){
     const p=party[i]
-    wanderer(c,p,i,t,art)
-    if(!art){
-      const drift=d(party[0],party[1])<61?(i?28:-28):0
-      const x=p.x+drift,y=p.y-109
-      rect(c,x-24,y-12,48,25,'#090e19ea',5)
-      label(c,s.solo&&i?'AI':'P'+(i+1),x,y+1,14,colors[i])
-      if(p.tuning){
-        const rad=30+p.dial*18
-        circle(c,p.x,p.y-41,rad,null,p.band?'#93ffb9':colors[i]+'8e',2)
-      }
-    }
+    const side=party[0].x<=party[1].x?(i?1:-1):(i?-1:1)
+    const dx=abs(party[0].x-party[1].x),dy=abs(party[0].y-party[1].y)
+    const x=p.x+side*(dy<98?max(0,57-dx)*.5:0),y=p.y-113
+    const ready=p.band&&!(s.solo&&i),linked=p.lock===2
+    if(p.tuning&&!(dx<83&&dy<72&&party[1-i].tuning))dial(c,p,s,i,p.x,p.y-43)
+    rect(c,x-25,y-13,50,26,ready?'#9affb6':'#090e19ea',6)
+    label(c,playerName(s,i,view),x,y+1,14,ready?'#073122':linked?'#a5ffbc':colors[i])
+    if(linked)line(c,x-15,y+10,x+15,y+10,'#a5ffbc',2)
   }
   c.restore()
   const danger=art||g.state==='wait'?0:clamp(1-min(...party.map(p=>d(p,g)))/395,0,1)
@@ -629,6 +742,7 @@ export function draw(c,s,view){
     circle(c,x,y,r,i%2?'#ffd3978c':'#e3463279')
   }
   if(!art){
+    interference(c,s)
     const r=rng(floor(t*16))
     const noise=max(danger,s.alarm)
     for(let j=0;j<noise*84;j++) {
@@ -638,7 +752,8 @@ export function draw(c,s,view){
     for(let y=2;y<620;y+=5)rect(c,0,y,1280,1,'#060b1715')
   }
   const vignette=c.createRadialGradient(640,353,236,640,353,738)
-  vignette.addColorStop(0,'#050b1100');vignette.addColorStop(1,!art&&s.alarm>.78?'#ff402798':'#010510e1')
+  vignette.addColorStop(0,'#050b1100');vignette.addColorStop(.66,'#02071452')
+  vignette.addColorStop(1,!art&&s.alarm>.78?'#ff402798':'#010510dc')
   rect(c,0,0,1280,720,vignette)
   if(!art)hud(c,s,view)
   c.restore()
