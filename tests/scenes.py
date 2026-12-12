@@ -3,12 +3,13 @@ from playwright.sync_api import sync_playwright
 import base64,sys,os
 from pathlib import Path
 shots={'undertow':'2.45','gold':'0.55','drift':'1.06','frost':'2','rocket':'4.1','starhold':'8.58','pinball':'1.7','powder':'7.35&solo','rescue':'0.86&solo','galley':'3.55&solo','skyline':'2.26','bulwark':'31.7','tempest':'4.58','volley':'2.45','switchyard':'4.25','hollow':'2'}
+shots['rollmate']='9.575&solo'
 base=os.environ.get('STUDIO_URL','http://127.0.0.1:4397/')
 out=Path('public/shots')
 Path('.tmp').mkdir(exist_ok=True)
 with sync_playwright() as pw:
     b=pw.chromium.launch(headless=True,args=['--enable-gpu'])
-    for arg in (sys.argv[1:] or sorted(i.stem for i in Path('scenes').glob('*.js') if i.stem not in ('alibi','recital','rollmate'))):
+    for arg in (sys.argv[1:] or sorted(i.stem for i in Path('scenes').glob('*.js') if i.stem not in ('alibi','recital'))):
         name,_,val=arg.partition(':')
         if name=='alibi':raise SystemExit('Use tests/first_person.py --capture with the Vite server.')
         p=b.new_page(viewport={'width':1280,'height':720})

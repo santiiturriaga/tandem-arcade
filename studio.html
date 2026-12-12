@@ -31,6 +31,7 @@ const tick=q.has('t')?+q.get('t'):2
 for(let n=0;n<Math.round(tick*120)&&!s.end;n++){
  let a=0,b=0
  if(!q.has('idle')){
+   if(id==='rollmate')a=4
    if(id==='skyline'){a=n===161||n===226?80:0;b=n===190||n===251?82:2}
    if(id==='bulwark'){a=(n<20?6:n<96?4:n<136?10:n<157?8:0)|(n===0||n===95?80:0);b=(n<89?4:n<141?10:n<150?8:0)|(n===0||n===88?80:0)}
    if(id==='gold'){if(n===220)a=80;if(n===188)b=80}

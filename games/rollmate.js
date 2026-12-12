@@ -207,11 +207,12 @@ export function hud(c,s,v){
     rect(c,94+i*47,65,42,7,'#575e88',4)
     if(f)rect(c,94+i*47,65,42*f,7,'#75f6d6',4)
   }
-  rect(c,1036,21,222,56,panel,17)
-  star(c,1067,49,16);label(c,s.stars,1110,50,22)
-  line(c,1144,36,1144,62,'#62678c',2)
-  circle(c,1174,49,11,null,'#ffba40',6)
-  label(c,s.rings+'/12',1220,50,19)
+  // Leave the far right clear for the cabinet's pause and fullscreen buttons.
+  rect(c,870,21,222,56,panel,17)
+  star(c,901,49,16);label(c,s.stars,944,50,22)
+  line(c,978,36,978,62,'#62678c',2)
+  circle(c,1008,49,11,null,'#ffba40',6)
+  label(c,s.rings+'/12',1054,50,19)
   for(let i=0;i<2;i++){
     const ai=s.solo&&i===1,runner=i===s.runner,x=i?954:22
     const name=ai?'AI':v.local?'P'+(i+1):i===v.me?'YOU':'PAL'
