@@ -4,7 +4,7 @@ export const meta = {
   id:'hollow', title:'Crystal Hollow', genre:'Adventure', color:'#43efbb',
   goal:'Mine every gold crystal in three caverns before your shared air runs out.',
   controls:'Swim with WASD. Hold Space near gold to mine. Shift dashes and stuns jellyfish.',
-  tip:'Twin crystals need both beams. Swim through both green beacons within 5s to stun all jellyfish. Pearls restore air.',
+  tip:'Twin crystals need both beams. Mine from opposite sides for speed and +35. Link green beacons within 5s to stun jellyfish.',
   target:3000
 }
 
@@ -151,6 +151,10 @@ function relay(s,dt,fx){
     }
   }
 }
+function flanking(s,i){
+  const x=s.ore[i].x,[a,b]=s.team
+  return a.beam===i&&b.beam===i&&Math.min(a.x,b.x)<x-24&&Math.max(a.x,b.x)>x+24
+}
 export function update(s,inputs,dt,fx) {
   s.t += dt
   if (s.end) return
@@ -188,15 +192,19 @@ export function update(s,inputs,dt,fx) {
     if(o.p===1) continue
     const beams = +(s.team[0].beam===i) + +(s.team[1].beam===i)
     if (!beams || (o.twin && beams<2)) continue
-    o.p += dt*(o.twin ? .76 : beams===2 ? 1.55 : .6)
+    const flank=flanking(s,i)
+    const progress=dt*(o.twin ? .76 : beams===2 ? 1.55 : .6)*(flank?1.5:1)
+    if(flank)o.split=(o.split||0)+progress
+    o.p += progress
     if (o.p>=1) {
       o.p=1
       s.left--
       s.total++
-      const points=o.twin?225:beams===2?130:100
+      const bonus=o.split>=.5
+      const points=(o.twin?225:beams===2?130:100)+(bonus?35:0)
       s.score+=points
       s.air=Math.min(60,s.air+1.5)
-      burst(s,o.x,o.y,'ore',points)
+      burst(s,o.x,o.y,bonus?'split':'ore',points)
       fx('gem',o.twin?1.55:1+.07*(s.total%5),.8)
       if (o.pearl) s.loot={x:o.x,y:o.y,vy:-o.k*440,t:s.t}
       if (!s.left) s.exit=s.t+1.65
@@ -647,9 +655,21 @@ export function beaconLight(c,s){
 }
 export function effects(c,s) {
   beaconLight(c,s)
+  for(const [i,o] of s.ore.entries()){
+    if(o.p===1||(!o.twin&&!s.team.some(p=>p.beam===i)))continue
+    const active=flanking(s,i),ready=o.split>=.5
+    for(const d of [-1,1]){
+      const a=d<0?Math.PI:0,r=48+sin(6*s.t)*3
+      const player=s.team.findIndex(p=>p.beam===i&&(p.x-o.x)*d>24)
+      const col=ready?'#fff382':player>=0?colors[player]:'#e8fffb9e'
+      ring(c,o.x,o.y,r,a-.58,a+.58,col,active?5:2)
+      for(const sign of [-1,1])line(c,o.x+d*(r+6),o.y,o.x+d*(r+14),o.y+sign*8,col,3)
+      if(active)star(c,o.x+d*r,o.y+sin(s.t*8)*19,6,col)
+    }
+  }
   for(const e of s.events) {
     const f=(s.t-e.t)/1.05
-    const ink=({ore:'#ffdf72',pearl:'#affff1',ice:colors[0],rose:colors[1],ouch:'#ff95a9',stun:'#c5ffd4',signal:'#76ffcb'})[e.kind]
+    const ink=({ore:'#ffdf72',split:'#fff7a4',pearl:'#affff1',ice:colors[0],rose:colors[1],ouch:'#ff95a9',stun:'#c5ffd4',signal:'#76ffcb'})[e.kind]
     c.save()
     c.globalAlpha=Math.max(0,1-f*2.6)
     circle(c,e.x,e.y,12+f*226,null,ink,3)
@@ -663,7 +683,7 @@ export function effects(c,s) {
       }
     }
     if(e.value) {
-      const text=e.value<0?'−3s':e.kind==='pearl'?'+175  •  +5s':'+'+e.value
+      const text=e.value<0?'−3s':e.kind==='pearl'?'+175  •  +5s':e.kind==='split'?'FLANK  +'+e.value:'+'+e.value
       c.globalAlpha=clamp(3-3*f,0,1)
       const y=e.y-(e.kind==='signal'?98:41)-56*f
       label(c,text,e.x,y+2,23,'#081829')
@@ -693,8 +713,9 @@ export function gauges(c,s,view) {
   }
   let message=''
   if(s.exit) message=s.room===3?'All crystals recovered!':'Cave clear!    Diving deeper…'
+  else if(s.ore.some((o,i)=>o.p<1&&flanking(s,i)))message='Opposite sides   •   1.5× mining speed'
   else if(s.ore.some((o,i)=>o.twin && o.p<1 && s.team.filter(p=>p.beam===i).length===1)) {
-    message='Twin crystal  •  Mine together'
+    message='Twin crystal  •  Mine from both sides'
   } else if(!s.total && s.t<10 && !s.team.some(p=>p.beam!==-1)) {
     message=view.local?'Swim near gold  •  Hold Space or Enter':'Swim near gold  •  Hold Space to mine'
   } else if(s.loot) message='Grab the pearl for +5s of air'

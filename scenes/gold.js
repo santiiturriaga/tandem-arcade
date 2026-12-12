@@ -1,5 +1,5 @@
 import {TAU, rng, circle, rect, line, label, glow} from '../lib/kit.js'
-import {mark} from '../games/gold.js'
+import {mark,rushTag} from '../games/gold.js'
 import {workshop} from './shared/workshop.js'
 
 const {sin, cos, abs, PI, max, min} = Math
@@ -602,6 +602,7 @@ export function createScene(T,renderer,initialState) {
   function status(c,s,chestY){
     for(let i=0;i<2;i++){
       const x=orderX[i],o=s.orders[i]
+      rushTag(c,o,x,86)
       label(c,'#'+(i+1),x-88,46,23,ivory)
       for(let j=0;j<2;j++){
         const who=o.done[j]

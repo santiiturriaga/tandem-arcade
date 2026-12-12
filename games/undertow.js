@@ -2,7 +2,7 @@ export const meta = {
   id:'undertow', title:'Undertow', genre:'Adventure', color:'#2ce5df',
   goal:'Touch gold chests and return all 12 to the salvage pod before you run out of air.',
   controls:'WASD to swim, Shift to dash, Space to drop sonar. Touch a stranded diver to rescue them.',
-  tip:'Two sonar lures form a net that stuns sharks. Deliver two chests together for extra air.',
+  tip:'Two sonar lures stun sharks. Touch the same pearl within 4s to protect the crew. Deliver two chests together for extra air.',
   target:1550
 }
 
@@ -26,6 +26,8 @@ function shark(x,y,d=-1) {
   return {x,y,d,vy:0,vx:d*86,mode:'sweep',wait:4.8,tx:640,ty:500,mark:0}
 }
 function spread(s) {
+  const dive=s.n/perDive(s)
+  s.pearl={x:640+((s.seed>>>8)%3-1)*126,y:390+65*dive,first:-1,until:0,inside:0}
   if(s.divers.length>2){
     // Distinct shelves on each side keep every chest reachable and visible.
     for(const side of [-1,1]){
@@ -76,6 +78,7 @@ function pilot(s) {
   const [friend,p]=s.divers
   let q=bell, best=1e6
   if(friend.down) q=friend
+  else if(!s.pearl.used&&s.pearl.first===0&&s.pearl.until>s.t)q=s.pearl
   else if(!p.bag){
     for(const l of s.loot){
       const d=distance(p,l)+(!friend.bag && distance(friend,l)<230?460:0)
@@ -87,6 +90,24 @@ function pilot(s) {
     ap:!!s.lures.length || (danger && d>105), bp:danger && d>85}
 }
 function revive(p) { p.down=0; p.safe=2; p.blink=.45 }
+function pearlRelay(s,fx){
+  const o=s.pearl
+  if(o.used)return
+  if(s.t>=o.until)o.first=-1
+  for(const [i,p] of s.divers.entries()){
+    const bit=1<<i
+    if(p.down||distance(p,o)>48){o.inside&=~bit;continue}
+    if(o.inside&bit)continue
+    o.inside|=bit
+    if(o.first<0){o.first=i;o.until=s.t+4;fx('ping',1.21,.54)}
+    else if(o.first!==i){
+      o.used=true;o.until=s.t+3;s.score+=60
+      for(const diver of s.divers)if(!diver.down)diver.safe=max(3,diver.safe)
+      fx('tune',1.72,.72)
+      return
+    }
+  }
+}
 function swim(s,p,u,i,dt,fx) {
   for(const f of ['boost','sonar','dash','safe','blink']) p[f]=max(0,p[f]-dt)
   if(p.down) {
@@ -232,6 +253,7 @@ export function update(s,inputs,dt,fx) {
   if(s.solo && (inputs[0].x || inputs[0].y || inputs[0].bp || inputs[0].ap)) s.started=true
   swim(s,s.divers[1],s.solo?(s.started?pilot(s):{x:0,y:0}):inputs[1],1,dt,fx)
   for(let i=2;i<s.divers.length;i++)swim(s,s.divers[i],inputs[i],i,dt,fx)
+  pearlRelay(s,fx)
   for(const a of s.divers)if(a.down){
     const b=s.divers.find(p=>!p.down && distance(a,p)<56)
     if(!b)continue
@@ -568,6 +590,26 @@ function diver(c,p,i,t,k,cover,team=false) {
 export function diveSignals(c,s,view) {
   c.save()
   const t=s.t
+  const o=s.pearl
+  if(!o.used){
+    const {x,y}=o,col=o.first<0?'#acfff1':suitColors[o.first]
+    light(c,x,y,57,col+'88')
+    spot(c,x,y,19,ramp(c,x-8,y-16,x+9,y+17,white,'#96fff5','#9e7aff'),19,white,2)
+    spot(c,x-6,y-8,5,white)
+    for(let j=0;j<6;j++){
+      const a=t*1.5+j*tau/6
+      spot(c,x+cos(a)*31,y+sin(a)*31,2+j%2,col)
+    }
+    if(o.first>=0){
+      c.beginPath();c.arc(x,y,37,-tau/4,-tau/4+tau*(o.until-t)/4)
+      c.strokeStyle=col;c.lineWidth=4;c.stroke()
+    }
+  }else if(o.until>t){
+    for(const p of s.divers)if(p.safe&&!p.down){
+      spot(c,p.x,p.y,44,'#a0faff1d',38,'#b2fff7bb',2)
+      spot(c,p.x-23,p.y-29,5,white,2)
+    }
+  }
   if(s.n>=perDive(s)) for(const x of currents(s)){
     for(let j=0;j<26;j++){
       const f=(j*.381+t*(.24+.032*(j%4)))%1
@@ -615,6 +657,8 @@ export function diveSignals(c,s,view) {
   const wave=perDive(s)
   const prompt=s.combo?'PAIRED DELIVERY   +2s AIR   •   +40':
     partner?'RETURN TO POD   •   +2s AIR':
+    o.used&&o.until>t?'PEARL SHIELD   +60   •   '+Math.ceil(o.until-t)+'s':
+    !o.used&&o.first>=0?'SECOND DIVER TO PEARL   •   '+Math.ceil(o.until-t)+'s':
     s.lures.length && s.lures.length%2===0?'SONAR NET   •   '+lure.life.toFixed(1)+'s':
     lure && next!==lure.i && !s.divers[next].sonar && !(s.solo&&next)?
       'P'+(next+1)+'   '+(view.local&&next?'ENTER':'SPACE')+' TO LINK SONAR':

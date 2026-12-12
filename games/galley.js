@@ -4,7 +4,7 @@ export const meta = {
   id:'galley', title:'Rush Hour', genre:'Party', color:'#ff9a52',
   goal:'Serve 10 sushi orders before the 75-second lunch rush ends.',
   controls:'Move to a bin and hold Space to prep. Hold Space at a matching plate to add your ingredient. Shift dashes.',
-  tip:'Gold tickets earn a tip and faster prep for both chefs. In solo, your partner brings rice.',
+  tip:'Gold tickets speed up prep. On regular tickets, follow your partner within 2s to finish for +40 and fresh dashes. The AI brings rice.',
   target:1750
 }
 const bins=[166,482,798,1114], tables=[252,640,1028], colors=['#5ff5ff','#ff819b']
@@ -69,15 +69,24 @@ function act(s,p,id,dt,held,fx) {
     p.work=0;p.whoops=.18
     return
   }
+  const chef=s.cats.indexOf(p)
+  const quick=o.next===chef && o.until>=s.t
   o.mask |= 1<<o.needs.indexOf(p.hand)
   p.hand=-1;p.hop=.25;o.pop=.25
-  if(o.mask!==(1<<o.needs.length)-1){fx('tick',1.72,.85);return}
+  if(o.mask!==(1<<o.needs.length)-1){
+    o.next=1-chef;o.until=s.t+2
+    fx('tick',1.72,.85);return
+  }
   s.served++
   s.streak=s.chain>0?min(5,s.streak+1):1;s.chain=6
   o.pay=110+20*(s.streak-1)+(o.needs.length===3?50:0)
   if(o.gold){
     o.tipped=true;o.pay+=60;s.rush=5;s.tips++
     fx('tune',1.4,.84)
+  }else if(quick){
+    o.paired=true;o.pay+=40
+    for(const cat of s.cats)cat.cd=0
+    fx('tune',1.78,.65)
   }
   s.score+=o.pay
   o.wait=1.25
@@ -142,6 +151,17 @@ export function kitchenHints(c,s) {
       for(const side of [-1,1]){
         const u=x+side*56,r=5+sin(8*s.t)*1.5
         line(c,u-r,y,u+r,y,brown,2);line(c,u,y-r,u,y+r,brown,2)
+      }
+    }
+    if(o.paired||(!o.wait&&!o.gold&&o.until>s.t)){
+      const col=o.paired?'#a4ffcb':colors[o.next]
+      const who=s.solo&&o.next?'AI':'P'+(1+o.next)
+      rect(c,x-74,59,148,28,brown,14)
+      label(c,o.paired?'DUO  +40  •  DASH!':who+'  FINISH  +40',x,71,14,col)
+      if(!o.paired)rect(c,x-58,81,58*(o.until-s.t),3,col,2)
+      else for(let j=0;j<8;j++){
+        const u=x+cos(j*TAU/8)*(93+(1.25-o.wait)*35),y=120+sin(j*TAU/8)*51
+        circle(c,u,y,4*o.wait,colors[j%2])
       }
     }
     if(o.wait)continue

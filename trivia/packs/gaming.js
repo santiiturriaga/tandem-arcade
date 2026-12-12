@@ -1,5 +1,15 @@
 const topic = (prompt, answers) => ({theme: 'Gaming', prompt, answers: answers.trim().split(/\s*;\s*/)})
 
+function zeldaGames(prompt, titles) {
+  const question = topic(prompt, titles)
+  question.answers = question.answers.map(entry => {
+    const title = entry.split('|')[0]
+    if (title === 'The Legend of Zelda' || title.startsWith('Zelda II')) return entry
+    return entry + '|The Legend of Zelda: ' + title + '|Zelda ' + title
+  })
+  return question
+}
+
 export default [
   topic('Name one of the original 151 Pokémon in the Kanto Pokédex.', `
     Pikachu; Charizard; Bulbasaur; Squirtle; Charmander; Mewtwo; Eevee; Snorlax; Jigglypuff; Mew;
@@ -119,5 +129,35 @@ export default [
     Ninja Gaiden; Excitebike; Ice Climber; Bubble Bobble; Double Dragon II The Revenge|Double Dragon 2|Double Dragon II;
     Ghosts ’n Goblins|Ghosts and Goblins; Super C|Super Contra; Gradius; Castlevania II Simon’s Quest|Castlevania 2|Castlevania II|Simon's Quest;
     Tecmo Bowl; Balloon Fight; StarTropics; Kid Icarus
+  `),
+  topic('Name one of the 15 numbered courses in Super Mario 64. Use its name, not its number.', `
+    Bob-omb Battlefield|Bobomb Battlefield|Bomb Omb Battlefield|BoB; Whomp’s Fortress|Whomp Fortress|WF;
+    Cool, Cool Mountain|Cool Mountain|CCM; Jolly Roger Bay|JRB; Rainbow Ride|RR;
+    Tick Tock Clock|TTC; Big Boo’s Haunt|Big Boo Haunt|BBH; Lethal Lava Land|LLL;
+    Shifting Sand Land|SSL; Hazy Maze Cave|HMC; Dire, Dire Docks|Dire Docks|DDD;
+    Wet-Dry World|WDW; Snowman’s Land|Snowman Land|SL; Tiny-Huge Island|THI; Tall, Tall Mountain|Tall Mountain|TTM
+  `),
+  topic('Name a mob in our Minecraft Java 1.21 survival lineup. Use its adult name.', `
+    Creeper|Charged Creeper; Zombie|Baby Zombie; Enderman|Endermen; Skeleton; Spider; Pig; Cow; Sheep;
+    Chicken; Villager|Baby Villager; Ender Dragon|Dragon; Wolf|Dog; Wither; Iron Golem; Warden;
+    Horse; Cat; Slime; Ghast; Blaze; Piglin; Zombie Villager; Witch; Bee; Axolotl; Squid;
+    Drowned; Pillager; Panda; Fox; Mooshroom|Mushroom Cow; Wither Skeleton; Rabbit|Bunny;
+    Zombified Piglin|Zombie Pigman|Zombie Pigmen; Bat; Magma Cube; Guardian; Elder Guardian;
+    Shulker; Phantom; Cave Spider; Silverfish; Dolphin; Turtle|Sea Turtle; Parrot; Llama;
+    Frog; Goat; Ocelot; Polar Bear; Snow Golem|Snowman; Allay; Sniffer; Camel; Armadillo;
+    Breeze; Bogged; Hoglin; Strider; Ravager; Vindicator; Evoker; Vex; Wandering Trader|Trader;
+    Donkey; Mule; Glow Squid; Pufferfish; Salmon; Cod; Tropical Fish|Clownfish; Husk; Stray;
+    Endermite; Piglin Brute; Skeleton Horse; Tadpole; Zoglin; Trader Llama
+  `),
+  zeldaGames('Name a mainline Legend of Zelda game through Echoes of Wisdom. Remakes share a spot.', `
+    Breath of the Wild|BOTW|Zelda BOTW; Tears of the Kingdom|TOTK|Zelda TOTK; Ocarina of Time|OOT|Ocarina of Time 3D;
+    Majora’s Mask|MM|Majoras Mask 3D; Twilight Princess|TP|Twilight Princess HD; The Wind Waker|Wind Waker HD|WW|TWW;
+    A Link to the Past|Link to the Past|ALTTP|LTTP; Skyward Sword|SS|Skyward Sword HD;
+    Link’s Awakening|LA|Links Awakening DX; The Legend of Zelda|Zelda|Zelda 1|Legend of Zelda 1;
+    Echoes of Wisdom|EOW; The Minish Cap|MC|TMC; A Link Between Worlds|Link Between Worlds|ALBW;
+    Zelda II: The Adventure of Link|Zelda II|Zelda 2|Adventure of Link|Zelda 2 The Adventure of Link;
+    Phantom Hourglass|PH; Spirit Tracks|ST; Oracle of Seasons|OOS; Oracle of Ages|OOA;
+    Four Swords|4 Swords|FS|Four Swords Anniversary Edition; Four Swords Adventures|4 Swords Adventures|FSA;
+    Tri Force Heroes|TFH
   `),
 ]

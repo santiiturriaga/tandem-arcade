@@ -1,3 +1,5 @@
+import {prepareSuites} from '../recital/suites.js'
+import {upper,suites,suiteAt,upperClosets} from '../recital/hotel.js'
 import * as T from 'three'
 import {clamp} from '../lib/kit.js'
 import {music} from '../lib/audio.js'
@@ -90,7 +92,42 @@ function switches(scene,circuit){
 }
 export function createScene(_T,renderer,initial){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(67,16/9,.036,62)
-  const hall=buildHouse(scene),visitor=createVisitor(),mask=new T.Scene()
+  const hall=buildHouse(scene),visitor=createVisitor(),mask=new T.Scene(),annex=new T.Scene()
+  // Build rooms and upload their textures between frames while the party
+  // is downstairs. An early elevator ride can finish the same iterator.
+  const construction=prepareSuites(annex)
+  let upperHall,pending,disposed=false,buildError
+  const textures=new Set()
+  function advance(){
+    const step=construction.next()
+    if(step.done){
+      upperHall=step.value
+      annex.traverse(obj=>{
+        const m=obj.material
+        if(m?.map)textures.add(m.map)
+        if(m?.envMap)textures.add(m.envMap)
+      })
+    }
+  }
+  function schedule(){
+    pending=window.requestIdleCallback?window.requestIdleCallback(prepare,{timeout:125}):setTimeout(prepare,46)
+  }
+  function prepare(){
+    if(disposed)return
+    try{
+      if(!upperHall)advance()
+      else if(textures.size){
+        const texture=textures.values().next().value
+        textures.delete(texture)
+        renderer.initTexture(texture)
+      }else return
+      schedule()
+    }catch(e){if(!upperHall)buildError=e}
+  }
+  schedule()
+  const flash=new T.HemisphereLight(0xd6eaff,0x88aee8,0)
+  const windowLight=flash.clone()
+  scene.add(flash);annex.add(windowLight)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const panels=switches(scene,initial.circuit)
   const techs=initial.solo||initial.circuit?[]:[createActor(8),createActor(9)]
@@ -109,9 +146,19 @@ export function createScene(_T,renderer,initial){
   function draw(s,view,c){
     const split=view.local&&s.view==='walk'&&!s.scare,frames=split?2:1
     const W=renderer.domElement.width,H=renderer.domElement.height
-    const dark=s.dark?smooth(s.night*1.8):0
-    const flicker=reduced||!dark?0:Math.max(.73*(1-smooth(s.night*1.6)),.47*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48)))
-    hall.update(s.t,dark,flicker,fast)
+    const dark=s.dark?smooth(s.night*1.45)*(s.storm?.85:.34):0
+    const flicker=reduced||!dark?0:Math.max(.55*(1-smooth(s.night*1.6)),.35*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48)))
+    const bolt=reduced?0:s.bolt
+    flash.intensity=windowLight.intensity=1.24*smooth(bolt/.69)*(1-s.dawn)
+    const upstairs=p=>upper(p)&&s.view==='walk'
+    const needUpper=upstairs(s.p[view.me])||split&&upstairs(s.p[1])
+    if(needUpper){
+      if(buildError)throw buildError
+      while(!upperHall)advance()
+      textures.clear()
+      upperHall.update(s.t,dark*.83,flicker,fast,s.dawn,s.signs,bolt)
+    }
+    if(!needUpper||split)hall.update(s.t,dark,flicker,fast,s.dawn,bolt)
     if(s.circuit&&!swatch){
       swatch=new T.DataTexture(new Uint8Array([204,204,204,255]),1,1)
       swatch.needsUpdate=true
@@ -124,6 +171,8 @@ export function createScene(_T,renderer,initial){
     for(const [i,body] of techs.entries()){
       if(!body)continue
       const p=s.p[i]
+      const space=upstairs(p)?annex:scene
+      if(body.root.parent!==space)space.add(body.root)
       body.root.position.set(p.x,0,p.z)
       body.root.rotation.y=Math.PI-p.yaw
       if(!s.scare&&s.view==='walk'&&!p.hidden&&(split||view.me!==i))body.animate(s.t,p.step,p.moving,false)
@@ -151,8 +200,8 @@ export function createScene(_T,renderer,initial){
       renderer.render(mask,cam)
       overlay(c,s,view);return
     }
-    if(visitor.root.parent!==scene)scene.add(visitor.root)
-    const g=s.ghost
+    const g=s.ghost,place=upper(g)?annex:scene
+    if(visitor.root.parent!==place)place.add(visitor.root)
     visitor.root.position.set(g.x,0,g.z);visitor.root.rotation.y=g.angle
     if(g.mode!=='away')visitor.animate(s.t,s.danger**3*.64,g.moving?1:0)
     renderer.setScissorTest(split)
@@ -160,11 +209,27 @@ export function createScene(_T,renderer,initial){
       const who=split?i:view.me,p=s.p[who],w=1280/frames
       const [yaw,pitch]=who===view.me&&view.eye?view.eye:[p.yaw,p.pitch]
       cam.aspect=w/720
+      const floor=upstairs(p)?annex:scene
+      if(torch.parent!==floor)floor.add(torch,torch.target,fill)
+      const panel=s.panels[who]
       if(s.view==='intro'){
         const t=reduced?.54:smooth(s.clock/9)
-        cut(cam,-3.43+.72*t,1.97-.35*t,-2.38,1.98,1.65,-7.68,56)
+        cut(cam,-4.02+.62*t,1.67,8.06-.44*t,.51,2.34,2,59)
+      }else if(s.view==='storm'){
+        const r=reduced?.5:smooth(s.clock/7)
+        cut(cam,-2.29+r*.23,1.85,-5.34,-.43,2.62,-10,56)
+      }else if(s.view==='result'){
+        cut(cam,3.2,1.64,3.8,0,1.52,9.55,62)
+      }else if(panel){
+        const q=suites[panel.n]
+        const dolly=reduced?0:.11*(1-smooth(panel.time*3))
+        cut(cam,q.x,1.5,q.z+q.side*(.85+dolly),q.x,1.48,q.z-q.side*2.9,split?97:63)
       }else if(s.view==='piano'){
         cut(cam,-.57,1.91,-5.28,.9,.92,-7.27,48)
+      }else if(p.hidden&&upper(p)){
+        const q=upperClosets[suiteAt(p)]
+        cam.position.set(q.x-.93,1.41,q.z)
+        cam.rotation.set(-.035,Math.PI/2+.34*sin(yaw),0,'YXZ');cam.fov=64
       }else if(p.hidden){
         const q=closets[roomAt(p)]
         cam.position.set(q.x,1.43,q.z-.74)
@@ -179,15 +244,15 @@ export function createScene(_T,renderer,initial){
       cam.updateProjectionMatrix();cam.updateMatrixWorld();cam.getWorldDirection(dir)
       torch.position.copy(cam.position);torch.position.y-=.18
       torch.target.position.copy(cam.position).addScaledVector(dir,5)
-      torch.intensity=dark*(p.hidden?.3:13.8)*(1-.44*flicker)
+      torch.intensity=dark*(p.hidden?.3:panel?4:s.view==='storm'?0:13.8)*(1-.44*flicker)*(1-s.dawn)
       fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.45:1.3)
-      visitor.root.visible=s.view==='walk'&&g.mode!=='away'&&visible(cam.position,g)
+      visitor.root.visible=!panel&&s.view==='walk'&&g.mode!=='away'&&visible(cam.position,g)
       for(const [j,body] of techs.entries())if(body)
-        body.root.visible=who!==j&&!s.p[j].hidden&&s.view==='walk'&&dist(p,s.p[j])>.46&&(!s.circuit||visible(cam.position,s.p[j]))
+        body.root.visible=!panel&&who!==j&&!s.p[j].hidden&&s.view==='walk'&&dist(p,s.p[j])>.46&&(!s.circuit||visible(cam.position,s.p[j]))
       const start=Math.floor(i*W/frames),width=Math.floor((i+1)*W/frames)-start
       renderer.setViewport(start,0,width,H)
       if(split)renderer.setScissor(start,0,width,H)
-      renderer.render(scene,cam)
+      renderer.render(floor,cam)
       if(s.view==='walk'){
         const project=(x,y,z)=>{
           point.set(x,y,z)
@@ -203,10 +268,15 @@ export function createScene(_T,renderer,initial){
     if(split){renderer.setScissorTest(false);renderer.setViewport(0,0,W,H)}
     overlay(c,s,view)
   }
-  return {scene,foreground:mask,draw,
+  return {scene,annex,foreground:mask,draw,
     sound(s,me){sound??=music(createSound);sound?.update(s,me)},
     performance(on){fast=on},
     pause(on){sound?.pause(on)},
-    dispose(){sound?.dispose()}
+    dispose(){
+      disposed=true
+      if(window.requestIdleCallback)window.cancelIdleCallback(pending)
+      else clearTimeout(pending)
+      textures.clear();sound?.dispose()
+    }
   }
 }

@@ -4,7 +4,7 @@ export const meta={
   id:'runes',title:'Runesmiths',genre:'Puzzle',color:'#c193ff',
   goal:'Remember both rows and cast the rune pairs from left to right to complete six spells.',
   controls:'Pick a rune with WASD. Tap Space to lock it in. Shift reveals the row once per spell.',
-  tip:'Copy means match your partner. Opposite means choose the rune across the wheel from theirs.',
+  tip:'Read your partner’s rune. Copy matches it, Opposite crosses the wheel, and Turn moves one step clockwise.',
   target:2650
 }
 
@@ -37,11 +37,12 @@ function page(s){
     let rule=0,linked=-1
     if(s.level===3&&k!==1)rule=1
     if(s.level===4&&k%2===0)rule=2
-    if(s.level>=5&&k%3!==1)rule=1+((k+s.level+side)%2)
+    if(s.level===5&&k%3!==1)rule=k===2?2:3
+    if(s.level===6&&k%3!==1)rule=k===0?1:k===2?3:2
     if(rule) {
       linked=side
       side=1-side
-      value[linked]=(value[side]+(rule===2?2:0))%4
+      value[linked]=(value[side]+[0,0,2,1][rule])%4
     }
     s.pairs.push({value,rule,linked})
   }
@@ -386,6 +387,15 @@ function seal(c,x,y,n,r,on){
   arc(c,x,y,r-5,on?ink[n]:'#ac80ac',1.7)
   glyph(c,x,y,n,r*.59)
 }
+function turnArrow(c,x,y,r,color){
+  c.save();c.translate(x,y)
+  c.lineCap='round'
+  c.beginPath();c.arc(0,0,r,-Math.PI*.9,Math.PI*.15)
+  c.lineWidth=r*.31;c.strokeStyle=color;c.stroke()
+  c.scale(r,r)
+  poly(c,color,.27,.08,.74,.98,1.5,.27)
+  c.restore()
+}
 function wheel(c,s,i,view){
   const x=wheelX[i],y=307,t=s.t,locked=s.locks[i],v=s.choice[i]
   const enable=s.mode==='cast'||s.mode==='match'||s.mode==='miss'
@@ -396,6 +406,19 @@ function wheel(c,s,i,view){
   circle(c,x,y,155,'#160f30e5')
   arc(c,x,y,155,'#e6b17b',3)
   arc(c,x,y,149,'#96619b',1.6)
+  const pair=s.pairs[s.cursor]
+  const turn=pair?.rule===3&&pair.linked===i
+  if(turn){
+    for(let j=0;j<4;j++){
+      const a=j*TAU/4
+      c.save();c.translate(x,y);c.rotate(a)
+      c.beginPath();c.arc(0,0,116,-1.15,-.5)
+      c.lineWidth=4;c.strokeStyle='#ffdd80';c.stroke()
+      poly(c,'#ffdd80',94,-55,108,-43,106,-64)
+      star(c,116*cos(-1.15+(t*1.5%1)*.65),116*sin(-1.15+(t*1.5%1)*.65),5,'#fffed7')
+      c.restore()
+    }
+  }
   for(let j=0;j<16;j++){
     const a=j*TAU/16+t*.095
     star(c,x+139*cos(a),y+139*sin(a),j%4?2.7:6,tint)
@@ -450,10 +473,12 @@ function card(c,s,i,k,x,y,w) {
     const same=pair.rule===1
     if(same) {
       rect(c,-14,-18,28,6,'#ffe49a',3);rect(c,-14,-6,28,6,'#ffe49a',3)
+    }else if(pair.rule===3){
+      turnArrow(c,0,-5,14,'#ffe49a')
     }else {
       poly(c,'#ffe49a',-22,-8,-10,-19,-10,-12,10,-12,10,-19,22,-8,10,3,10,-4,-10,-4,-10,3)
     }
-    label(c,same?'COPY':'OPPOSITE',0,20,same?14:12,'#fff5c4')
+    label(c,same?'COPY':pair.rule===3?'TURN':'OPPOSITE',0,20,same?14:12,'#fff5c4')
   } else if(face) {
     glyph(c,0,-2,pair.value[i],26)
   } else if(selected){
@@ -490,17 +515,37 @@ function spell(c,s,view){
     for(const d of [-1,1])line(c,640+d*72,y-68,640+d*169,y-68,team[i]+'72',2)
     for(let k=0;k<n;k++)card(c,s,i,k,640+(k-(n-1)/2)*(w+9),y,w)
   }
+  // A page ribbon points from the reading wizard to the matching row.
+  for(let i=0;i<2;i++){
+    const d=i?1:-1,x=640+d*199,y=rows[i]-68
+    for(let j=0;j<3;j++){
+      const u=x-j*d*9
+      const color=(floor(s.t*5)+j)%3===0?'#fff9cb':team[i]
+      poly(c,color,u+4*d,y-6,u-3*d,y,u+4*d,y+6,u+d,y)
+    }
+  }
   let msg='Choose your rune, then lock it in'
-  if(s.mode==='show')msg=s.level<3?'Read left to right':s.level===3?'Copy matches the other rune':'Opposite means across the wheel'
+  if(s.mode==='show')msg=s.level<3?'Read left to right':s.level===3?'Copy matches the other rune':s.level===4?'Opposite means across the wheel':'Turn means one step clockwise'
   else if(s.mode==='peek')msg='The remaining pairs are visible'
   else if(s.mode==='miss')msg='Correct runes shown above'
   else if(s.mode==='match')msg='The pair is sealed'
   else if(s.mode==='complete')msg='All '+n+' pairs sealed'
   else if(pair?.rule){
     const who=s.solo?(pair.linked?'AI':'You'):'P'+(pair.linked+1)
-    msg=who+'  •  '+(pair.rule===1?'Copy the other rune':'Pick the opposite rune')
+    msg=who+'  •  '+(pair.rule===1?'Copy the other rune':pair.rule===3?'One step clockwise from partner':'Pick the opposite rune')
   }else if(s.locks.some(Boolean)&&!s.solo)msg='Waiting for '+(s.locks[0]?'P2':'P1')+' to lock in'
   label(c,msg,640,490,18,'#fff0cc')
+  if(s.mode==='show'&&s.level>=5){
+    for(let j=0;j<4;j++){
+      const x=640+(j-1.5)*79
+      circle(c,x,554,20,'#201431','#c29598',2)
+      glyph(c,x,554,j,13)
+      if(j<3){
+        line(c,x+27,554,x+47,554,'#ffda91',2)
+        poly(c,'#ffda91',x+46,549,x+52,554,x+46,559)
+      }
+    }
+  }
   const hint=s.hint?(view.local?'Shift or /':'Shift')+'  •  Reveal the remaining pairs':'Reveal used for this spell'
   rect(c,445,657,390,43,'#170e2eea',20)
   label(c,hint,640,679,17,s.hint?'#e6d6ff':'#c7a7d4')

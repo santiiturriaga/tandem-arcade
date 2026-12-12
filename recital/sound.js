@@ -358,6 +358,35 @@ export function createSound(ctx,master){
     const local=who===me||who===-1
     if(!local)return
     switch(kind){
+      case 'thunder':{
+        // A short pressure crack followed by slower low reflections off the buildings.
+        const side=random()*1.6-.8
+        breath(weather,t,1600,180,.78,.29,side,.015,.76,.12)
+        for(const [delay,pitch] of [[0,129],[.36,84],[.88,63],[1.67,53]])
+          breath(weather,t+delay,pitch*2,pitch*.7,3.2,.19,side*(1-delay),.095+delay*.16,.86,.66)
+        tone(world,t+.08,77,37,1.86,.051,side,.14,bass,.35)
+        break
+      }
+      case 'phone':
+        for(const gap of [0,.43,1.63,2.06]){
+          tone(world,t+gap,432,417,.32,.043,-.53,.018,reed,.26)
+          tone(world,t+gap,467,461,.32,.036,-.53,.019,reed,.25)
+          breath(world,t+gap,3700,1200,.27,.049,-.54,.032,2,.2)
+        }
+        break
+      case 'lift':
+        slam(world,t,.36,.08)
+        tone(world,t+.04,115,58,.87,.087,0,.11,bass,.43)
+        breath(world,t+.11,240,883,.74,.12,.35,.16,1.05,.38)
+        slam(world,t+.77,.38,-.28)
+        break
+      case 'camera':
+        for(const delay of [0,.136])breath(direct,t+delay,2950,652,.11,.21,0,.003)
+        tone(direct,t+.05,294,165,.12,.04,-.22)
+        break
+      case 'dawn':
+        for(const [i,n] of [0,2,4,3].entries())piano(keysBus,t+.43*i,keys[n],1.77,.104)
+        break
       case 'note':
         if(local&&keys[n]!==undefined){
           clueUntil=t+1.94
@@ -463,7 +492,7 @@ export function createSound(ctx,master){
       const target=(param,value,lag=.056)=>param.setTargetAtTime(value,t,lag)
       const window=clamp(Math.max(Math.abs(p.x)-13,Math.abs(p.z)-5)/5,0,1)
       const wind=.95+.14*Math.sin(now*.78)+.1*Math.sin(now*1.42)
-      const rainVol=(.078+.084*window)*wind*(hidden?.48:1)*(remaining?.14:1)
+      const rainVol=(.075+.072*window)*wind*(s.storm?1.32:1)*(1-.78*s.dawn)*(hidden?.48:1)*(remaining?.14:1)
       const lean=.32*window*(Math.abs(p.x)>13?Math.sign(p.x)*Math.cos(p.yaw):Math.sign(p.z)*Math.sin(p.yaw))
       target(rainL.gain,rainVol*(1-lean),.18)
       target(rainR.gain,rainVol*(1+lean),.18)
@@ -474,7 +503,7 @@ export function createSound(ctx,master){
       target(recordGain.gain,dark||focus||s.view==='result'?0:volume*(hidden?.32:1),focus?.028:dark?.47:.23)
       target(recordPan.pan,intro?0:source.side*.62)
       target(horn.frequency,hidden?630:3400/(1+.052*source.d))
-      target(menace.gain,dark&&playing&&!remaining&&!focus?.51+danger*.46:0,.19)
+      target(menace.gain,dark&&!s.dawn&&playing&&!remaining&&!focus?.51+danger*.46:0,.19)
       target(wet.gain,hidden?.21:.46)
       if(ghost){
         target(bootPan.pan,ghost.side*.93,.025)

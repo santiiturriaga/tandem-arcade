@@ -2,7 +2,7 @@ export const meta = {
   id: 'nightshift', title: 'Night Shift', genre: 'Survival', color: '#a99bff',
   goal: 'Fix six gold breakers and get both partners to the car before time runs out.',
   controls: 'Move with WASD. Hold Space near a breaker to repair it. Hold Shift to repel the nearest ghost.',
-  tip: 'Split up for speed, or fix a breaker together. Take turns using your lights to let them recharge.',
+  tip: 'Focus both lights on one ghost to charge a spark. It repairs a quarter of the next breaker you work on.',
   target: 2200
 }
 
@@ -38,7 +38,7 @@ export function create(seed,solo) {
       boxes.push({x:Math.round(fit(x)),y:Math.round(y),q:0,flash:0})
   }
   return {seed,solo,t:0,score:0,hp:3,grace:0,power:0,boxes,team:[staff(567,0),staff(713,1)],
-    ghosts:[shade(0),shade(1),shade(2)],trail:[],wave:0,pulse:0}
+    ghosts:[shade(0),shade(1),shade(2)],trail:[],wave:0,pulse:0,spark:false,boost:0}
 }
 
 function approach(p,x,y,dt,speed) {
@@ -68,7 +68,7 @@ function partner(s) {
   const target=arriving?exit:path[0]||repair||a
   const stop=arriving?atCar(b):repair?dst(repair,b)<reach-3:dst(a,b)<35
   // Keep the light on as it pushes the ghost past the initial trigger range.
-  const danger=s.ghosts.some((g,i)=>g.mode===2 && dst(g,b)<(b.lit&&i===b.target?beam:185))
+  const danger=s.ghosts.some((g,i)=>g.mode===2 && dst(g,b)<((b.lit&&i===b.target)||(a.lit&&i===a.target)?beam:185))
   const d=Math.max(1,dst(b,target))
   return {x:stop?0:(target.x-b.x)/d,y:stop?0:(target.y-b.y)/d,a:a.work!==-1,b:danger}
 }
@@ -137,6 +137,7 @@ export function update(s,inputs,dt,fx) {
   s.t+=dt
   if(s.end) return
   s.grace=Math.max(0,s.grace-dt)
+  s.boost=Math.max(0,s.boost-dt)
   if((s.t+2.53)%14<dt) fx('boom',.42,.43)
   for(const b of s.boxes) {b.crew=0; b.flash=Math.max(0,b.flash-dt)}
   for(const g of s.ghosts) g.lit=0
@@ -147,6 +148,11 @@ export function update(s,inputs,dt,fx) {
   }
   for(const b of s.boxes) if(b.crew && b.q<1) {
     const last=b.q
+    if(s.spark){
+      s.spark=false;s.boost=1.2
+      b.q=Math.min(1,b.q+.25)
+      fx('keys',1.37,.66)
+    }
     b.q=Math.min(1,b.q+dt*(b.crew===1?1:s.solo?1.58:1.84)/5.25)
     if(b.q===1){
       s.power++; s.score+=160; b.flash=1
@@ -179,7 +185,13 @@ export function update(s,inputs,dt,fx) {
       const from=s.team.find(q=>q.lit && q.target===id)
       angle=Math.atan2(g.y-from.y,g.x-from.x)
       speed=dst(g,from)<beam-10?78:0
-      if(g.burn>=1.12){dissolve(g); fx('splash',.67,.65); continue}
+      if(g.burn>=1.12){
+        if(g.lit===2&&s.power<6&&!s.spark){
+          s.spark=true
+          fx('keys',1.86,.64)
+        }
+        dissolve(g); fx('splash',.67,.65); continue
+      }
     } else g.burn=Math.max(0,g.burn-dt*.35)
     g.dir=direct
     g.x=clamp(g.x+Math.cos(angle)*dt*speed,53,1227)
@@ -620,6 +632,19 @@ function lamp(c,p,i,t,cover) {
   c.restore()
 }
 
+function focus(c,g,t){
+  const twin=g.lit===2,x=g.x,y=g.y-39
+  const r=70-g.burn*14,col=twin?'#ffe497':'#b3e5ff'
+  for(let j=0;j<6;j++){
+    const a=TAU*j/6+t*(twin?2:.7)
+    arc(c,x,y,r,col,2,.085,a)
+    star(c,x+r*Math.cos(a),y+r*Math.sin(a),twin?6:3,j%2?col:'#fff')
+  }
+  if(twin){
+    glow(c,x,y,93,'#ffcb5e5c')
+    bolt(c,x,y-r-17,col,.86)
+  }
+}
 function service(c,s,p,i,t){
   if(p.work<0)return
   const b=s.boxes[p.work]
@@ -629,6 +654,12 @@ function service(c,s,p,i,t){
   stroke(c,color+'a8',2,x,y,b.x,b.y-22)
   const q=(t*2.6+i*.48)%1
   star(c,x+(b.x-x)*q,y+(b.y-22-y)*q,4,'#fff9c8')
+  if(s.boost){
+    for(let j=0;j<9;j++){
+      const a=j*2.4+t*2,r=26+(1.2-s.boost)*27
+      star(c,b.x+Math.cos(a)*r,b.y-22+Math.sin(a)*r,5*s.boost,'#ffef97')
+    }
+  }
 }
 
 function worker(c,p,i,t,cover) {
@@ -860,6 +891,10 @@ function hud(c,s,view) {
   if(s.power===6) prompt=s.team.every(atCar)?'Both aboard!':s.team.some(atCar)?'One aboard  ·  Bring your partner to the car':'Get to the car together!'
   else if(danger.length&&danger.every(p=>p.empty))prompt='Dodge until the light recharges'
   else if(danger.length)prompt=view.local?'Hold Shift or / to repel the ghost':'Hold Shift to repel the ghost'
+  else if(s.spark)prompt='Spark ready  ·  +25% on your next repair'
+  else if(s.boost)prompt='Spark discharged  ·  Repair boosted'
+  else if(s.ghosts.some(g=>g.lit===2))prompt='Twin beams  ·  Charging a repair spark'
+  else if(repelling&&s.team[0].target===s.team[1].target)prompt='Focus both lights here for a repair spark'
   else if(s.boxes.some(b=>b.crew===2&&b.q<1))prompt='Two on the same breaker  ·  Faster repair'
   else if(repelling&&!controls.some(p=>p.lit))prompt='Your partner is holding the ghost back'
   else if(working&&repelling)prompt='Keep the ghost off your partner'
@@ -897,7 +932,15 @@ export function draw(c,s,view) {
     for(let i=0;i<2;i++)service(c,s,team[i],i,t)
   }
   for(let i=0;i<2;i++) lamp(c,team[i],i,t,cover)
-  for(const [i,g] of ghosts.entries()) if(g.echo>0||g.mode>0&&g.mode<4) phantom(c,g,t,i,cover)
+  for(const [i,g] of ghosts.entries()) if(g.echo>0||g.mode>0&&g.mode<4) {
+    phantom(c,g,t,i,cover)
+    if(g.lit&&g.mode===2&&!cover)focus(c,g,t)
+  }
+  if(s.spark&&!cover)for(const p of team){
+    const x=p.x+29,y=p.y-45+Math.sin(t*5)*5
+    glow(c,x,y,33,'#ffdb5baf')
+    bolt(c,x,y,'#ffffaf',.7)
+  }
   for(const i of team[0].y>team[1].y?[1,0]:[0,1]) {
     c.save()
     if(!cover && s.grace>0 && Math.cos(t*19)>0) c.globalAlpha=.56

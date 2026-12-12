@@ -3,8 +3,8 @@ import {rng,clamp,rect,line,label} from '../lib/kit.js'
 export const meta={
   id:'beat',title:'Beat Street',genre:'Party',color:'#ff62ac',
   goal:'Land 70% of the notes together to win the rooftop crowd.',
-  controls:'Tap Space for the left pad or Shift for the right as a note hits the line.',
-  tip:'Hit both starred notes for a duet. Two perfect hits earn an extra 45 points.',
+  controls:'Tap Space for the left pad or Shift for the right as a note hits the line. Hold notes with tails.',
+  tip:'Hit both stars for a duet. Hold both keys until the tails reach the line to add a harmony worth 60 points.',
   target:11500
 }
 
@@ -13,6 +13,8 @@ const colors=['#5ff5ff','#ff819b'],gold='#ffdb62',ink='#100c29'
 // 112.5 BPM. Sixteen simulation steps per sixteenth note, including the pickup.
 const pulse=16/120, eighth=pulse*2, beat=pulse*4, bars=16, start=beat*2
 const due=i=>start+i*eighth
+const sustain=.32
+const tailed=j=>j>=8&&j%8===0
 const perfectEarly=.075,perfectLate=[.084,.115]
 const key=(n)=>2**(n/12)
 const roots=[0,0,-5,-5,-3,-3,-5,-2,0,0,-5,-5,-3,-3,-5,-2]
@@ -20,7 +22,7 @@ const hooks=['a..ba.b.','a.b.a..b','a.ba..b.','a..bb.a.','a.a.b..b','a.ba.b..']
 const fills=['a.b.ab.b','a.ba.b.a','a.b.ba.b','a..bab.b']
 const flip=row=>[...row].map(n=>n==='.'?n:n==='a'?'b':'a').join('')
 function player(notes){
-  return {notes,idx:0,hits:0,perfect:0,combo:0,best:0,made:-1,last:-4,pad:'a',tag:'',exact:false,err:0}
+  return {notes,idx:0,hits:0,perfect:0,combo:0,best:0,made:-1,last:-4,pad:'a',tag:'',exact:false,err:0,hold:-1,sung:-1}
 }
 export function create(seed,solo) {
   const pick=rng(seed)
@@ -36,7 +38,7 @@ export function create(seed,solo) {
       i?'b.a.b.a.':'a.b.a.b.',fill,flip(fill),'a.b.b.a.'
     ].join('')
   })
-  return {seed,solo,t:0,score:0,p:tracks.map(player),sub:-1,duos:0,duet:-2,bonus:0,hit:0,seen:0}
+  return {seed,solo,t:0,score:0,p:tracks.map(player),sub:-1,duos:0,duet:-2,bonus:0,hit:0,seen:0,harmony:-3,chords:0}
 }
 function groove(s,step,fx){
   if(step<8){
@@ -84,6 +86,7 @@ function judge(s,i,u,fx) {
     p.exact=exact
     p.hits++
     p.made=idx
+    if(tailed(idx))p.hold=idx
     p.combo++
     p.best=max(p.best,p.combo)
     if(exact)p.perfect++
@@ -104,6 +107,18 @@ function judge(s,i,u,fx) {
   }
   advance(p)
 }
+// Let go early and keep the tap. Only the optional harmony needs both tails.
+function sing(s,i,u,fx){
+  const p=s.p[i],j=p.hold
+  if(j<0)return
+  if(!(s.solo&&i)&&!u[p.notes[j]]){p.hold=-1;return}
+  if(s.t+1e-7<due(j)+sustain)return
+  p.hold=-1;p.sung=j
+  if(s.p[1-i].sung!==j)return
+  s.harmony=s.t;s.chords++;s.score+=60
+  const root=roots[j/8]
+  fx('keys',key(root+12),.59);fx('lead',key(root+7),.42)
+}
 export function update(s,inputs,dt,fx){
   s.t+=dt
   if(s.end)return
@@ -111,10 +126,11 @@ export function update(s,inputs,dt,fx){
   while(s.sub<sub)groove(s,++s.sub,fx)
   judge(s,0,inputs[0],fx)
   judge(s,1,inputs[1],fx)
+  sing(s,0,inputs[0],fx);sing(s,1,inputs[1],fx)
   if(s.t>=due(bars*8)+.8) {
     const win=s.hit>=s.seen*.7
     const perfect=s.p[0].perfect+(s.solo?0:s.p[1].perfect)
-    s.end={win,title:win?'Standing ovation!':'One more take',detail:s.hit+' of '+s.seen+' notes landed. '+perfect+' perfect hits and '+s.duos+' duets.'}
+    s.end={win,title:win?'Standing ovation!':'One more take',detail:s.hit+' of '+s.seen+' notes landed. '+perfect+' perfect hits, '+s.duos+' duets and '+s.chords+' harmonies.'}
   }
 }
 
@@ -520,6 +536,17 @@ function track(c,s,i,view) {
     if(!active)badge(c,a,target,col,false)
   }
   line(c,x+6,target,x+254,target,'#fffdeb95',2)
+  // Tail and cap travel at the same speed as the head.
+  const tail=(j,a,y,col,held)=>{
+    const tip=round(target-(due(j)+sustain-s.t)*110/beat)
+    if(tip>=y)return
+    rect(c,a-17,tip,34,y-tip,'#100b27')
+    rect(c,a-13,tip,26,y-tip,col)
+    rect(c,a-6,tip,12,y-tip,held?'#ffffff':'#170f3e88')
+    box(c,a-23,tip-5,46,12,ink,'#fff4b6',3)
+    if(held)badge(c,a,target,'#fff',true)
+  }
+  if(p.hold>=0)tail(p.hold,x+(p.pad==='a'?68:192),target,p.pad==='a'?accent:gold,true)
   for(let j=p.idx;j<p.notes.length;j++){
     const note=p.notes[j]
     if(note==='.')continue
@@ -527,6 +554,7 @@ function track(c,s,i,view) {
     if(y<104)break
     const a=x+(note==='a'?68:192),col=note==='a'?accent:gold
     const star=j%8===0
+    if(tailed(j))tail(j,a,y,col,false)
     box(c,a-53,y-20,106,42,star?'#fffcd0':ink,col)
     rect(c,a-43,y-14,86,4,'#ffffffa8')
     rect(c,a-43,y+12,86,4,'#5f28564a')
@@ -538,7 +566,8 @@ function track(c,s,i,view) {
   const col=success?(p.exact?'#7dffce':gold):'#ff7697'
   rect(c,x+8,569,244,41,'#17112f')
   const visible=s.t-p.last<beat*1.6
-  if(visible)label(c,p.tag,x+72,590,17,col)
+  if(p.hold>=0)label(c,'HOLD',x+72,590,17,'#fff3a0')
+  else if(visible)label(c,p.tag,x+72,590,17,col)
   else label(c,'TIMING',x+72,590,15,'#ac9fc8')
   const marker=err=>x+round(186+clamp(err/.19,-1,1)*46)
   rect(c,x+137,587,98,5,'#66507a')
@@ -568,15 +597,28 @@ function track(c,s,i,view) {
 function hud(c,s) {
   const percent=s.seen?floor(100*s.hit/s.seen):0
   box(c,379,616,522,84,'#08071c','#1e1239')
-  label(c,'HITS',426,645,15,'#baa6d5')
-  label(c,s.seen?percent+'%':'—',493,645,23,percent>=70?'#70ffbf':'#ffdf7d')
-  label(c,'DUETS',768,645,15,'#baa6d5')
-  label(c,s.duos,833,645,23,gold)
+  label(c,'HITS',420,645,15,'#baa6d5')
+  label(c,s.seen?percent+'%':'—',483,645,22,percent>=70?'#70ffbf':'#ffdf7d')
+  label(c,'DUETS',564,645,15,'#baa6d5')
+  label(c,s.duos,616,645,22,gold)
+  label(c,'HARMONIES',695,645,15,'#baa6d5')
+  label(c,s.chords,769,645,22,'#92faff')
   const barsLeft=max(0,Math.ceil(due(bars*8)-s.t))
-  label(c,barsLeft+'s',640,645,22,'#fff9ec')
+  label(c,barsLeft+'s',848,645,22,'#fff9ec')
   const frac=clamp((s.t-start)/(bars*beat*4),0,1)
   for(let j=0;j<bars;j++)rect(c,404+j*30,670,26,9,j<=frac*bars?colors[j%2]:'#513366')
-  if(s.t<start||s.t-s.duet<.65){
+  if(s.t-s.harmony<.62){
+    const k=(s.t-s.harmony)/.62
+    for(let j=0;j<32;j++){
+      const a=j*2.4,r=90+k*(100+j%4*21)
+      rect(c,640+cos(a)*r,250+sin(a)*r*.53,6,6,j%3?colors[j%2]:gold)
+    }
+    box(c,513,229,254,44,ink,'#8dffce')
+    label(c,'HARMONY  +60',640,251,21,ink,'center',900)
+  }else if(s.t>due(8)-1.5&&s.t<due(8)-.19){
+    box(c,485,229,310,44,ink,'#fff9c4')
+    label(c,'HOLD THE STAR TAILS',640,251,20,ink)
+  }else if(s.t<start||s.t-s.duet<.65){
     const ready=s.t<start
     const msg=ready?'TAP ON THE LINE':s.bonus===180?'PERFECT DUET  +180':'DUET  +135'
     const w=!ready&&s.bonus===180?272:228

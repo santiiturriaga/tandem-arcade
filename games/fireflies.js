@@ -4,12 +4,17 @@ export const meta={
   id:'fireflies',title:'Firefly Pact',genre:'Puzzle',color:'#c8aeff',
   goal:'Free the fireflies in four glades before dawn.',
   controls:'Fly with WASD. Stretch your loop around fireflies and tap Space to free them. Shift calms nearby thorns.',
-  tip:'Steer one spirit to each side of a group. Free several at once for a big bonus!',
+  tip:'Loop a blue moon moth with any firefly to calm every thorn and gain three seconds. There is one moth per glade.',
   target:2750
 }
 const {cos,sin,atan2,hypot,min,max,abs,floor}=Math
 const tones=['#6df6ff','#ff8998']
 const separation=(a,b)=>hypot(a.x-b.x,a.y-b.y)
+function drift(m,t){
+  const a=m.phase+t*.93
+  m.x=m.x0+106*sin(a)
+  m.y=m.y0+63*sin(a*2)
+}
 function shape(s) {
   const [a,b]=s.p
   const d=separation(a,b)
@@ -35,6 +40,10 @@ function glade(s) {
     if(i<3+s.stage) s.fire.push(f)
     else s.thorns.push({...f,sleep:0})
   }
+  // Keep the figure eight within reach of a firefly without rerolling the glade.
+  const f=s.fire[(s.stage-1)%s.fire.length]
+  s.moth={x0:clamp(f.x0+(f.x0<640?117:-117),191,1089),y0:clamp(f.y0-73,181,533),phase:f.phase}
+  drift(s.moth,0)
 }
 export function create(seed,solo) {
   const s={seed,solo,t:0,score:0,stage:0,air:62,total:0,flash:0,error:0,best:0,bursts:[],
@@ -73,6 +82,7 @@ export function update(s,inputs,dt,fx) {
   s.error=max(0,s.error-dt)
   s.bursts=s.bursts.filter(a=>s.t-a.t<.93)
   if(!s.next) s.air=max(0,s.air-dt)
+  if(s.moth)drift(s.moth,s.t-s.spawn)
   const u=inputs[0]
   if(u.x || u.y || u.ap) s.started=true
   for(const f of s.fire) {
@@ -92,11 +102,19 @@ export function update(s,inputs,dt,fx) {
     const ring=shape(s)
     const targets=s.fire.filter(f=>inside(ring,f))
     const n=targets.length
-    if(!n || s.thorns.some(k=>!k.sleep&&inside(ring,k))) {
+    const moon=s.moth&&inside(ring,s.moth)
+    if(!n || !moon&&s.thorns.some(k=>!k.sleep&&inside(ring,k))) {
       s.error=.26
       fx('tick',.85,.48)
     } else {
       s.flash=.33
+      if(moon){
+        s.air+=3
+        for(const k of s.thorns)k.sleep=3.6
+        s.bursts.push({x:s.moth.x,y:s.moth.y,t:s.t,kind:'moon'})
+        s.moth=null
+        fx('keys',1.75,.67)
+      }
       s.fire=s.fire.filter(f=>!inside(ring,f))
       for(const f of targets) s.bursts.push({x:f.x,y:f.y,t:s.t,kind:'star'})
       const points=100*n+65*(n-1)
@@ -326,6 +344,27 @@ function firefly(c,f,t,lit,k) {
   }
   c.restore()
 }
+function moonMoth(c,m,t,lit){
+  for(let j=1;j<10;j++){
+    const a=m.phase+(t-j*.063)*.93
+    spark(c,m.x0+106*sin(a),m.y0+63*sin(a*2),7-j*.6,j%2?'#adfaff':'#c5a9ff')
+  }
+  place(c,m.x,m.y,1,1,.19*sin(t*3))
+  shine(c,0,0,65,lit?'#7af8ffdc':'#6a70ffb5')
+  if(lit)circle(c,0,0,34+sin(t*4)*3,null,'#9dfcff',2)
+  for(const d of [-1,1]){
+    place(c,0,0,d*(.78+.23*cos(t*13)),1)
+    trace(c,'M2 2 Q24 -2 19 15 Q13 25 9 25 L8 17 Q-1 15 2 2','#9a85ff','#f2eaff',1.8)
+    trace(c,'M1 5 Q1 -19 29 -23 Q33 -4 17 4 Q11 7 1 5','#51c8ed','#d5ffff',2)
+    trace(c,'M3 3 Q8 -10 24 -17 Q19 -4 3 3','#5c72ce')
+    circle(c,17,-6,4,'#e9ffff')
+    line(c,0,-6,7,-17,'#e4f8ff',1.6)
+    c.restore()
+  }
+  oval(c,0,1,4,12,'#efffff')
+  spark(c,0,-8,8,'#fff')
+  c.restore()
+}
 function thorn(c,f,t,blocks) {
   const tint=f.sleep?'#9ce7d1':'#ff607e'
   place(c,f.x,f.y)
@@ -369,6 +408,11 @@ function particles(c,s) {
       const v=(e.n>1?'×'+e.n+'   ':'')+'+'+e.points
       label(c,v,e.x,e.y-13-a*62,25,'#152039')
       label(c,v,e.x,e.y-15-a*62,25,'#fff2a2')
+    } else if(e.kind==='moon'){
+      circle(c,e.x,e.y,32+170*a,null,'#8eeeff',4*(1-a))
+      const x=clamp(e.x,146,1134)
+      rect(c,x-102,e.y+32-a*22,204,33,'#100e39e1',15)
+      label(c,'MOON MOTH   +3s',x,e.y+49-a*22,17,'#a5fffa')
     } else if(e.kind==='star') {
       for(let i=0;i<13;i++) {
         const r=(35+i*5)*(1-(1-a)**4)
@@ -381,7 +425,7 @@ function particles(c,s) {
     c.restore()
   }
 }
-function hud(c,s,view,blocked,n) {
+function hud(c,s,view,blocked,n,moon) {
   rect(c,22,20,338,47,'#091730dc',23)
   label(c,'GLADE  '+s.stage+' / 4',88,44,17,'#d2d4ff')
   line(c,151,32,151,54,'#55637e',1)
@@ -391,6 +435,8 @@ function hud(c,s,view,blocked,n) {
   label(c,Math.ceil(s.air)+'s',312,44,20,s.air<12?'#ff92a8':'#fcfbff')
   let msg=''
   if(s.next) msg=s.stage===4?'The forest wakes!':'Glade clear!'
+  else if(moon&&n)msg=(view.local?'Space or Enter':'Space')+'   •   Free '+n+' with moon moth   +3s'
+  else if(moon)msg='Include a firefly to catch the moon moth'
   else if(blocked)msg=view.local?'Calm nearby thorns with Shift or /':'Fly near the thorn and tap Shift'
   else if(!s.total || n>1)msg=n?(view.local?'Space or Enter':'Space')+'   •   Free '+n+(n===1?' firefly':' fireflies'):'Stretch the loop around fireflies'
   else if(s.error)msg='Move a firefly inside your loop'
@@ -415,18 +461,20 @@ export function draw(c,s,view) {
     p.forEach((f,i)=>spirit(c,f,i,t,2.71))
   }else{
     const l=shape(s)
-    const blocked=s.thorns.some(k=>!k.sleep&&inside(l,k))
+    const moon=s.moth&&inside(l,s.moth)
+    const blocked=!moon&&s.thorns.some(k=>!k.sleep&&inside(l,k))
     ribbon(c,l,t,blocked,s.flash)
+    if(s.moth)moonMoth(c,s.moth,s.t-s.spawn,moon)
     let n=0
     for(const f of s.fire) {
       const lit=inside(l,f)
       if(lit)n++
       firefly(c,f,t,lit,lit?1.13:1)
     }
-    for(const k of s.thorns)thorn(c,k,t,!k.sleep&&inside(l,k))
+    for(const k of s.thorns)thorn(c,k,t,blocked&&!k.sleep&&inside(l,k))
     s.p.forEach((p,i)=>spirit(c,p,i,t,1))
     particles(c,s)
-    hud(c,s,view,blocked,n)
+    hud(c,s,view,blocked,n,moon)
   }
   c.restore()
 }

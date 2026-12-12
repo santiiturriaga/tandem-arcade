@@ -2,7 +2,7 @@ export const meta = {
   id: 'skyline', title: 'Skyline Relay', genre: 'Action', color: '#ff9977',
   goal: 'Get both runners to the helipad before you lose five hearts.',
   controls: 'Auto-run. Left/right adjusts pace. Tap Space to jump, then again to double jump. Shift boosts or rescues your partner.',
-  tip: 'Jump together from gold strips twice to earn a safety net. Pass through a hoop together to restore a heart.',
+  tip: 'Two synced jumps earn a net. Both runners through a hoop restore a heart. Grab six shards each in one gap to recharge boosts faster.',
   target: 5800
 }
 
@@ -34,7 +34,7 @@ function runner(d) {
 export function create(seed,solo) {
   return {seed,solo,t:0,score:0,p:[runner(0),runner(1)],hp:5,cam:-263,
     saved:0,syncs:0,hurt:0,fallGuard:0,charge:0,netRoof:-1,
-    hoops:{},rings:0,notice:'',noticeUntil:0}
+    hoops:{},rings:0,shards:{},sweeps:0,notice:'',noticeUntil:0}
 }
 function message(p,str,t=.8) { p.show=str; p.flash=t }
 function announce(s,str) { s.notice=str; s.noticeUntil=s.t+1.45 }
@@ -211,6 +211,15 @@ function move(s,p,q,u,dt,fx) {
         p.mask|=1<<k
         s.score+=10
         fx('gem',.96+k*.117,.28)
+        // Keep the first runner's tally after they land and reset their mask.
+        const pair=s.shards[r.i]??=[0,0]
+        const i=p===s.p[0]?0:1
+        if(++pair[i]===6&&pair[1-i]>=6){
+          s.sweeps++;s.score+=45
+          for(const runner of s.p)runner.cooldown=Math.max(0,runner.cooldown-2.5)
+          announce(s,'SHARD DUO   +45   •   BOOSTS −2.5s')
+          fx('tune',1.82,.62)
+        }
       }
     }
   }
@@ -238,7 +247,7 @@ export function update(s,inputs,dt,fx) {
   if(s.hp<=0) s.end={win:false,title:'Out of lifelines',detail:'You crossed '+Math.min(a.cleared,b.cleared)+' of '+FINISH+' gaps with '+s.syncs+' synced jumps.'}
   else if(a.done && b.done) {
     s.score+=150*s.hp
-    s.end={win:true,title:'Skyline cleared!',detail:s.syncs+' synced jumps, '+s.rings+' team hoops, '+s.saved+' rescues and '+s.hp+' hearts left.'}
+    s.end={win:true,title:'Skyline cleared!',detail:s.syncs+' synced jumps, '+s.sweeps+' shard duos, '+s.rings+' team hoops and '+s.saved+' rescues.'}
   }
 }
 
@@ -731,6 +740,15 @@ function hud(c,s,view) {
   pill(c,309,20,158,53,16,panel)
   label(c,s.charge===2?'NET READY':'SYNC FOR NET',388,39,15,s.charge===2?'#fff4ac':'#fff')
   for(let j=0;j<2;j++)pill(c,325+j*65,55,61,6,3,j<s.charge?'#ffdd7c':'#635879')
+  const pair=s.shards[n]||[0,0]
+  pill(c,482,20,151,53,16,panel)
+  label(c,'SHARD DUO',557,36,14,'#ffedb2')
+  for(let i=0;i<2;i++)for(let j=0;j<6;j++){
+    const x=498+68*i+10*j,y=56,lit=j<pair[i]
+    poly(c,[x,y-7,x+4.5,y,x,y+7,x-4.5,y],lit?'#ffe566':inks[i])
+    if(!lit)poly(c,[x,y-4,x+2.5,y,x,y+4,x-2.5,y],'#352e54')
+    else spark(c,x+1,y-2,3,'#fffdea')
+  }
   const r=roof(s.seed,n),approaching=r.long && r.end-Math.max(a.x,b.x)<480
   const tip=s.t<s.noticeUntil?s.notice:s.t<1.85?(view.local?'SPACE  /  ENTER   •   JUMP ON GOLD':'SPACE   •   JUMP ON GOLD'):
     approaching?'DOUBLE JUMP   •   AIM FOR THE HOOP':null

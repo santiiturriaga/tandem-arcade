@@ -4,7 +4,7 @@ export const meta={
   id:'rescue',title:'Sky Rescue',genre:'Adventure',color:'#ffba4c',
   goal:'Lift eight stranded residents into the helicopter before fuel runs out.',
   controls:'Pilot flies with WASD, Space boosts and Shift brakes. Winch uses directions to lower or swing, Space to reel and Shift to steady.',
-  tip:'Hover over a rooftop. Lower the basket to scoop a resident, then reel them all the way up. Solo has an automatic winch.',
+  tip:'Reel residents all the way up. A straight lift earns 1s of fuel. Solo has an automatic winch.',
   target:1475
 }
 
@@ -13,7 +13,7 @@ const ink='#15192e',cyan='#5ff5ff',pink='#ff819b',gold='#ffc642',cream='#fff7df'
 export function create(seed,solo){
   const s={seed,solo,t:0,score:0,x:627,y:177,vx:0,vy:0,len:77,rate:0,angle:0,w:0,
     bx:627,by:286,count:0,carrying:-1,remaining:3,clock:52,pick:0,save:0,boost:false,steady:false,
-    gust:0,roofs:[]}
+    gust:0,extra:0,smooth:false,roofs:[]}
   for(let i=0;i<5;i++) s.roofs.push({x:132+254*i,y:420+Math.floor(172*rand(s)),side:rand(s)<.5?1:-1,person:i})
   return s
 }
@@ -68,16 +68,18 @@ function winch(s,u,dt,ax,ay){
   s.by=s.y+32+s.len*dyCable
 }
 function pickup(s,fx){
+  if(s.carrying>=0&&abs(s.angle)>.18)s.smooth=false
   if(s.carrying<0) {
     for(const r of s.roofs){
       if(r.person<0 || abs(s.bx-spot(r))>39 || abs(s.by-r.y+23)>36)continue
-      s.carrying=r.person;r.person=-1;s.pick=.48
+      s.carrying=r.person;r.person=-1;s.pick=.48;s.smooth=abs(s.angle)<=.18
       s.score+=35
       fx('pop',1.34,.88)
       break
     }
   }else if(s.len<85){
     s.carrying=-1;s.count++;s.save=.93;s.score+=125
+    if(s.smooth){s.extra++;s.clock++;s.score+=25}
     fx('gem',.95+s.count*.068,.85)
     if(s.remaining && s.count%2===0){
       let free=s.roofs.filter(r=>r.person<0 && abs(r.x-s.x)>175)
@@ -91,7 +93,7 @@ export function update(s,inputs,dt,fx) {
   s.t+=dt
   if(s.end)return
   s.pick=max(0,s.pick-dt);s.save=max(0,s.save-dt)
-  s.clock=max(0,52-s.t)
+  s.clock=max(0,52+s.extra-s.t)
   const p=inputs[0],lim=max(1,hypot(p.x,p.y)),vx=s.vx,vy=s.vy
   s.boost=!!p.a && !p.b
   s.gust=clamp((s.t-10)*.07,0,1)*sin(s.t*1.8)*110
@@ -349,7 +351,7 @@ export function hud(c,s,view) {
   label(c,'FUEL',171,35,13,hue,'left')
   label(c,Math.ceil(s.clock)+'s',329,35,16,hue,'right')
   rect(c,171,48,158,6,'#36374f',3)
-  if(s.clock>0)rect(c,171,48,158*s.clock/52,6,hue,3)
+  if(s.clock>0)rect(c,171,48,158*min(1,s.clock/52),6,hue,3)
   for(let i=0;i<2;i++){
     const x=i?968:23
     const key=view.local?'Enter':view.me===1?'Space':'P2'
@@ -359,9 +361,15 @@ export function hud(c,s,view) {
     label(c,role,x+17,681,16,i?pink:cyan,'left')
     label(c,tag,x+269,681,15,cream,'right')
   }
-  if(s.save || s.pick){
+  if(s.carrying>=0&&!s.pick){
+    rect(c,534,661,212,40,ink,14)
+    label(c,s.smooth?'STEADY LIFT':'LIFTING',590,681,14,s.smooth?cyan:cream)
+    line(c,655,681,726,681,'#657391',4)
+    line(c,677,681,704,681,cyan,5)
+    circle(c,690+clamp(s.angle*75,-35,35),681,5,cream,ink,1)
+  }else if(s.save || s.pick){
     rect(c,514,661,252,40,ink,14)
-    label(c,s.pick?'ABOARD   +35':'RESCUED   +125',640,681,18,gold)
+    label(c,s.pick?'ABOARD   +35':s.smooth?'STEADY   +150   +1s':'RESCUED   +125',640,681,18,gold)
   }
 }
 export function draw(c,s,view){

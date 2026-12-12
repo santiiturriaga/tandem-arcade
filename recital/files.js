@@ -1,76 +1,88 @@
-// Each folder has three independent clues. The previous owner's version
-// appears on the intake form. The player's report corrects it.
+// One file per haunting. The first answer in each row is correct. Every
+// briefing and record can be read again while exploring without pausing.
 export const files=[
   {
-    title:'The second chair',job:'The buyer wants the names of both pianists on an old duet. The sleeve only lists one.',
+    title:'The guest who never left',
+    job:'The desk gets a call from a woman asking for her hat. Her room has been empty for thirteen years.',
     notes:[
-      'Two piano stools were delivered on Friday. One had to be cut down for Nell, the page turner.',
-      'A photo shows Nell at the keys. The man on the sleeve is standing by the door with his coat on.',
-      'On the master tape, the conductor asks Nell to play both parts again. No one else answers.'
+      'A claim slip for a blue hat is signed by Rose Dale. The date reads October 12, 1925.',
+      'At midnight a woman asked the operator for the time. The call came from a floor with no working phones.',
+      'Rose signed the register in 1925. The clerk crossed her name out the night she arrived, without checking her out.'
     ],
     questions:[
-      ['Who played the duet?', 'Nell played both parts', 'The conductor and Nell', 'The man on the sleeve'],
-      ['Why are there two parts?', 'One was recorded over the other', 'The radio picked up another hall', 'The tape ran backwards']
-    ],ending:'Nell gets her first credit, 58 years late. There are three names on the new sleeve. The last is yours.'
+      ['Who keeps calling the desk?', 'Rose Dale', 'The night clerk', 'The telephone operator'],
+      ['What did the caller leave behind?', 'A blue hat', 'A silver watch', 'A room key']
+    ],
+    ending:'A cab pulls up on Lexington Avenue. A woman in a blue hat gets in. For the first time in thirteen years, the hotel has a vacancy.'
   },
   {
-    title:'A room with no view',job:'Room 6 is missing from the property plan. Check the old inventory before the sale.',
+    title:'A table by the window',
+    job:'Every night, a waiter finds a table set for two after he locks the dining room. Tonight the chairs are still warm.',
     notes:[
-      'The builder billed the school for six windows. The photo shows five. The last one is behind a wall.',
-      'A delivery slip says to take the sixth piano through the back of the Archive. The freight door is gone.',
-      'The last teacher wrote that the director sealed the room to hide flood damage. Her coat is still inside.'
+      'Two names appear on the first dinner reservation. Arthur Lane and his daughter Ruth were due at eight.',
+      'A telegram says Ruth missed her train at Grand Central. Her father asked the waiter to keep her seat.',
+      'The waiter’s log says Arthur died waiting for Ruth. Each year on this date, someone pays for two dinners in old coins.'
     ],
     questions:[
-      ['Where was Room 6?', 'Behind the Archive', 'Under the stage', 'In the attic'],
-      ['Why was it sealed?', 'To hide flood damage', 'To keep out noise', 'To store instruments']
-    ],ending:'The new plan has six windows. In the last one, someone is rubbing a circle in the dust.'
+      ['Who was the second place set for?', 'Ruth Lane', 'The waiter', 'Arthur Lane'],
+      ['What kept her away?', 'She missed her train', 'The desk lost her key', 'She took the wrong cab']
+    ],
+    ending:'At sunrise the plates are gone. A folded napkin holds a note in a child’s hand. “I made it this time.”'
   },
   {
-    title:'The Sunday broadcast',job:'A collector bought a live concert recording. Check the date and venue before we ship it.',
+    title:'The thirteenth stop',
+    job:'The night porter says the elevator stops between floors. When it opens, he can see a street that no longer exists.',
     notes:[
-      'A school notice cancels the Sunday concert. The last ferry left on Saturday because of the storm.',
-      'The engineer kept his Saturday sound check. The same cough is on the broadcast at exactly the same time.',
-      'A receipt shows the station paid a theatre for a recording of applause. Every clap repeats after nine seconds.'
+      'A map shows an alley called Finch Place where the hotel stands today. The old bakery was number thirteen.',
+      'The builders kept the bakery’s iron gate. They used it for the first elevator.',
+      'The porter found a bread receipt in the lift. It says Finch Place, with a delivery time of 5 AM tomorrow.'
     ],
     questions:[
-      ['When was the music recorded?', 'At the Saturday sound check', 'At the Sunday concert', 'On the last ferry'],
-      ['Where did the applause come from?', 'A recording from a theatre', 'The families on the ferry', 'Staff in the booth']
-    ],ending:'The buyer accepts the correction. The applause goes on for another nine seconds after you pull the plug.'
+      ['Which street does the porter see?', 'Finch Place', 'Park Avenue', 'Broadway'],
+      ['What links the lift to the bakery?', 'Its iron gate', 'The brass buttons', 'A wall clock']
+    ],
+    ending:'The doors open onto an empty lobby. The porter is holding a warm loaf. There is flour on the soles of your shoes.'
   },
   {
-    title:'An instrument on loan',job:'The lease ends today. Work out who owns the cello so the movers can return it.',
+    title:'The midnight photograph',
+    job:'A wedding photographer counted one more guest in every print. He wants the negatives checked before he sends them to the bride.',
     notes:[
-      'A faded repair tag inside the cello reads “North Pier Quartet”. It lists a crack just below the bridge.',
-      'The instrument in the sale catalogue has that same crack. Its new label is stuck over an older one.',
-      'The school only borrowed the cello for one winter. The director put it up for sale a week before it was due back.'
+      'The bride’s sister June is missing from the guest list. A note beside her name says she died last spring.',
+      'In each photograph a woman in June’s dress stands one step closer to the camera.',
+      'The photographer left the last plate unexposed. It still shows June, alone in the hall, looking straight into the lens.'
     ],
     questions:[
-      ['Who owns the cello?', 'The North Pier Quartet', 'The school', 'The moving company'],
-      ['What connects it to the repair tag?', 'A crack below the bridge', 'A broken string', 'The price in the catalogue']
-    ],ending:'The quartet signs for the cello. The case comes back in the morning. It is locked from the inside.'
+      ['Who appears in the photographs?', 'June, the bride’s sister', 'The photographer', 'The hotel manager'],
+      ['What makes the last image impossible?', 'The plate was never exposed', 'The lens was dirty', 'The hall was empty']
+    ],
+    ending:'The bride takes the negatives. A new print lies face down on the counter. On the back, June has written your names.'
   },
   {
-    title:'One last boat',job:'Check the staff travel claims. One ticket is missing from the last night of term.',
+    title:'Wake me at six',
+    job:'A man has requested a wake-up call every morning this month. The telephone in his room is missing.',
     notes:[
-      'The boat log lists twelve teachers and one empty seat. A suitcase in that seat belonged to Ada, the caretaker.',
-      'A note on Ada’s desk says she stayed to help someone who was locked in the practice room.',
-      'The ferryman kept her unused ticket. He waited until he saw the practice room light go out.'
+      'The engineer took the phone out on the first of the month. He left a note that says “broken receiver.”',
+      'The calls continued. Each morning the operator wrote down the same sound after the man spoke. Three slow knocks.',
+      'Behind the switchboard is a letter from a former doorman. He used three knocks to tell his blind brother he was home.'
     ],
     questions:[
-      ['Who stayed at the school?', 'Ada, the caretaker', 'The ferryman', 'A visiting teacher'],
-      ['Why did she stay?', 'Someone was locked in', 'She missed the boat', 'She lost her suitcase']
-    ],ending:'The ferryman returns the ticket. The date stamped on the back is tomorrow.'
+      ['What did the operator hear?', 'Three slow knocks', 'A piano chord', 'An elevator motor'],
+      ['Who once used that signal?', 'The doorman', 'The engineer', 'The night manager']
+    ],
+    ending:'At six, three knocks sound from the street. The doorman opens both doors and holds them for someone you cannot see.'
   },
   {
-    title:'The prize money',job:'The alumni office wants to find the student who won the winter prize. Check the paperwork.',
+    title:'A key made of ice',
+    job:'A guest returned a frozen key in the middle of summer. It melts at the desk and reappears before morning.',
     notes:[
-      'The competition was anonymous. Entry 14 won by one vote. The judges signed the score sheet together.',
-      'A notebook pairs each number with a name. Fourteen belongs to Leo, the boy who swept the stage.',
-      'The director paid the prize into his own account. Leo took a job on the mainland to pay for lessons.'
+      'The room number has been filed off. A small snowflake is stamped on the key.',
+      'Storm damage forced the hotel to close its rooftop skating rink in 1919. The manager locked the gate that night.',
+      'The key ledger shows a snowflake beside the rooftop gate. All six guest rooms used keys stamped with a crown.'
     ],
     questions:[
-      ['Who won the prize?', 'Leo, the stagehand', 'The director', 'The head judge'],
-      ['Where did the money go?', 'The director’s account', 'Lessons for Leo', 'A new piano']
-    ],ending:'The school writes a new cheque. A hand reaches under the office door and takes it.'
+      ['What did the frozen key open?', 'The rooftop gate', 'The hotel safe', 'The ballroom doors'],
+      ['How can you tell?', 'It bears a snowflake', 'It bears a crown', 'Its room number is missing']
+    ],
+    ending:'Dawn breaks over Manhattan. The roof has been bare for years. Two long skate marks run the length of the marble lobby.'
   }
 ]

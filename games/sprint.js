@@ -4,7 +4,7 @@ export const meta={
   id:'sprint',title:'Rain Check',genre:'Action',color:'#ffe56b',
   goal:'Collect the six ducklings on the island and carry them to the shops at the top.',
   controls:'A/D waddles. W/S hops one lane. Space jumps two. Shift slows cars for both ducks.',
-  tip:'Ride the barges across the canal. Each duck can carry one duckling. Arrive together for a bonus.',
+  tip:'Leap onto the gold mark at the center of a barge for an instant second leap. Deliver together for a bonus.',
   target:1990
 }
 // Coordinates are in logical pixels on a 640 × 360 street.
@@ -98,6 +98,11 @@ function move(s,u,i,dt,fx){
     if(p.air)return
     p.lock=.085
     event(s,p.x,rowY(p.row),'step',i)
+    if(p.span>.3&&river(p.row)&&abs(p.x-center(s,p.x,p.row))<=14){
+      p.skip=0
+      event(s,p.x,rowY(p.row),'heart',i,'LEAP READY')
+      fx('gem',1.73,.51)
+    }
   }else if(river(p.row))p.x+=dt*velocity(s,p.row)
   if(!safe(s,p.x,p.row)||p.x<17||p.x>623){reset(s,p,i,fx);return}
   if(p.row===3){
@@ -547,6 +552,14 @@ function frame(c,s,view){
     box(c,(j*77+v*t*18+12800)%640,213+(j*43)%64,2+j%9,1,'#e4fffb7d')
   }
   for(const r of [1,2,4,5,6])transport(c,s,r)
+  if(!view.cover)for(const r of [4,5]){
+    const y=rowY(r)+8
+    for(let x=center(s,0,r);x<660;x+=pitch[r]){
+      box(c,x-14,y-1,28,4,night)
+      box(c,x-13,y,26,2,gold)
+      for(let j=0;j<4;j++)box(c,x-j,y-6+j,1+j*2,1,gold)
+    }
+  }
   if(s.shift){
     for(const y of [105,174,280,315]){
       box(c,0,y,640,1,'#79ffcb')

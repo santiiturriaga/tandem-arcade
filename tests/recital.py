@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text[:280]) if m.type=='error' and '404' not in m.text else None)
     p.set_default_timeout(15000)
-    p.goto(base+'#game=recital',wait_until='networkidle')
+    p.goto(base+'#game=hotel',wait_until='networkidle')
     def action(key):p.locator('[data-action='+key+']').click()
     def wait(cond):p.wait_for_function('()=>{const s=window.tandem().state;return s&&('+cond+')}')
     def stage(code):p.evaluate('()=>{const s=window.tandem().state;'+code+'}')
@@ -72,5 +72,5 @@ with sync_playwright() as pw:
     p.locator('#pause').click()
     action('exit')
     assert not errors,errors
-    print('PASS Open House scenes, movement, map, audio setup and local co-op')
+    print('PASS The Hotel scenes, movement, map, audio setup and local co-op')
     b.close()

@@ -643,7 +643,7 @@ function signals(c,s,view){
     const f=clamp((s.t-at)/.65,0,1)
     for(let j=0;j<12;j++){
       const dx=cos(j*2.4)*f*50,dy=sin(j*2.4)*f*31-f*37
-      star(c,x+dx,y+dy-25,7*(1-f),j%2?'#fff4c2':party[k]||honey)
+      star(c,x+dx,y+dy-25,7*(1-f),j%2?'#fff4c2':k===3?frost:party[k]||honey)
     }
   }
   hud(c,s,view)

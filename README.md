@@ -15,7 +15,7 @@ A co-op arcade with 34 games for one to eight players. Scroll the cabinet or use
 Choose **Start an 8-player party** from a game or the Create room panel. Copy the link and open it once per person. Two people are enough to start. Anyone can suggest a game. Play begins after everyone currently in the party accepts. The first player hosts and needs to keep their tab open. Return to the arcade to add people between games. Losing a guest ends the current round. If the host leaves, reopen the link together.
 
 - **Murder Mystery** lets groups split up, question guests independently and work on different tables in pairs. Larger groups need more follow-up interviews. Everyone votes on the final accusation.
-- **Open House** adds workstations and lock dials as more players arrive. **Roll a Fat Friend** adds lanes, with one independent pilot for odd-sized groups.
+- **The Hotel** adds workstations and lock dials as more players arrive. **Roll a Fat Friend** adds lanes, with one independent pilot for odd-sized groups.
 - **Starhold** adds enemy waves and a tougher boss. **Undertow** gives the crew six chests per diver. In **Deep Cut**, everyone answers at once and each different correct pick after the first earns a bonus.
 - The remaining 28 games use **Team Cup** for three or more. Pairs play the same challenge with live standings, and the last player in an odd group gets the solo helper. The cup ends when every pair finishes or after three minutes.
 
@@ -32,16 +32,19 @@ Each case draws four to six guests from a cast of sixteen and scatters five or s
 - **Private wing** — Take the lift at the right end of the main hall. Each detective uses it independently. In the glasshouse, rotate the six mirrors until sunlight reaches the gem. In the billiard room, tilt the circular maze together. One detective controls left and right, the other controls up and down. In solo play you control both.
 - **Study** — Finish both tables. One player holds the action button by the guard and tells the other which book to pull. The other player walks through the doors and searches the bookcase before time runs out. In solo play, the partner covers the door.
 - **Compare** — Shift asks a follow-up during interviews and opens the casebook while walking. Browse the guest cards with the left and right keys. Compare shoes and badge details, then check the surviving alibi against the timeline. Both detectives must agree on the suspect and the contradiction.
+- **Lost & Found** — After interviewing all the guests, use up or down in the casebook to match three items to their owners. The group shares progress on this optional challenge.
 - **Shared keyboard** — Player 1 uses WASD, Q/E, Space, J and Shift. Player 2 uses the arrows, Enter, K and slash. You share one view for conversations, puzzles and notes.
 - **Graphics** — Pause and select **Graphics** to switch between Auto and Performance. Performance lowers 3D resolution and reduces light effects. The casebook and controls stay sharp. The setting is saved on this device.
 
 The interiors, actors and instruments are rendered in real time from the meshes and materials in `mystery/world/`. The casebook uses illustrated portraits. Murder Mystery requires WebGL 2.
 
-## Open House
+## The Hotel
 
-[Start a shift](https://santiiturriaga.github.io/tandem-arcade/#game=recital) at Harrow Sound Academy. Sign in at the register, inspect the rooms and submit a report. There are six files. The game prefers reports the host has yet to complete. Bring headphones and use a comfortable volume. No microphone is needed.
+[Check in at Hotel Meridian](https://santiiturriaga.github.io/tandem-arcade/#game=hotel). You’re investigating strange guest complaints in 1938 Manhattan when a storm closes the streets. Follow one of six original cases from the evening through sunrise. Progress moves the clock forward, so you never need to wait for an hour to pass.
 
-Walk and turn as in Murder Mystery. Use Space for the action on screen. Hold Shift to see your map and notes. On one keyboard, Player 2 uses arrows, Enter and slash. You each have your own view while exploring. Performance mode is available from pause.
+Start at the register. Hold **Shift** for the map and your notes, then use **Space** at the marked locations. The elevator beside the lobby counter takes you to six guest rooms. Compare the scene with your notes when you revisit a room. A teammate can check a different room at the same time. File the report together and meet at the front doors.
+
+Use headphones at a comfortable volume. No microphone is needed. On one keyboard, Player 2 uses arrows, Enter and slash. Performance mode is available from pause. Hotel reports have their own save history. Existing scores and favorites carry over.
 
 ## Roll a Fat Friend
 
@@ -51,11 +54,11 @@ Walk and turn as in Murder Mystery. Use Space for the action on screen. Hold Shi
 
 Free, unlimited five-question runs. Choose a topic or mix all six, and use the 30-second clock or relaxed mode. Guess on the same prompt, then compare your answers. Different correct picks earn a team bonus.
 
-The 73 prompts have 3,719 curated answer entries across music, television, movies, gaming, anime and wildcard topics. Rarity is an editorial ranking. Open-ended lists have gaps. Alternate spellings and some small typos are accepted. Local pixel art from Sunward is combined with a real-time 3D flight scene.
+The 91 prompts have 4,545 curated answer entries across music, television, movies, gaming, anime and wildcard topics. Rarity is an editorial ranking. Open-ended lists have gaps. Alternate spellings and some small typos are accepted. Local pixel art from Sunward is combined with a real-time 3D flight scene.
 
 ## Rendering and privacy
 
-Twenty titles support real-time 3D. WebGL scenes load on demand. Murder Mystery and Open House need WebGL 2. The other titles have a fallback on browsers without it. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
+Twenty titles support real-time 3D. WebGL scenes load on demand. Murder Mystery and The Hotel need WebGL 2. The other titles have a fallback on browsers without it. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
 
 GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Room codes try WebRTC first. Shared party links and the fallback for restricted networks use an encrypted relay. To force a room code onto the same service, [relay mode](https://santiiturriaga.github.io/tandem-arcade/?relay=1) connects through the public EMQX or HiveMQ WebSocket brokers. Both peers should refresh before creating a new room. These free services have no availability guarantee. Peers and connection services can see network addresses, so share your code only with someone you trust. Room codes and standard party links have two seats. Group links have eight seats. No identity checks or anti-cheat are required. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
 

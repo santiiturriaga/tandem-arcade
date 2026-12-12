@@ -4,7 +4,7 @@ export const meta={
   id:'cosmos',title:'Gravity Well',genre:'Puzzle',color:'#99a2ff',
   goal:'Dock both ships at their matching stations in six planetary systems.',
   controls:'W/S aims. A/D changes speed. Space launches. Steer in flight or tap Shift to retry.',
-  tip:'Aim for LOCK on the dotted path. Docking expands your partner’s target. Collect stars and arrive together for bonus points.',
+  tip:'Aim for LOCK. Gold rings predict star pickups. Dock with both stars to recover a spent retry. Docking also expands your partner’s target.',
   target:4050
 }
 const {cos,sin,sqrt,abs,round,floor,min,max,hypot}=Math
@@ -45,7 +45,7 @@ function load(s){
   const flip=s.level&&rand(s)<.5?-1:1, shift=round(rand(s)*10)-5
   const height=y=>355+(y-355)*flip+shift
   s.planets=m[5].map(([x,y,r,g])=>({x,y:height(y),r,g:g*1e6}))
-  s.sync=false;s.transition=0;s.auto=0
+  s.sync=false;s.transition=0;s.auto=0;s.refund=false
   s.p=[0,1].map(i=>{
     const [v,a]=m[6][i]
     const p={start:height(m[i+1]),goal:height(m[i+3]),v,a:a*flip,misses:0,at:0}
@@ -147,21 +147,25 @@ export function update(s,inputs,dt,fx){
   if(s.p.every(p=>p.mode===2)){
     s.sync=abs(s.p[0].at-s.p[1].at)<.82
     if(s.sync)s.score+=100
+    s.refund=s.retries<18&&s.p.every(p=>p.gem)
+    if(s.refund)s.retries++
     s.transition=1.52
     fx('win',1+s.level*.065,.67)
   }
 }
 
 // The preview integrates the very same fixed steps as an unpowered flight.
-function preview(s,p,i){
+export function preview(s,p,i){
+  let star=false
   const q={x:p.x,y:p.y,vx:p.vx,vy:p.vy,v:p.v,a:p.a,goal:p.goal},points=[]
   if(!p.mode)ignite(q)
   for(let n=1;n<=(6.5-p.clock)*120;n++){
     if(!motion(s.planets,q,STEP))break
+    if(!p.gem&&!star&&hypot(q.x-p.star[0],q.y-p.star[1])<32)star=true
     if(n%6===0)points.push(round(q.x),round(q.y))
-    if(caught(s,q,i))return {points,lock:true,x:q.x,y:q.y}
+    if(caught(s,q,i))return {points,star,lock:true,x:q.x,y:q.y}
   }
-  return {points,lock:false,x:q.x,y:q.y}
+  return {points,star,lock:false,x:q.x,y:q.y}
 }
 
 // The sky is painted once at half scale. Integer pixels keep the broken edges of
@@ -546,6 +550,13 @@ function guidance(c,p,i,route,t){
     rect(c,x-r-1,y-r-1,2*r+2,2*r+2,'#070b219c')
     rect(c,x-r,y-r,2*r,2*r,flare?ICE:color)
   }
+  if(route.star){
+    const [x,y]=p.star
+    for(let j=0;j<16;j++){
+      const a=t*1.4+j*TAU/16
+      rect(c,round(x+32*cos(a))-2,round(y+32*sin(a))-2,4,4,GOLD)
+    }
+  }
   if(!route.lock){
     const x=route.x,y=route.y
     for(let k=-3;k<=3;k++){
@@ -642,7 +653,7 @@ function readouts(c,s,view,paths){
   }
   const first=s.p[0].mode,second=s.p[1].mode
   let hint
-  if(s.transition)hint=s.sync?'IN SYNC +100':'BOTH DOCKED'
+  if(s.transition)hint=s.refund?(s.sync?'SYNC +100 / ':'')+'RETRY +1':s.sync?'IN SYNC +100':'BOTH DOCKED'
   else if(flying){
     if(view.local&&second===1)hint=first===1?'RETRY P1 SHIFT P2 SLASH':'P2 ARROWS / SLASH RETRY'
     else hint='STEER / SHIFT RETRY'

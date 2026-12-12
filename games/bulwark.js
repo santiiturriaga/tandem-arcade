@@ -6,7 +6,7 @@ export const meta={
   id:'bulwark',title:'Bramble Keep',genre:'Survival',color:'#a1e379',
   goal:'Build defenses on the stumps and keep the castle standing for five waves.',
   controls:'WASD moves. Tap Space near a stump to build or upgrade. Shift roots nearby goblins.',
-  tip:'Blue towers slow groups. Gold towers hit hard. Each player earns their own crystals.',
+  tip:'Blue towers slow groups. Root a slowed goblin to shatter the ice for extra damage. Gold towers hit hard.',
   target:3530
 }
 const PI=Math.PI,col=['#5ff5ff','#ff819b'],gold='#ffce56',ice='#77e9ff'
@@ -97,8 +97,19 @@ function walk(s,i,u,dt,fx) {
   if(u.ap||u.a&&!p.held)build(s,p,i,fx)
   if((u.bp||u.b&&!p.casting)&&p.cool<=0) {
     p.cool=recharge;p.cast=.71;p.cx=p.x;p.cy=p.y
-    for(const e of s.mobs)if(distance(p.x,p.y,position(e.q))<=spell){
+    let shattered=0
+    for(const e of s.mobs)if(e.h>0&&distance(p.x,p.y,position(e.q))<=spell){
+      if(e.slow){
+        // Spend the frost once, even when both mages cast on the same tick.
+        e.slow=0;e.h-=3;shattered++
+        puff(s,...position(e.q),3)
+      }
       e.root=1.9;e.hit=.14;e.h-=4
+    }
+    if(shattered){
+      p.note='Shatter ×'+shattered;p.hint=.92
+      s.score+=10*shattered
+      fx('gem',1.76,.49)
     }
     fx('splash',i?1.19:.84,.82)
   }
@@ -521,7 +532,7 @@ export function draw(c,s,view) {
       const f=(t-at)/.65
       for(let j=0;j<12;j++) {
         const dx=Math.cos(j*2.4)*f*50,dy=Math.sin(j*2.4)*f*31-f*37
-        star(c,x+dx,y+dy-25,7*(1-f),j%2?'#fff4c2':col[k]||gold)
+        star(c,x+dx,y+dy-25,7*(1-f),j%2?'#fff4c2':k===3?ice:col[k]||gold)
       }
     }
     hud(c,s,view)

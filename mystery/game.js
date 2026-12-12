@@ -7,6 +7,7 @@ import {accounts} from './statements.js'
 export {stations,methods} from './layout.js'
 import {detective,nearest,paired,takeStep,jump,followUps} from './floor.js'
 import {groupWalk} from './group.js'
+import {returnsDesk,deskInput,returnsResult} from './returns.js'
 export {nearest} from './floor.js'
 export {walkable} from './floor.js'
 export const walkSpeed=3.9
@@ -100,7 +101,7 @@ export function create(seed,solo,size=2){
   const shoeRoll=rng(seed^0x572fbfa),rack=shuffle(Array.from({length:11},(_,i)=>36+i),shoeRoll)
   const printSize=rack[0],other=2+Math.floor(shoeRoll()*(count-2))
   const sizes=parts.map(part=>part===other?printSize:rack[part])
-  return {
+  const s={
     seed,solo,t:0,age:0,score:0,venue,caseNo,sizes,printSize,
     study:studyState(seed),cast,killer:parts.indexOf(0),parts,pins,reasons:shuffle([0,1,2],pick),
     ...layout(seed,count,clues),tasks:[...populate(pick,clues-1),6],
@@ -111,6 +112,8 @@ export function create(seed,solo,size=2){
     view:'intro',clock:0,page:0,owner:0,index:-1,attempts:0,agree:Array(size).fill(false),
     chosen:Array(size).fill(0),wait:Array(size).fill(0),clue:null,oldX:Array(size).fill(0),flash:0
   }
+  s.desk=returnsDesk(s)
+  return s
 }
 export const ready=s=>s.study.solved&&s.found.every(Boolean)&&s.talk.every(Boolean)&&(!s.panels||!followUps(s))
 const change=(s,view,owner=s.owner,index=s.index)=>{
@@ -205,6 +208,10 @@ function book(s,u,fx){
   for(let i=0;i<count;i++){
     const key=u[i],dir=key.x||key.y
     if(key.bp){play(s);return}
+    if(s.page!==2&&deskInput(s,s,key,dir!==s.oldX[i]?dir:0,fx)){
+      if(key.ap||key.y&&dir!==s.oldX[i])return
+      continue
+    }
     if(dir&&dir!==s.oldX[i]){
       if(s.page===2){s.chosen[i]=(s.chosen[i]+dir+s.cast.length)%s.cast.length;s.agree[i]=false}
       else s.focus=(s.focus+dir+s.cast.length)%s.cast.length
@@ -274,7 +281,7 @@ export function update(s,inputs,dt,fx){
     fx('leaf',.95,.65)
   }
   else if(s.clock>.28&&go){
-    if(s.view==='solved')s.end={win:true,title:'Case closed',detail:names[s.cast[s.killer]]+' was responsible. '+facts(s).file.motive}
+    if(s.view==='solved')s.end={win:true,title:'Case closed',detail:[names[s.cast[s.killer]]+' was responsible. '+facts(s).file.motive,returnsResult(s)].filter(Boolean).join(' ')}
     else if(s.view==='wrong'){s.page=1;change(s,'book')}
     else{play(s);fx('tick')}
   }

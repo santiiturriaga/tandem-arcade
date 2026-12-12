@@ -1,60 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bindInputs,unpack} from '../lib/input.js'
-import {create,update,desks,closets,nearby,folder,roomAt} from '../recital/game.js'
-import {waypoint} from '../recital/navigation.js'
+import {create,desks,closets,folder,roomAt} from '../recital/game.js'
+import {lifts,suites,timeName,upper} from '../recital/hotel.js'
+import {keys} from './hotelKeys.js'
 
-const dt=1/120
 function play(t,seed,mode){
-  const local=mode==='local',online=mode==='online',s=create(seed,mode==='solo')
-  // Use the keyboard adapter, including its turn rate, edge latches and
-  // split-screen bindings. Online players each have a separate keyboard.
-  const {window,document}=globalThis
-  globalThis.document=new EventTarget()
-  const pads=Array.from({length:online?2:1},()=>{
-    const target=globalThis.window=new EventTarget()
-    const touch=Object.assign(new EventTarget(),{querySelectorAll:()=>[]})
-    const input=bindInputs(new EventTarget(),touch,local,()=>true,()=>s.view==='walk')
-    return {target,input}
-  })
-  t.after(()=>{
-    for(const pad of pads)pad.input.dispose()
-    for(const [k,v] of Object.entries({window,document}))if(v===undefined)delete globalThis[k];else globalThis[k]=v
-  })
-  const held=[],use=['Space',local?'Enter':'Space'],right=['KeyD',local?'ArrowRight':'KeyD']
-  function step(...keys){
-    for(let i=0;i<(s.solo?1:2);i++){
-      const {target}=pads[online?i:0]
-      const send=(type,code)=>target.dispatchEvent(Object.assign(new Event(type),{code}))
-      if(held[i]===keys[i])continue
-      if(held[i])send('keyup',held[i])
-      if(keys[i])send('keydown',keys[i])
-      held[i]=keys[i]
-    }
-    const controls=pads.flatMap(({input})=>{
-      input.look.frame(dt)
-      return input.sample().slice(0,local?2:1).map((n,i)=>({...unpack(n),look:input.look.sample(i)}))
-    })
-    update(s,controls,dt)
-  }
-  function until(done,act=step,seconds=30){
-    for(let i=0;i<seconds/dt&&!s.end&&!done();i++)act()
-    assert.ok(done(),JSON.stringify([seed,mode,s.view,s.stage,s.end,s.p]))
-  }
-  const wait=n=>{for(let i=0;i<n;i++)step()}
-  const tap=(i=0,key=use[i])=>{step(i?null:key,i?key:null);step()}
-  function walk(...sites){
-    const arrived=(q,i)=>!q||nearby(s.p[i])===q
-    until(()=>!s.scare&&sites.every(arrived),()=>step(...sites.map((q,i)=>{
-      if(s.scare||arrived(q,i))return
-      const p=s.p[i],a=waypoint(p,q)
-      const d=Math.atan2(a.x-p.x,p.z-a.z)-p.yaw
-      const angle=Math.atan2(Math.sin(d),Math.cos(d))
-      if(Math.abs(angle)<.018)return local&&i?'ArrowUp':'KeyW'
-      return local&&i?(angle>0?'ArrowRight':'ArrowLeft'):(angle>0?'KeyE':'KeyQ')
-    })))
-    step()
-  }
+  const controls=keys(t,seed,mode)
+  const {s,wait,walk,tap,step,until,use}=controls
+  assert.equal(timeName(s),'8:17 PM')
   wait(65);tap()
   walk(desks[4]);tap()
   assert.equal(s.stage,1)
@@ -62,21 +15,22 @@ function play(t,seed,mode){
   function record(one=use[0],two=use[1]){
     until(()=>s.view==='record',()=>step(one,two))
     wait(60);tap()
-    assert.equal(s.view,'walk')
+    assert.equal(s.view,s.stage===6?'storm':'walk')
   }
   walk(a,s.solo?null:b)
   until(()=>s.view==='record',()=>step(use[0]))
   wait(60);tap()
   assert.ok(s.dark)
-  return {s,walk,tap,step,wait,until,record,use,right,b,power,copy}
+  return {...controls,record,b,power,copy}
 }
 
 for(const mode of ['solo','local','online'])for(const seed of [7,9,14,1,2,4]){
-  test('Open House • '+mode+' • '+folder(create(seed,true)).title,t=>{
-    const {s,walk,tap,step,wait,until,record,use,right,b,power,copy}=play(t,seed,mode)
+  test('The Hotel • '+mode+' • '+folder(create(seed,true)).title,t=>{
+    const {s,walk,tap,step,wait,record,rounds,use,right,b,power,copy}=play(t,seed,mode)
     if(s.solo)walk(b)
     record(s.solo?use[0]:null)
     assert.equal(s.collected.length,2)
+    rounds()
     walk(desks[1],s.solo?null:desks[1]);tap()
     assert.equal(s.view,'piano')
     wait(360);tap()
@@ -100,6 +54,8 @@ for(const mode of ['solo','local','online'])for(const seed of [7,9,14,1,2,4]){
     else walk(copy,power)
     record()
     assert.equal(s.collected.length,3)
+    assert.deepEqual(s.check.filter(n=>s.signs[n]!==s.observed[n]),[s.changed])
+    rounds()
     walk(desks[4]);tap()
     assert.equal(s.view,'report')
     wait(40)
@@ -125,10 +81,12 @@ for(const mode of ['solo','local','online'])for(const seed of [7,9,14,1,2,4]){
     assert.equal(s.view,'result')
     wait(100);tap()
     assert.equal(s.end.win,true)
+    assert.match(timeName(s),/^6:\d\d AM$/)
+    assert.ok(s.dawn>0)
   })
 }
 
-test('Open House • a wardrobe protects both players through a search',t=>{
+test('The Hotel • a wardrobe protects both players through a search',t=>{
   const {s,walk,step,until,use}=play(t,9,'local')
   walk(...s.p.map(p=>closets[roomAt(p)]))
   step(...use);step()
@@ -138,11 +96,71 @@ test('Open House • a wardrobe protects both players through a search',t=>{
   assert.equal(s.damage,0)
   step(...use)
   assert.ok(s.p.every(p=>!p.hidden))
+  assert.equal(s.soundEvents.filter(e=>e.kind==='emerge').length,2)
 })
 
-test('Open House • three captures end the shift',t=>{
+test('The Hotel • four captures end the shift',t=>{
   const {s,until}=play(t,7,'solo')
   until(()=>s.end,undefined,240)
-  assert.equal(s.damage,3)
+  assert.equal(s.damage,4)
   assert.equal(s.end.win,false)
+})
+
+test('The Hotel • elevator locked before the storm and interrupted holds reset',t=>{
+  const {s,walk,tap,step,wait,use}=keys(t,14,'solo')
+  wait(62);tap()
+  walk(lifts[0]);tap()
+  assert.ok(!upper(s.p[0]))
+  assert.match(s.p[0].hint,/key/)
+  walk(desks[4]);tap()
+  walk(desks[s.route[0]])
+  wait(80,use[0])
+  assert.ok(s.p[0].hold>0)
+  step()
+  assert.equal(s.p[0].hold,0)
+  wait(80,use[0])
+  assert.equal(s.view,'walk')
+  assert.deepEqual(s.collected,[])
+})
+
+test('The Hotel • shared keyboard surveys stay independent and credit a room once',t=>{
+  const {s,walk,tap,step,wait,until,record,ride,right,notes,use}=play(t,14,'local')
+  record(null)
+  assert.equal(s.view,'storm')
+  tap()
+  assert.equal(s.view,'storm')
+  until(()=>s.view==='walk')
+  ride(true)
+  const n=s.check[0]
+  walk(suites[n],suites[n])
+  tap(1);wait(32)
+  const v=s.panels[1]
+  assert.equal(v.n,n)
+  tap(1,right[1])
+  assert.equal(v.pick,1)
+  if(v.options[v.pick]===s.signs[n])tap(1,right[1])
+  const score=s.score
+  tap(1)
+  assert.ok(v.error>0)
+  assert.equal(s.miss,1)
+  assert.equal(s.observed[n],null)
+  assert.equal(s.score,score)
+  tap(1,notes[1])
+  assert.equal(s.panels[1],null)
+  tap();wait(32)
+  const before=s.p[1].yaw
+  tap(1,right[1])
+  assert.notEqual(s.p[1].yaw,before)
+  tap(1);wait(32)
+  for(const [i,panel] of s.panels.entries()){
+    const target=panel.options.indexOf(s.signs[n])
+    for(let j=0;j<target;j++)tap(i,right[i])
+  }
+  step(...use);step()
+  assert.ok(s.panels.every(v=>!v))
+  assert.equal(s.observed[n],s.signs[n])
+  assert.equal(s.score,score+220)
+  tap(1)
+  assert.equal(s.panels[1],null)
+  assert.match(s.p[1].hint,/checked/)
 })

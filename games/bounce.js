@@ -4,7 +4,7 @@ export const meta={
   id:'bounce',title:'Bounce Brigade',genre:'Action',color:'#41ebff',
   goal:'Break three neon walls. Lose a battery when the last ball drops.',
   controls:'A/D moves on your half. Tap Space just before a catch to smash through bricks. Shift dashes.',
-  tip:'Follow the landing dots. Trade returns to boost your combo and catch capsules for team powers.',
+  tip:'Catch two balls last hit by your partner to power a safety net. Capsules give both of you a boost.',
   target:27500
 }
 const left=46,right=1234,roof=77,deck=542,radius=15,span=right-left-radius*2
@@ -38,7 +38,7 @@ function fill(s) {
 }
 export function create(seed,solo) {
   const s={seed,solo,t:0,tick:0,score:0,wall:0,lives:5,wide:0,chain:0,clock:0,best:0,
-    serve:1.1,pass:0,p:[robot(343),robot(937)],balls:[],loot:[],effects:[],cleared:0}
+    serve:1.1,pass:0,net:0,saves:0,p:[robot(343),robot(937)],balls:[],loot:[],effects:[],cleared:0}
   fill(s)
   return s
 }
@@ -122,6 +122,10 @@ function bounce(s,b,i,fx){
   b.i=i;b.heat=Math.max(b.heat,strong?3:0)
   if(relay){
     s.chain+=2;s.clock=3.75;s.pass++
+    if(s.net<2&&++s.net===2){
+      effect(s,640,606,lemon,'NET ONLINE!',1.35)
+      fx('keys',1.76,.65)
+    }
     s.best=Math.max(s.best,s.chain)
   }
   b.misses++
@@ -172,6 +176,15 @@ function flight(s,b,dt,fx) {
   if(prev<=deck-radius&&b.y>=deck-radius&&b.vy>0){
     const i=Math.abs(s.p[0].x-b.x)<=Math.abs(s.p[1].x-b.x)?0:1
     if(Math.abs(s.p[i].x-b.x)<=halfWidth(s)+radius*.8)bounce(s,b,i,fx)
+  }
+  // A net is shared across all active balls. Spend it only below the paddles.
+  if(s.net===2&&b.vy>0&&b.y>=616){
+    s.net=0;s.saves++;b.y=616
+    const angle=steer(s,b,(640-b.x)*.0012,true)
+    b.vx=speed(s)*Math.sin(angle);b.vy=-speed(s)*Math.cos(angle)
+    b.heat=Math.max(1,b.heat)
+    effect(s,b.x,609,lemon,'NET SAVE!',1.7)
+    fx('laser',1.45,.7)
   }
   return b.y<704
 }
@@ -527,6 +540,27 @@ function ball(c,b,t){
   oval(c,x-6,y-7,6,3.4,'white',-.55)
   star(c,x+10,y+7,5,'#fff')
 }
+function safetyNet(c,s){
+  const ready=s.net===2
+  const g=wash(c,left,0,right-left,0,colors[0],lemon,colors[1])
+  c.save()
+  c.globalAlpha=ready?1:.22
+  for(let side=0;side<2;side++){
+    const x=side?right:left,d=side?-1:1
+    path(c,ink,x,609,x+d*33,622,x+d*33,643,x,653)
+    path(c,colors[side],x,616,x+d*25,625,x+d*25,636,x,645)
+    star(c,x+d*12,631,7,'white')
+  }
+  if(ready){
+    line(c,left,631,right,631,'#fbeb7940',20)
+    line(c,left,631,right,631,g,4)
+    c.beginPath()
+    for(let j=0;j<=66;j++)c.lineTo(left+j*18,631+Math.sin(j*.64-s.t*12)*7)
+    c.strokeStyle=g;c.lineWidth=2;c.stroke()
+    for(let j=0;j<14;j++)star(c,left+(j*85+s.t*100)%(right-left),631,6,'#fff')
+  }
+  c.restore()
+}
 function hud(c,s){
   label(c,'WALL  '+(s.wall+1)+' / 3',43,38,23,'#f2eaff','left')
   line(c,185,22,185,53,'#565083',2)
@@ -538,9 +572,14 @@ function hud(c,s){
     if(j<s.lives)for(let a=0;a<3;a++)rect(c,x+5+6*a,31,5,13,hue,1)
   }
   if(s.wide>0){
-    symbol(c,1,425,37,drops[1])
-    label(c,Math.ceil(s.wide)+'s',461,38,18,drops[1])
+    symbol(c,1,762,37,drops[1])
+    label(c,Math.ceil(s.wide)+'s',799,38,18,drops[1])
   }
+  for(let i=0;i<2;i++){
+    const x=400+i*14
+    path(c,s.net>i?lemon:'#554877',x,23,x+8,23,x+2,50,x-6,50)
+  }
+  label(c,s.net===2?'NET READY':'RELAY NET',477,37,17,s.net===2?lemon:'#ede2ff')
   const x=838,hue=factor(s)>1?lemon:'#a897ff'
   label(c,'×'+factor(s),x+22,36,30,hue)
   label(c,s.chain+'  COMBO',x+69,32,19,'#fff','left')
@@ -569,6 +608,7 @@ export function draw(c,s,view) {
     rect(c,a.x-21,a.y-13,42,26,ink,14)
     symbol(c,a.k,a.x,a.y,hue)
   }
+  if(!view.cover)safetyNet(c,s)
   for(let i=0;i<2;i++)drawBot(c,s,i,view)
   if(s.serve>0)for(let i=0;i<2;i++)ball(c,{x:s.p[i].x,y:deck-radius-3-Math.sin(s.serve*8)*3,i,trail:[]},s.t)
   for(const b of s.balls)ball(c,b,s.t)

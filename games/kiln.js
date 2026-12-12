@@ -4,10 +4,11 @@ export const meta={
   id:'kiln',title:'Magma Run',genre:'Adventure',color:'#ff855c',
   goal:'Get both carts through 18 forks before the convoy breaks down.',
   controls:'Use up or down to route your color’s switch. Space jumps your cart. Shift shields your partner.',
-  tip:'Follow the diamond signs. Both carts share the rail. Jump as your own cart reaches the striped patch.',
+  tip:'Jump at the striped patch. Cover all seven gem positions between both carts to recharge your shields faster.',
   target:5100
 }
 const L=1410,F=18,H=435,K=530
+const fullRow=0b1111111
 const inks=['#5ff5ff','#ff819b'],dark=['#087ea1','#ad3459']
 function roll(seed,i){
   let n=Math.imul(i+512,0x9e3779b1)^seed
@@ -27,7 +28,7 @@ function height(d,r){
 function cart(){return {air:0,vy:0,cd:0,shield:0,land:0,got:0,last:-1,flash:0,text:'',hurt:0}}
 export function create(seed,solo){
   return {seed,solo,t:0,score:0,x:0,p:[cart(),cart()],hp:7,n:0,route:1,locked:0,
-    gems:0,turns:0,streak:0,save:0,spark:0,notice:'',quake:0}
+    gems:0,sweep:0,swept:false,turns:0,streak:0,save:0,spark:0,notice:'',quake:0}
 }
 function cue(p,str){p.text=str;p.flash=.77}
 function news(s,str){s.notice=str;s.spark=1}
@@ -51,6 +52,7 @@ function check(s,p,n,d,type,fx){
       if(p.got&(1<<k)||Math.abs(d-(K-166+k*55))>25)continue
       if(Math.abs(p.air+38-gem(k,type))<45){
         p.got|=1<<k;s.gems++;s.score+=10
+        s.sweep|=1<<k
         fx('gem',1.02+k*.105,.31)
         if(s.gems%65===0&&s.hp<7){s.hp++;news(s,'GEM REPAIR  +1')}
       }
@@ -81,7 +83,7 @@ export function update(s,inputs,dt,fx){
       s.route=Math.sign(steer);fx('tick',s.route===1?.87:1.31,.5)
     }
     if(s.x>=start(s.n)){
-      s.locked=s.route
+      s.locked=s.route;s.sweep=0;s.swept=false
       if(s.route===needed){
         s.turns++;s.streak++;s.score+=100
         news(s,s.streak>1?'GOOD RAIL  ×'+s.streak:'GOOD RAIL  +100')
@@ -111,6 +113,13 @@ export function update(s,inputs,dt,fx){
       if(p.air<=0){p.air=p.vy=0;p.land=.18;fx('tick',1.1,.43)}
     }
     if(n>=0)check(s,p,n,off,type,fx)
+  }
+  if(!s.swept&&s.sweep===fullRow&&s.p.every(p=>p.last===n&&(p.got&fullRow))){
+    s.swept=true
+    const charging=s.p.some(p=>p.cd>0)
+    for(const p of s.p)p.cd=Math.max(0,p.cd-2)
+    s.score+=40;fx('hum',1.63,.53)
+    news(s,charging?'GEM SWEEP  +40  ·  FASTER RECHARGE':'GEM SWEEP  +40')
   }
   if(!s.hp)s.end={win:false,title:'Off the rails!',detail:s.turns+' good switches and '+s.gems+' gems saved from the mine.'}
   else if(s.x-164>start(F-1)+1190){
@@ -395,9 +404,20 @@ function overlay(c,s){
     label(c,who+'  ·  '+go,523,110,21,inks[i])
     jewel(c,636,110,13)
     label(c,status,745,110,19,s.route===d?'#7dffb4':'#ffd370')
-  } else if(s.spark>0){
+  } else if(s.spark>0&&!s.swept){
     rect(c,478,86,324,45,ink,13)
     label(c,s.notice,640,109,18,'#fff0a9')
+  }
+  if(s.swept&&s.spark){
+    rect(c,450,655,380,44,ink,13)
+    label(c,s.notice,640,677,17,'#8ffff1')
+  }else if(s.sweep&&!s.swept){
+    rect(c,531,658,218,37,ink,12)
+    for(let k=0;k<7;k++){
+      const x=556+k*28
+      if(s.sweep&(1<<k))jewel(c,x,676,11)
+      else poly(c,[x,667,x+7,676,x,685,x-7,676],'#3b334e','#81769a',1.5)
+    }
   }
   for(let i=0;i<2;i++){
     const x=i?1015:22,p=s.p[i],who=i&&s.solo?'CPU':'P'+(i+1)

@@ -1,3 +1,4 @@
+import {timeName,upper,upperClosets,lifts,suites,anomalies,onRounds,suiteAt} from './hotel.js'
 import {clamp,rect,circle,line} from '../lib/kit.js'
 import {profile} from '../lib/profile.js'
 import {jobs,objective,assignment,folder,roomAt,rooms,nearby,stations,dist,closets,cx,cz,waypoint,labels,colors,role,spares,gathered} from './game.js'
@@ -54,19 +55,52 @@ function margins(c){
   rect(c,0,0,1280,720,grad)
 }
 function task(s,i){
+  if(upper(s.p[i])&&!onRounds(s))return 'Ride down to the lobby'
+  if(!upper(s.p[i])&&onRounds(s))return 'Take the elevator to floor 7'
   if(s.stage!==3||!s.circuit)return objective(s)
   return role(i)+' at '+rooms[stations[s.circuit[i]].room]+(i>1?' · Wall switch':'')
 }
+function floorMap(c,s,i,w){
+  const x=w/2-270,dx=180,goals=jobs(s)
+  rect(c,0,0,w,720,'#0b1319f3')
+  cap(c,'Meridian    /    Floor 7',x,64,amber)
+  cap(c,timeName(s),x+540,64,mint,16,'right')
+  text(c,task(s,i),x,104,22)
+  for(let n=0;n<6;n++){
+    const X=x+(n%3)*dx,Y=n<3?150:354
+    const seen=s.observed[n]!=null,job=goals.includes(15+n)
+    rect(c,X,Y,dx-6,136,job?'#674f32':seen?'#214b45':'#1b3039',3)
+    cap(c,String(701+n),X+16,Y+23,job?amber:ivory,18)
+    if(seen)text(c,'✓',X+140,Y+21,17,mint)
+    if(job)text(c,s.stage===7?'Compare':'Check',X+16,Y+51,16,amber)
+    if(seen)para(c,anomalies[s.observed[n]],X+16,Y+80,142,15,ivory,'Outfit')
+    rect(c,X+74,Y+(n<3?132:-3),27,8,'#ad9272')
+    text(c,'H',X+155,Y+64,12,'#8ec9b7','center',mono)
+  }
+  text(c,'Elevator   ›',x+532,130,15,amber,'right')
+  for(let n=0;n<(s.solo?1:s.p.length);n++){
+    const j=s.solo?0:(i+1+n)%s.p.length,a=s.p[j]
+    if(!upper(a))continue
+    const px=x+270+a.x*15,py=320+(a.z-40)*16.6
+    circle(c,px,py,12,colors[j],shade,2)
+    text(c,String(j+1),px,py,14,shade,'center')
+  }
+  cap(c,'P'+(i+1)+'   You     H   Wardrobe',x,532,colors[i],13)
+  para(c,s.stage===7?'One room looks different. Check the marked rooms against your notes from midnight.':onRounds(s)?'Step into each marked room. Inspect the scene and record what you see. Some complaints have ordinary explanations.':'Take the elevator at the east end of the hall. Meet the others downstairs.',x,575,526,19)
+  text(c,'Release to close',w/2,669,16,mint,'center')
+}
 function map(c,s,i,w){
+  if(upper(s.p[i]))return floorMap(c,s,i,w)
   const x=w/2-264,y=136,dx=176,dy=114
   rect(c,0,0,w,720,'#04111ce5')
-  cap(c,'Harrow   /   Ground floor',x,64,mint)
+  cap(c,'Meridian   /   Lobby level',x,64,amber)
+  cap(c,timeName(s),x+528,64,mint,16,'right')
   text(c,task(s,i),x,100,20)
   const goals=jobs(s)
-  rooms.forEach((name,n)=>{
+  rooms.slice(0,6).forEach((name,n)=>{
     const X=x+(n%3)*dx,Y=y+Math.floor(n/3)*dy
     const relay=s.circuit&&s.stage===3,here=relay?s.circuit.indexOf(n+7):-1
-    const target=relay?stations[s.circuit[i]].room===n:goals.includes(n)||n===4&&s.stage===5
+    const target=relay?stations[s.circuit[i]].room===n:goals.includes(n)||n===4&&(s.stage===5||onRounds(s))
     rect(c,X,Y,dx-6,dy-6,target?'#624c31':'#213439',2)
     if(n%3!==2)rect(c,X+dx-8,Y+40,11,27,'#7d9088')
     if(n<3)rect(c,X+dx*.5-15,Y+dy-8,24,10,'#7d9088')
@@ -78,7 +112,8 @@ function map(c,s,i,w){
         const side=stations[n+7].side
         text(c,side<0?'‹ P'+(here+1):'P'+(here+1)+' ›',X+(side<0?8:162),Y+62,13,colors[here],side<0?'left':'right',mono)
       }
-    }else if(goals.includes(n))text(c,s.stage===3?n===s.route[2]?'POWER':'COPY':'●',X+dx/2-3,Y+46,15,amber,'center',mono)
+    }else if(goals.includes(n))text(c,s.stage===3?n===s.route[2]?'POWER':'TRACE':'●',X+dx/2-3,Y+46,15,amber,'center',mono)
+    if(n===4&&s.storm)text(c,'Lift ›',X+163,Y+28,14,amber,'right')
     if(s.collected.includes(n))text(c,'✓',X+dx-30,Y+22,18,mint)
     rect(c,X+133,Y+82,23,17,'#94ab9c')
     text(c,'H',X+144,Y+91,13,'#102421','center',mono)
@@ -123,7 +158,7 @@ function guide(c,s,p,w,goals,i){
   const via=waypoint(p,q.approach||q),dx=via.x-p.x,dz=via.z-p.z
   const a=Math.atan2(dx,-dz)-p.yaw,ang=Math.atan2(Math.sin(a),Math.cos(a))
   const side=ang>.45?'  ›':ang<-.45?'‹  ':''
-  const t=(s.stage===5?'Front doors':rooms[q.room])+'   '+Math.ceil(dist(q,p))+' m'
+  const t=(q.lift?labels[q.index]:s.stage===5?'Front doors':rooms[q.room])+'   '+Math.ceil(dist(q,p))+' m'
   tag(c,ang<0?side+t:t+side,w/2,w===640?126:50,amber,16)
 }
 function team(c,s,i){
@@ -138,7 +173,41 @@ function team(c,s,i){
     if(p.hidden||ready)text(c,p.hidden?'H':'✓',216,y,15,p.hidden?amber:mint,'center')
   })
 }
+function inspection(c,s,view,i,w,panel){
+  const {n,time,pick,options,error}=panel,mid=w/2
+  const left=view.local&&i?'← / →':'A / D',accept=view.local&&i?'Enter':'Space',back=view.local&&i?'/':'Shift'
+  const rectWidth=Math.min(w-52,814),y=557
+  for(const x of [25,w-25])for(const yy of [95,492]){
+    line(c,x,yy,x+(x===25?28:-28),yy,ivory,2)
+    line(c,x,yy,x,yy+(yy===95?28:-28),ivory,2)
+  }
+  rect(c,0,0,w,78,'#041114ec')
+  cap(c,'Meridian   /   Room '+(701+n),26,29,amber,15)
+  text(c,s.stage===7?'At midnight    '+anomalies[s.observed[n]]:'Record what you see',27,55,17,ivory)
+  rect(c,0,519,w,201,'#041014ec')
+  for(let j=0;j<4;j++){
+    const x=mid-rectWidth/2+j%2*rectWidth/2,Y=y+Math.floor(j/2)*53,selected=j===pick
+    rect(c,x+3,Y-23,rectWidth/2-7,46,selected?amber:'#1d3035',5)
+    text(c,anomalies[options[j]],x+rectWidth/4,Y,view.local?16:19,selected?shade:ivory,'center')
+  }
+  text(c,error?'Take another look. Check the clock and window too.':left+'   Choose     '+accept+'   Log     '+back+'   Back',mid,671,view.local?15:17,error?red:mint,'center')
+  if(time<.18)rect(c,0,0,w,720,'rgba(15,17,17,'+(.8-time*4)+')')
+}
+function arrival(c,s,p,w){
+  const f=p.arrival,amount=Math.sin(Math.PI*f/.93)**.45
+  const half=w*.501*amount
+  for(const x of [0,w-half]){
+    rect(c,x,0,half,720,'#101718')
+    for(const side of [8,13,22])line(c,x===0?half-side:x+side,0,x===0?half-side:x+side,720,'#8e7340',1)
+  }
+  if(f>.24&&f<.78){
+    rect(c,w/2-110,308,220,104,'#0c1212')
+    cap(c,'Meridian',w/2,336,amber,14,'center')
+    title(c,upper(p)?'Floor 7':'Lobby',w/2,376,36,ivory,'center')
+  }
+}
 export function drawWalk(c,s,view,i,w,project){
+  if(s.panels[i])return inspection(c,s,view,i,w,s.panels[i])
   const p=s.p[i],site=nearby(p,s),goals=jobs(s),key=view.local&&i?'Enter':'Space',shift=view.local&&i?'/':'Shift'
   const r=roomAt(p),split=view.local,circuit=s.circuit&&s.stage===3
   if(p.hidden)shutters(c,w)
@@ -148,26 +217,27 @@ export function drawWalk(c,s,view,i,w,project){
     g.addColorStop(0,'#54100800');g.addColorStop(1,'#941d20')
     c.save();c.globalAlpha=(s.danger-.34)*(.48+.15*Math.sin(s.t*7));rect(c,0,0,w,720,g);c.restore()
   }
-  cap(c,(s.solo?'Shift 07':'P'+(i+1))+'   /   '+rooms[r],29,37,colors[i],14)
+  cap(c,(s.solo?'':'P'+(i+1)+'   /   ')+rooms[r]+'   ·   '+timeName(s),29,37,colors[i],14)
   text(c,task(s,i),28,72,split?17:21)
   if(!split){
-    cap(c,'Records  '+s.collected.length+' / 3',1105,38,ivory,14,'right')
-    if(s.dark)text(c,spares(s)+' spare reel'+(spares(s)===1?'':'s'),1106,68,16,spares(s)<2?red:ivory,'right')
+    cap(c,onRounds(s)?'Room checks   '+(s.check.length-goals.length)+' / '+s.check.length:'Clues   '+s.collected.length+' / 3',1105,38,ivory,14,'right')
+    if(s.dark&&s.stage!==5)text(c,spares(s)+(spares(s)===1?' chance left':' chances left'),1106,68,16,spares(s)<2?red:ivory,'right')
   }
   if(!p.hidden){
     guide(c,s,p,w,goals,i)
-    for(const k of goals){
+    const points=upper(p)!==onRounds(s)?[upper(p)?14:13]:goals
+    for(const k of points){
       const q=stations[k]
       if(r!==q.room)continue
       const pt=project(q.x,k===1?1.83:1.61,q.z)
       if(!pt||pt[1]<138||pt[1]>491)continue
       const owner=circuit?s.circuit.indexOf(k):-1
-      const name=circuit?'P'+(owner+1)+' · '+role(owner):s.stage===3?k===s.route[2]?'Power':'Copy':labels[k]
+      const name=q.lift?labels[k]:q.suite!=null?'Inspect '+(701+q.suite):circuit?'P'+(owner+1)+' · '+role(owner):s.stage===3?k===s.route[2]?'Power':'Trace':labels[k]
       tag(c,name,clamp(pt[0],100,w-100),pt[1]-20,colors[owner]||amber,15)
       circle(c,pt[0],pt[1]+9,5,amber,shade,1.6)
     }
-    if(s.dark){
-      const q=closets[r],pt=project(q.x,1.97,q.z)
+    if(s.dark&&r!==12){
+      const q=upper(p)?upperClosets[suiteAt(p)]:closets[r],pt=project(q.x,1.97,q.z)
       if(pt&&pt[1]>100&&pt[1]<532)tag(c,'Wardrobe',clamp(pt[0],66,w-66),pt[1],ivory,14)
     }
     const placed=[]
@@ -200,7 +270,7 @@ export function drawWalk(c,s,view,i,w,project){
   if(circuit){
     const held=s.p.filter(p=>p.hold>0).length
     tag(c,'Hold Space together   ·   '+held+' / '+s.p.length+' stations   ·   '+Math.floor(100*s.copy)+'%',w/2,106,held===s.p.length?mint:ivory,16)
-  }else if(s.stage===3)tag(c,s.cable>0?'Power connected   ·   '+Math.floor(100*s.copy)+'%':'Power at '+rooms[s.route[2]]+'    /    Copy at '+rooms[s.route[3]],w/2,split?175:106,s.cable>0?mint:ivory,15)
+  }else if(s.stage===3)tag(c,s.cable>0?'Tracing call   ·   '+Math.floor(100*s.copy)+'%':'Power at '+rooms[s.route[2]]+'    /    Trace at '+rooms[s.route[3]],w/2,split?175:106,s.cable>0?mint:ivory,15)
   const keys=split&&i?'↑ ↓   Walk     ← →   Turn':'WASD   Walk     Q/E or drag   Look'
   text(c,keys+'      '+shift+'   Hold for map',w/2,668,split?15:17,ivory,'center')
   if(s.circuit)team(c,s,i)
@@ -210,12 +280,13 @@ export function drawWalk(c,s,view,i,w,project){
   }
   if(s.messageTime>0&&s.stage!==3)flash(c,s,w)
   if(p.map)map(c,s,i,w)
+  if(p.arrival>0)arrival(c,s,p,w)
 }
 function report(c,s,view){
   const f=folder(s),entry=s.questions[s.question]
   rect(c,0,0,1280,720,'#071016ad')
   sheet(c,84,84,534,556)
-  cap(c,'03    /    Inventory',126,132,brown,14)
+  cap(c,'03    /    Witness file',126,132,brown,14)
   title(c,f.title,126,183,31,brown)
   for(const [i,n] of f.notes.entries()){
     cap(c,rooms[s.collected[i]],126,241+i*119,'#893929',14)
@@ -264,6 +335,16 @@ function piano(c,s,view){
   if(!waiting)tag(c,'Shift   Replay the notes',952,640)
   if(s.messageTime)tag(c,s.message,640,78,amber,16)
 }
+function fadeStorm(c,s){
+  const g=c.createLinearGradient(0,327,0,720)
+  g.addColorStop(0,'#040b1100');g.addColorStop(.45,'#09141ddd');g.addColorStop(1,'#050e17fc')
+  rect(c,0,327,1280,393,g)
+  cap(c,'Weather bulletin     ·     10:12 PM',640,473,amber,16,'center')
+  title(c,'The streets are flooded.',640,526,46,ivory,'center')
+  text(c,'The police have closed Lexington Avenue. Nobody leaves the hotel before dawn.',640,581,21,ivory,'center')
+  text(c,'The night clerk has a key for you. Something is happening on the seventh floor.',640,617,19,ivory,'center')
+  if(s.clock>1.2)tag(c,'Space    Take the key',640,674,amber)
+}
 export function overlay(c,s,view){
   if(s.scare){
     const a=1.65-s.scare
@@ -276,33 +357,45 @@ export function overlay(c,s,view){
   if(s.view==='piano')return piano(c,s,view)
   if(s.view==='report')return report(c,s,view)
   if(s.view==='intro'){
-    const g=c.createLinearGradient(0,0,812,0)
-    g.addColorStop(0,'#021217f2');g.addColorStop(.58,'#071a21da');g.addColorStop(1,'#03121a00')
+    const g=c.createLinearGradient(0,0,814,0)
+    g.addColorStop(0,'#0d0b0af7');g.addColorStop(.54,'#100f0de6');g.addColorStop(1,'#120f0c00')
     rect(c,0,0,1280,720,g)
-    cap(c,'Harrow Sound Academy',82,140,mint)
-    title(c,'Open House',76,219,81)
-    line(c,82,280,560,280,'#b39b6b')
-    cap(c,'Inventory   /   '+String(s.file+1).padStart(2,'0'),82,323)
-    title(c,f.title,81,375,35)
-    para(c,f.job,82,431,490,22)
-    text(c,'Space     Start the shift',82,574,22,mint)
-    text(c,profile.muted?'Muted   ·   Pause to turn on sound':'Keep the sound on at a comfortable volume',82,617,16,ivory)
+    for(const [x,w] of [[66,420],[80,392]]){
+      line(c,x,119,x+w,119,'#e2be77',1)
+      line(c,x,x===66?302:307,x+w,x===66?302:307,'#c99a57',1)
+    }
+    cap(c,'Manhattan   /   New York City   /   1938',66,91,amber,14)
+    c.save();c.letterSpacing='12px'
+    title(c,'THE',276,163,32,amber,'center')
+    c.letterSpacing='1px'
+    title(c,'HOTEL',276,236,109,ivory,'center')
+    c.restore()
+    cap(c,'Case '+String(s.file+1).padStart(2,'0')+'     ·     8:17 PM',68,356,amber)
+    title(c,f.title,66,405,34)
+    para(c,f.job,68,462,446,21,ivory)
+    rect(c,67,571,242,55,amber,4)
+    text(c,'Space     Check in',188,597,20,shade,'center')
+    text(c,profile.muted?'Muted   ·   Pause to turn on sound':'Keep sound at a comfortable volume',69,659,16,ivory)
+    return
+  }
+  if(s.view==='storm'){
+    fadeStorm(c,s)
     return
   }
   const result=s.view==='result'
   rect(c,0,0,1280,720,'#02101870')
   c.save();c.translate(643,364);c.rotate(result?-.017:.012);c.translate(-643,-364)
   sheet(c,290,138,700,444)
-  cap(c,result?'Harrow   /   Departure':'Record   /   0'+(s.reading+1),343,198,brown)
-  stamp(c,result?'CLOSED':'HARROW',876,203)
-  title(c,result?'The last ferry':rooms[s.collected[s.reading]],340,278,46,brown)
+  cap(c,result?'Meridian    /    6:08 AM':'Record   /   0'+(s.reading+1),343,198,brown)
+  stamp(c,result?'CLOSED':'MERIDIAN',876,203)
+  title(c,result?'Daybreak':rooms[s.collected[s.reading]],340,278,46,brown)
   line(c,343,324,933,324,'#947142')
   para(c,result?f.ending:f.notes[s.reading],343,369,584,25,brown)
-  text(c,result?'Space   End shift':'Space   File record',343,521,20,'#77301b')
+  text(c,result?'Space   Check out':'Space   File evidence',343,521,20,'#77301b')
   c.restore()
 }
 export function draw(c,s,view){
   rect(c,0,0,1280,720,'#07191c')
-  title(c,'Open House',640,315,61,ivory,'center')
-  text(c,view.failed?'WebGL 2 is unavailable. Press Esc to exit.':'Preparing the property…',640,402,20,mint,'center')
+  title(c,'The Hotel',640,315,61,ivory,'center')
+  text(c,view.failed?'WebGL 2 is unavailable. Press Esc to exit.':'Arriving at Hotel Meridian…',640,402,20,mint,'center')
 }

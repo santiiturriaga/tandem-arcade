@@ -1,7 +1,8 @@
+import {hud} from '../games/tempest.js'
 import {clamp, mix, TAU, rng, circle, rect, line, label} from '../lib/kit.js'
 
 const {sin,cos,abs,max,min,sqrt,PI}=Math
-const col=['#5ff5ff','#ff819b'], ink='#100f2d', gold='#ffdb67', white='#d9fff9'
+const col=['#5ff5ff','#ff819b'], ink='#100f2d', gold='#ffdb67'
 const accent=[0x65f9ff,0xff7eac]
 // Keep the warning arm in front of the kraken at the top steering limit.
 const reachY=(s,d)=>clamp(s.y+d*92,268,634)
@@ -884,27 +885,4 @@ function overlay(c,s,view){
   }
   hud(c,s,view)
   c.restore()
-}
-function hud(c,s,view) {
-  rect(c,18,16,348,53,'#0f1031ee',16)
-  label(c,'HULL',38,43,16,white,'left')
-  for(let j=0;j<6;j++) rect(c,97+j*19,33,15,20,j<s.hull?s.hull>2?'#67f1bf':'#ff546d':'#3e385c',4)
-  circle(c,237,42,10,'#f8ad31',gold,3);label(c,s.coins,260,43,19,white)
-  line(c,281,29,281,56,'#514875',2)
-  label(c,Math.ceil(55-s.t)+'s',321,43,20,white)
-  for(let i=0;i<2;i++){
-    const x=i?997:22,p=s.guard[i]
-    const name=i&&s.solo?'AI':'P'+(i+1)
-    const text=p.cd?p.cd.toFixed(1)+'s':p.arm?'REPEL!':p.fix?'REPAIR':'READY'
-    rect(c,x,657,261,46,'#0e0e32df',16)
-    label(c,name+'   '+(i?'LOWER':'UPPER'),x+17,677,16,col[i],'left')
-    label(c,text,x+240,677,16,p.arm?gold:white,'right')
-    rect(c,x+17,691,223*(1-p.cd/1.33),4,col[i],2)
-  }
-  const repairing=s.heal>0
-  if(repairing||s.plank||s.bonus) {
-    rect(c,498,655,284,49,ink,20)
-    label(c,repairing?'PATCHING HULL':s.plank?'HULL +1':'DOUBLE REPEL   +60',640,677,18,gold)
-    if(repairing)rect(c,524,692,s.heal/.88*232,5,white,3)
-  }
 }

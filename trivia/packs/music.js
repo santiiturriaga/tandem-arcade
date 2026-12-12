@@ -139,4 +139,38 @@ export default [
     The Dead Weather; The Black Ghosts; Hurricane Bells; Sea Wolf; Anya Marina; The Features; The Belle Brigade; Theophilus London; Band of Horses
     Passion Pit; Feist; James Vincent McMorrow; Reeve Carney; POP ETC; A Boy and His Kite; Black Rebel Motorcycle Club|BRMC; Fanfarlo; UNKLE; The Black Angels; Eastern Conference Champions; Angus & Julia Stone; Noisettes; Cider Sky; Imperial Mammoth; Aqualung; Lucy Schwartz; Mía Maestro; The Boom Circuits; Iko; Paul McDonald; Nikki Reed; Steve Kazee; Carter Burwell; Alexandre Desplat; Howard Shore
   `),
+  topic('Name a K-pop group from our playlist. Give the group name, not a solo artist.', `
+    BTS|Bangtan Boys|Bangtan Sonyeondan; BLACKPINK|BP; Stray Kids|SKZ; TWICE; NewJeans; SEVENTEEN|SVT|17
+    EXO; ITZY; aespa; LE SSERAFIM|LSF; TXT|Tomorrow X Together|Tomorrow by Together; ENHYPEN; Red Velvet|RV
+    BIGBANG; ATEEZ; IVE; NCT; Girls’ Generation|SNSD|So Nyeo Shi Dae; (G)I-DLE|Idle; SHINee; 2NE1
+    GOT7|Got Seven; BABYMONSTER|Baemon; ILLIT; MAMAMOO; MONSTA X; NMIXX; RIIZE; Super Junior|SuJu
+    KISS OF LIFE|KIOF; ZEROBASEONE|ZB1; Dreamcatcher; LOONA; TREASURE; BOYNEXTDOOR|BND; The Boyz|TBZ
+    Wonder Girls; GFRIEND; STAYC; Apink; 2PM; BTOB|Born to Beat; TVXQ!|DBSK|Tohoshinki; iKON; KARA
+    WINNER; SISTAR; f(x); EVERGLOW; Kep1er|Kepler; INFINITE; VIXX; OH MY GIRL|OMG
+    fromis_9|fromis nine; CLC; PURPLE KISS; ONEUS; WJSN|Cosmic Girls; Billlie; Cherry Bullet; Rocket Punch
+  `),
+  topic('Name a Beatles song from our jukebox. Give the title of a track the band recorded.', `
+    Hey Jude; Let It Be; Here Comes the Sun; Yesterday; Yellow Submarine; Come Together; Help!; All You Need Is Love
+    I Want to Hold Your Hand; Twist and Shout; Blackbird; Something; In My Life; Lucy in the Sky with Diamonds|Lucy in the Sky
+    A Day in the Life; Eleanor Rigby; Strawberry Fields Forever|Strawberry Fields; Penny Lane; She Loves You; Love Me Do
+    A Hard Day’s Night; Get Back; While My Guitar Gently Weeps; Ob-La-Di, Ob-La-Da|Obladi; Don’t Let Me Down
+    Can’t Buy Me Love; I Am the Walrus; Eight Days a Week|8 Days a Week; Across the Universe; Ticket to Ride; Revolution
+    Norwegian Wood (This Bird Has Flown)|Norwegian Wood; With a Little Help from My Friends; And I Love Her; Day Tripper; Michelle
+    I Saw Her Standing There; The Long and Winding Road; When I’m Sixty-Four|When Im 64; Drive My Car; Hello, Goodbye; Lady Madonna
+    We Can Work It Out; Nowhere Man; All My Loving; Back in the U.S.S.R.; Paperback Writer; Please Please Me; I Feel Fine
+    Sgt. Pepper’s Lonely Hearts Club Band|Sgt Pepper|Sergeant Peppers Lonely Hearts Club Band; Oh! Darling; Octopus’s Garden; Golden Slumbers
+    Helter Skelter; You’ve Got to Hide Your Love Away; I Will; Dear Prudence; Happiness Is a Warm Gun; For No One; I’m Only Sleeping
+    Tomorrow Never Knows; Taxman; Rain; Girl; Because; She’s Leaving Home; Rocky Raccoon; Lovely Rita; Mother Nature’s Son
+    I Want You (She’s So Heavy)|I Want You|Shes So Heavy; Martha My Dear; And Your Bird Can Sing; I’m Looking Through You; Hey Bulldog; Blue Jay Way
+  `),
+  topic('Name a band in our British rock collection, formed in England, Scotland or Wales.', `
+    The Beatles; Queen; The Rolling Stones|Stones; Pink Floyd; Led Zeppelin; Coldplay; Oasis; Radiohead
+    Arctic Monkeys; The Who; Black Sabbath; The Smiths; The Cure; The Clash; Muse; Blur; Gorillaz; The 1975
+    Fleetwood Mac; Iron Maiden; The Police; Sex Pistols; The Kinks; Bring Me the Horizon|BMTH; Dire Straits; Deep Purple
+    Def Leppard; Genesis; The Stone Roses; Joy Division; New Order; Electric Light Orchestra|ELO; The Verve; The Jam
+    Pulp; Motörhead; Judas Priest; The Libertines; The Animals; The Yardbirds; Cream; Franz Ferdinand
+    The Darkness; Wolf Alice; The Last Shadow Puppets|TLSP; The Vaccines; The Fratellis; The Wombats; Kaiser Chiefs
+    The Jesus and Mary Chain|JAMC; Suede; The Cult; Manic Street Preachers|Manics; Stereophonics; Supergrass
+    The Stranglers; The Damned; Buzzcocks; Siouxsie and the Banshees; Slowdive; Ride; The Coral
+  `),
 ]

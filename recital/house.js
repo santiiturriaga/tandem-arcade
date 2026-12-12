@@ -1,41 +1,198 @@
 import * as T from 'three'
-import {atelier,PI,tau,sides,surface,landscape,pictureFrame,noise,radial,path} from '../mystery/world/noirKit.js'
-import {finishes,curtain,playbills,stormCoast} from './houseKit.js'
+import {atelier,PI,tau,sides,surface,pictureFrame,noise,radial,path} from '../mystery/world/noirKit.js'
+import {finishes,curtain} from './houseKit.js'
+import {palm,cart,keys,counter,switchboard,property,banquet} from './lobbyProps.js'
 
 const {sin,cos}=Math
 const half=PI/2,flat=[-half,0,0],front=[half,0,0]
-const brass=0xd19a50,pale=0xffdc99,bronze=0x8f572e,walnut=0x814629,oak=0x995733,rose=0x552a1d,ebony=0x2b1715
-const black=0x15181c,ivory=0xffe9be,blue=0x23474a,ruby=0x812134
-const names=['ARCHIVE','RECITAL HALL','RADIO BOOTH','GREEN ROOM','RECEPTION','WORKSHOP']
-const paints=[0x607c7a,0x436570,0x52666f,0x537668,0x41797a,0x7e7264]
+const brass=0xe2ac5a,pale=0xffdc99,bronze=0x965d32,walnut=0x76422b,oak=0x995733,rose=0x48231d,ebony=0x291915
+const black=0x11171b,ivory=0xffe9be,blue=0x23474a,ruby=0x812134
+const names=['HOTEL OFFICE','PALM BALLROOM','SWITCHBOARD','DINING ROOM','LOBBY','LOST PROPERTY']
+const paints=[0x495958,0x295354,0x435561,0x704143,0x2a5152,0x6f5944]
 
-function chandelier(k,id){
-  const {cyl,ring,rod,ball,gold,basic,halo,pool}=k
-  const scale=id===1||id===4?1:.76
-  const y=4.03
-  cyl(0,4.81,0,.42,.1,bronze,gold,36,.52)
-  cyl(0,4.55,0,.044,.58,brass,gold)
-  for(const [h,r] of [[.52,.11],[.36,.17],[.24,.11],[.14,.22]])cyl(0,y+h,0,r,.12,brass,gold,12,r*.78)
-  for(let j=0;j<3;j++){
-    const r=(.77-j*.225)*scale,ht=y-j*.215,n=24-j*6
-    cyl(0,ht-.12,0,r,.26,0xffdb94,basic,n,r)
-    for(const dy of [-.245,.015])ring(0,ht+dy,0,r,.027,brass,gold,flat,tau,n)
+function chandelier(k,grand,H){
+  const {cyl,ring,rod,ball,gold,basic,halo,pool,box}=k
+  const y=H-(grand?1.74:1.05)
+  cyl(0,H-.12,0,.45,.19,bronze,gold,36,.61)
+  cyl(0,(H+y)/2,0,.066,H-y,brass,gold)
+  for(const [dy,r] of [[.63,.1],[.49,.16],[.33,.13],[.18,.27]])cyl(0,y+dy,0,r,.132,brass,gold,12,r*.74)
+  const levels=grand?4:3
+  for(let j=0;j<levels;j++){
+    const r=(grand?1.21:.753)-j*(grand?.258:.211),ht=y-j*(grand?.322:.232),n=(grand?48:28)-j*6
+    const len=grand?.392:.27
+    cyl(0,ht-len*.48,0,r-.043,len*.876,0xffdf9e,basic,n)
+    for(const [dy,b] of [[-len*.882,.021],[.022,.038],[.11,.015]])ring(0,ht+dy,0,r,b,brass,gold,flat,tau,n)
     for(let i=0;i<n;i++){
-      const a=tau*i/n,x=r*cos(a),z=r*sin(a)
-      rod([x,ht+.014,z],[x,ht-.245,z],.014,bronze,gold,5)
-      if(j===0&&i%3===0){
-        rod([x,ht,z],[0,4.51,0],.015,brass,gold)
-        ball(x,ht-.26,z,.038,.08,.038,pale,gold,6)
+      const a=tau*i/n,x=r*cos(a),z=r*sin(a),d=len*(i%2?.86:1.16)
+      box(x,ht-d*.45,z,.069,d,.094,i%3?0xffe4b3:0xfff6db,basic,[0,-a,0])
+      if(i%2===0){
+        rod([x,ht+.117,z],[x,ht-d,z],.012,bronze,gold,5)
+        ball(x,ht-d*1.087,z,.039,.084,.039,pale,gold,5)
+      }
+      if(j===0&&i%4===0){
+        rod([x,ht+.11,z],[0,H-.282,0],.016,brass,gold,5)
+        ball(x,ht+.121,z,.049,.052,.049,brass,gold,6)
+        if(grand){
+          rod([x,ht+.073,z],[x*1.233,ht+.17,z*1.233],.029,brass,gold)
+          cyl(x*1.226,ht+.206,z*1.226,.087,.104,bronze,gold,10,.128)
+          ball(x*1.226,ht+.342,z*1.226,.124,.126,.124,0xffedbe,basic)
+          halo(x*1.226,ht+.342,z*1.226,1.68,1.68,0xffc673,.38)
+        }
       }
     }
   }
-  ball(0,y-.69,0,.21,.103,.21,0xffebbc,basic,16)
-  cyl(0,y-.8,0,.041,.18,brass,gold,10,.097)
-  halo(0,y-.38,0,4.8,3.7,0xffbc60,.48)
-  pool(0,3.6,0,4.9,0xffb458,2.2)
-  pool(0,1.25,0,4.65,0xffc286,1.93)
+  const foot=y-(grand?1.285:.701)
+  ball(0,foot,0,.237,.127,.237,0xffefc1,basic,16)
+  cyl(0,foot-.131,0,.049,.222,brass,gold,10,.121)
+  halo(0,y-.446,0,grand?7:4.6,4.42,0xffbc62,.5)
+  pool(0,y-.343,0,5.49,0xffbe76,3.36)
+  pool(0,1.38,0,4.54,0xffc380,1.71)
 }
 
+function ceiling(k,H,grand){
+  const {box,plane,ring,rod,gold,marble,basic}=k
+  plane(0,H,0,12,10,0x535044,marble,front,4,3,21,19)
+  for(const s of sides)for(let n=0;n<3;n++){
+    const d=.49+n*.266
+    for(const [y,b,w,c,m] of [[H-.33+n*.081,.19,.27,0x183037,marble],[H-.431+n*.081,.024,.277,brass,gold],[H-.218+n*.081,.051,.26,0xffc577,basic]]){
+      box(s*(6-d),y,0,w,b,10-2*d+w,c,m)
+      box(0,y,s*(5-d),12-2*d-w,b,w,c,m)
+    }
+  }
+  for(const r of [.92,1.12,1.29,2.37,2.49,2.56])ring(0,H-.063,0,r,.032,brass,gold,flat,tau,64)
+  for(let i=0;i<48;i++){
+    const a=i*PI/24
+    for(const s of sides)rod([sin(a)*1.3,H-.063,cos(a)*1.3],[sin(a+s*.056)*2.35,H-.063,cos(a+s*.056)*2.35],.014,bronze,gold,4)
+  }
+  for(const s of sides)for(const t of sides){
+    for(const d of [-.18,0,.18])rod([s*(1.76+d),H-.063,t*(1.76-d)],[s*(3.77+d),H-.063,t*(3.747-d)],.032,brass,gold,4)
+  }
+  chandelier(k,grand,H)
+}
+
+function pier(k,x,H){
+  const {box,gold,marble}=k
+  box(x,H/2,.216,.455,H,.403,0x223439,marble)
+  for(let j=-3;j<=3;j++)box(x+j*.058,H*.49,.422,.03,H-.963,.052,j%2?0x887049:bronze,gold)
+  for(const [y,h,w,c] of [[.227,.45,.603,black],[.457,.063,.555,brass],[.552,.132,.505,blue],[H-.793,.057,.522,brass],[H-.712,.112,.561,black],[H-.625,.058,.619,brass],[H-.455,.28,.711,blue]]){
+    box(x,y,.239,w,h,w-.08,c,c===brass?gold:marble)
+  }
+}
+function elevator(k){
+  const {box,plane,rod,ring,ball,gold,marble,sign,basic,pool,halo}=k
+  box(0,1.873,.205,2.063,3.746,.112,black,marble)
+  plane(0,1.397,.269,1.612,2.748,0xffffff,k.lift)
+  box(0,1.397,.272,.012,2.748,.009,black)
+  for(const s of sides){
+    for(let i=0;i<3;i++)box(s*(.818+.067*i),1.435,.283,.057,2.87,.087+i*.048,i===1?bronze:brass,gold)
+    for(let j=0;j<4;j++)rod([s*.628,3.142+j*.063,.312],[s*(.961-j*.087),3.142+j*.063,.312],.015,brass,gold,4)
+  }
+  for(const [y,w,h] of [[.032,1.98,.055],[2.815,2.017,.086],[3.009,2.036,.051],[3.732,2.103,.093],[3.836,1.77,.083],[3.927,1.435,.068]])box(0,y,.268,w,h,.227,brass,gold)
+  plane(0,2.913,.308,1.312,.145,0xffffff,sign('E L E V A T O R',9))
+  plane(0,3.363,.299,1.238,.619,0xffffff,k.dial)
+  ring(0,3.059,.327,.573,.025,brass,gold,null,PI,32)
+  box(-1.177,1.402,.204,.206,.536,.158,bronze,gold)
+  box(-1.177,1.402,.289,.162,.476,.027,black,marble)
+  for(const s of sides){
+    const y=1.402+s*.09
+    ring(-1.177,y,.318,.055,.011,brass,gold,null,tau,14)
+    ball(-1.177,y,.321,.034,.034,.025,s>0?0xffc450:0x65362b,s>0?basic:gold)
+  }
+  halo(-1.177,1.492,.35,.69,.69,0xffb13c,.4)
+  pool(0,2.51,.98,3.4,0xffc47e,2.24)
+}
+
+function glass(k,x,y,z,w,h){
+  const {plane,pane,rain,drops}=k
+  plane(x,y,z,w,h,0xffffff,pane)
+  plane(x,y,z+.008,w,h,0xc3e3ff,rain,null,w*.407,h*.447)
+  plane(x,y,z+.014,w,h,0xffffff,drops,null,w*.395,h*.46)
+}
+
+function windowBay(k,width,H,grand){
+  const {box,rod,marble,gold,pool}=k
+  const h=H-1.34,y=.62+h/2,n=Math.max(2,Math.round(width/1.68))
+  box(0,y,.165,width+.21,h+.147,.21,black,marble)
+  glass(k,0,y,.281,width,h)
+  for(let i=0;i<=n;i++){
+    const x=width*(i/n-.5)
+    box(x,y,.336,.083,h,.092,black,marble)
+    box(x,y,.389,.019,h,.019,brass,gold)
+    if(i<n){
+      const d=width/n
+      for(const s of sides)for(let j=0;j<3;j++)rod([x+d*.5,.624+h-.886,.327],[x+d*(.5+s*(.154+j*.173)),.624+h-.028,.327],.013,brass,gold,5)
+    }
+  }
+  for(const yy of [.615,1.288,h-.298,h+.614])box(0,yy,.331,width+.144,.073,.116,bronze,gold)
+  for(const s of sides){
+    const w=grand?1.268:.673
+    curtain(k,s*(width*.5-w+.09),.513,s,w,H-.556,.131,ruby)
+  }
+  box(0,.554,.276,width+.338,.114,.576,0xb79a72,marble)
+  const lamps=width>5?3:1
+  for(let i=0;i<lamps;i++)pool(width*(i-.5*(lamps-1))/lamps,y,1.095,5.236,0x77bcff,3.221)
+}
+
+function wall(k,length,id,neighbor,style,H){
+  const {at,box,plane,wood,gold,paper,marble}=k
+  const open=neighbor>=0,exit=style==='exit',grand=id===4||id===1
+  const span=open?(length-3.2)/2:length
+  for(const x of open?[-length/2+span/2,length/2-span/2]:[0]){
+    box(x,H/2,0,span,H,.125,ebony,wood)
+    plane(x,(H+1.103)/2,.072,span,H-1.103,paints[id],paper,null,span*1.14,H-1.103,Math.ceil(span*3),14)
+    box(x,.651,.087,span,1.247,.068,rose,wood)
+    const n=Math.round(span/.971),d=span/n
+    for(let j=0;j<n;j++){
+      const px=x-span/2+(j+.5)*d
+      box(px,.662,.13,d-.093,.851,.055,walnut,wood)
+      box(px,.662,.163,d-.167,.755,.037,bronze,gold)
+      box(px,.662,.185,d-.192,.734,.025,grand?0x192b2c:0x613025,grand?marble:wood)
+    }
+    for(const [y,h,w,c] of [[.069,.138,.224,black],[.151,.041,.204,bronze],[1.125,.106,.209,walnut],[1.21,.072,.244,ebony],[1.259,.027,.218,brass]])
+      box(x,y,w*.5,span,h,w,c,c===brass?gold:wood)
+  }
+  if(open){
+    box(0,(H+3.11)/2,0,3.201,H-3.11,.123,rose,wood)
+    plane(0,(H+3.11)/2,.078,3.2,H-3.11,paints[id],paper,null,3.68,H-3.11,9,7)
+  }
+  for(const [dy,h,w,c] of [[.773,.028,.169,brass],[.661,.148,.223,rose],[.558,.052,.281,brass],[.486,.102,.418,0x19272b],[.311,.154,.659,ebony]])
+    box(0,H-dy,w*.5,length,h,w,c,c===brass?gold:wood)
+  for(const s of sides)pier(k,s*(length*.5-.463),H)
+  if(!open&&!exit){
+    windowBay(k,length-1.73,H,grand)
+    return
+  }
+  doorway(k,open?names[neighbor]:'F I F T H   A V E N U E    •    E X I T',exit,id===4&&style==='east')
+  if(id===4&&style==='north'){
+    box(0,4.625,.189,5.706,1.001,.234,black,marble)
+    plane(0,4.625,.315,5.533,.925,0xffffff,k.marquee)
+    for(const s of sides){
+      for(let i=0;i<3;i++)box(s*(3.107-i*.096),4.621,.204,.142,.453+i*.179,.172,brass,gold)
+      at(s*3.876,0,0,0,()=>keys(k,s<0))
+      sconce(k,s*2.322)
+    }
+    return
+  }
+  for(const s of sides){
+    const short=length===10
+    if(id===4&&style==='east'&&s<0){
+      at(-2.65,0,0,0,()=>elevator(k))
+      continue
+    }
+    if(exit){
+      at(s*3.857,0,0,0,()=>windowBay(k,2.883,H,false))
+      continue
+    }
+    // Leave the switch plates at local z=-2.4 and the wardrobe unobstructed.
+    sconce(k,s*(short?2.414:2.505))
+    if((style==='east'&&s===1)||(style==='south'&&s===-1))continue
+    const px=s*(short?3.636:4.019),pw=short?1.014:1.61
+    at(px,grand?3.16:2.766,.078,0,()=>pictureFrame(k,pw,grand?2.766:1.873,k.murals[(id+(s>0?1:0)+(short?1:0))%3],brass))
+    if(id===4&&style==='west'&&s<0)at(px,0,.476,.027,()=>cart(k))
+    else if(short&&grand)at(px,0,.53,0,()=>palm(k))
+    else if(!short)at(px,0,.057,0,()=>bench(k,2.226))
+  }
+}
 function wardrobe(k){
   const {box,ball,cyl,wood,gold,shade,rod,ring}=k
   shade(0,.02,3.4,2.35)
@@ -60,10 +217,11 @@ function wardrobe(k){
   }
 }
 
-function doorway(k,label,closed){
+function doorway(k,label,closed,besideLift){
   const {box,plane,wood,gold,rod,sign,ring,cyl,pool}=k
   // Fluted jambs and a stepped lintel around a clear 3.2 m passage.
   for(const s of sides){
+    if(besideLift&&s<0)continue
     const x=s*1.802
     box(x,1.593,.135,.404,3.185,.25,rose,wood)
     box(x,1.58,.265,.287,3.1,.042,walnut,wood)
@@ -73,9 +231,10 @@ function doorway(k,label,closed){
     box(s*1.606,1.582,.235,.027,3.164,.069,brass,gold)
   }
   for(const [h,w,d,c] of [[3.177,4.16,.11,rose],[3.247,4.28,.045,brass],[3.473,4.02,.401,ebony],[3.706,4.19,.085,walnut],[3.783,4.33,.068,brass],[3.848,4.42,.09,ebony]])
-    box(0,h,.16,w,d,.307,c,c===brass?gold:wood)
+    box(besideLift?.237:0,h,.16,w-(besideLift?.474:0),d,.307,c,c===brass?gold:wood)
   plane(0,3.469,.324,2.514,.361,0xffffff,sign(label,7))
   for(const s of sides)for(let j=-1;j<=1;j++){
+    if(besideLift&&s<0&&j===1)continue
     const x=s*(1.528+.151*j)
     box(x,3.47,.334,.105,.105,.025,j?bronze:brass,gold,[0,0,PI*.25])
   }
@@ -97,8 +256,7 @@ function doorway(k,label,closed){
     for(const z of sides)box(x+.68*z,1.558,.175,.078,2.712,.125,walnut,wood)
     box(x,.687,.167,1.202,.629,.11,walnut,wood)
     box(x,2.015,.147,1.246,1.685,.07,blue)
-    plane(x,2.017,.188,1.248,1.681,0xa2becf,s<0?k.pane:k.storm)
-    plane(x,2.017,.192,1.248,1.681,0xc2eaff,k.rain)
+    glass(k,x,2.017,.188,1.248,1.681)
     for(let n=-2;n<=2;n++){
       const m=n*.253
       box(x+m,2.017,.211,.021,1.68,.034,brass,gold)
@@ -124,100 +282,6 @@ function sconce(k,x){
   })
 }
 
-function moonWindow(k){
-  const {add,matrix,pane,rain,ring,rod,box,cyl,wood,gold,halo,pool}=k
-  const y=2.683
-  add(new T.CircleGeometry(1.588,64),matrix(0,y,.159,1,1,1),0xffffff,pane)
-  add(new T.CircleGeometry(1.58,64),matrix(0,y,.168,1,1,1),0xffffff,rain,2,2)
-  for(const [r,w,z,c] of [[1.652,.11,.182,rose],[1.727,.032,.241,brass],[1.54,.048,.252,brass],[1.438,.018,.247,ebony],[.509,.036,.266,bronze],[.446,.015,.264,brass]])
-    ring(0,y,z,r,w,c,c===rose||c===ebony?wood:gold,null,tau,72,7)
-  for(let j=0;j<24;j++){
-    const a=j*tau/24,d=a+PI/24
-    const p=(angle,r)=>[r*cos(angle),y+r*sin(angle),.234]
-    rod(p(a,.5),p(a,1.55),j%3?.014:.026,ebony,wood)
-    for(const t of sides)rod(p(d,1.16),p(d+t*PI/24,1.47),.011,brass,gold)
-  }
-  halo(0,y,.175,5.18,5.18,0x83cfff,.17)
-  pool(0,y,1.3,5.4,0x77bce9,3.54)
-  for(const s of sides){
-    for(let j=0;j<11;j++){
-      const x=s*(1.89+j*.219),h=1.28+.094*j+.45*cos(j*.516)
-      cyl(x,1.31+h*.5,.26,.097,h,0xad7e4b,gold,10)
-      box(x,1.72,.353,.112,.119,.016,ebony)
-      for(const dy of [-.019,-.081])cyl(x,1.31+h+dy,.26,.108,.024,pale,gold)
-    }
-    curtain(k,s*3.25,.456,s,1.58,4.46,.112,ruby)
-  }
-}
-
-function windowBay(k,left){
-  const {plane,box,gold,wood,pane,rain,pool,marble}=k
-  box(0,2.55,.111,2.832,3.43,.171,ebony,wood)
-  plane(0,2.528,.203,2.51,3.128,0xc1dae5,left?pane:k.storm)
-  plane(0,2.528,.209,2.51,3.128,0xffffff,rain,undefined,1.35,1.58)
-  for(let j=-2;j<=2;j++)box(j*.63,2.54,.235,j%2?.035:.078,3.24,.075,rose,wood)
-  for(const y of [.99,1.875,2.757,3.575,4.077])box(0,y,.235,2.62,.065,.079,rose,wood)
-  for(const s of sides){
-    box(s*1.321,2.53,.232,.03,3.29,.083,brass,gold)
-    curtain(k,s*.909,.376,s,.763,4.271,.234,0x742338)
-  }
-  box(0,.912,.225,2.923,.127,.446,0xc8ac84,marble)
-  pool(0,2.7,1.1,4.83,0x79bcff,2.8)
-}
-
-function wall(k,length,id,neighbor,style){
-  const {at,box,plane,wood,gold,paper,art}=k
-  const open=neighbor>=0
-  const span=open?(length-3.2)/2:length
-  const slices=open?[-length/2+span/2,length/2-span/2]:[0]
-  for(const x of slices){
-    box(x,2.445,.012,span,4.89,.12,0x4a3328,wood)
-    plane(x,2.872,.078,span,3.462,paints[id],paper,null,span*1.5,3.462,Math.ceil(span*3),12)
-    box(x,.651,.087,span,1.247,.068,rose,wood)
-    const n=Math.round(span/.867),d=span/n
-    for(let j=0;j<n;j++){
-      const px=x-span/2+(j+.5)*d
-      box(px,.662,.13,d-.093,.851,.055,walnut,wood)
-      box(px,.662,.163,d-.167,.755,.037,0x603123,wood)
-      box(px,.662,.185,d-.234,.674,.026,0x74412b,wood)
-    }
-    for(const [y,h,w,c] of [[.069,.138,.224,ebony],[.151,.041,.204,oak],[1.125,.106,.209,walnut],[1.21,.072,.244,ebony],[1.259,.027,.218,brass]])
-      box(x,y,w*.5,span,h,w,c,c===brass?gold:wood)
-  }
-  if(open){
-    box(0,4.007,.006,3.201,1.792,.14,rose,wood)
-    plane(0,4.21,.078,3.2,.74,paints[id],paper,null,4.8,.74,9,3)
-  }
-  for(const [y,h,w,c] of [[4.374,.026,.172,brass],[4.483,.129,.223,rose],[4.582,.058,.318,brass],[4.692,.167,.438,walnut],[4.804,.105,.662,ebony]])
-    box(0,y,w*.5,length,h,w,c,c===brass?gold:wood)
-  if(open||style==='exit'){
-    doorway(k,open?names[neighbor]:'H A R R O W   •   E X I T',!open)
-    for(const s of sides){
-      const short=length===10
-      sconce(k,s*(short?2.402:2.572))
-      if((s===1&&style==='cabinet')||(s===-1&&(style==='south'||style==='exit')))continue
-      const px=s*(short?3.635:4.189)
-      if(style==='exit'||id===4||id===1||id===3){
-        const poster=short||(id===3&&s===1)
-        if(poster){
-          const index=(id+(style==='cabinet'?2:0)+(s>0?1:0))%4
-          at(px,2.662,.079,0,()=>pictureFrame(k,1.003,1.5,k.bills[index],0xb58043))
-        }else at(px,2.463,.079,0,()=>pictureFrame(k,1.57,1.15,art[(id+(s>0?1:0))%2]))
-        if(id!==1&&!short)at(px,0,.057,0,()=>bench(k,2.24))
-      }else at(px,0,.064,0,()=>shelf(k,id,short?1.738:2.149))
-    }
-  }else if(style==='moon')moonWindow(k)
-  else{
-    const side=length===10
-    for(const s of sides){
-      at(s*(side?2.476:3.368),0,0,0,()=>windowBay(k,s<0))
-      if(!side)sconce(k,1.562*s)
-    }
-    if(!side)at(0,2.984,.088,0,()=>pictureFrame(k,1.055,1.569,k.bills[id%4]))
-    else at(0,0,.058,0,()=>shelf(k,id,1.651))
-  }
-}
-
 function bench(k,w){
   const {box,ball,wood,velvet,shade,gold}=k
   shade(0,.354,w*1.5,1.245)
@@ -230,35 +294,6 @@ function bench(k,w){
     box(s*(w/2-.064),.69,.334,.123,.08,.573,oak,wood)
   }
   for(let i=-3;i<=3;i++)ball(i*.228,.79,.293,.017,.017,.017,brass,gold,6)
-}
-
-function shelf(k,id,w){
-  const {box,wood,gold,rnd,choose,shade}=k
-  shade(0,.24,w*1.56,1.257)
-  k.contact(0,.26,w*1.27,1.211)
-  box(0,1.333,.213,w,2.658,.41,ebony,wood)
-  for(const s of sides)box(s*(w-.091)/2,1.38,.287,.109,2.57,.515,walnut,wood)
-  for(let i=0;i<=5;i++){
-    const y=.318+i*.458
-    box(0,y,.305,w+.055,.067,.557,walnut,wood)
-    if(i===5)break
-    if((id===0||id===3)&&rnd()>.18){
-      for(let x=-w/2+.13;x<w/2-.158;){
-        const thick=.051+rnd()*.061,h=.188+rnd()*.182
-        box(x+thick/2,y+.04+h/2,.413,thick-.005,h,.254,choose([0x88453d,0x473639,0x2a5150,0x846143,0x344556,0x93442d,0xc7975e]),wood)
-        if(rnd()>.25)box(x+thick/2,y+.098,.542,thick*.891,.013,.008,brass,gold)
-        x+=thick
-      }
-    }else{
-      for(const s of sides){
-        const x=s*(w-.222)/4
-        box(x,y+.212,.36,(w-.254)/2,.321,.412,choose([0x806d50,0x50584d,0x634733]),wood)
-        box(x,y+.226,.574,.277,.11,.028,bronze,gold)
-        box(x,y+.226,.59,.212,.067,.011,ivory)
-      }
-    }
-  }
-  box(0,2.71,.295,w+.135,.145,.591,rose,wood)
 }
 
 function desk(k,w=2.36,h=.88,d=1.035){
@@ -311,7 +346,7 @@ function lamp(k,x,y,z){
 }
 
 function register(k){
-  desk(k,2.753,.91,1.137)
+  counter(k)
   const {at,box,plane,wood,rod,sign,gold,cyl,ring}=k
   box(0,.919,.028,1.504,.017,.815,0x243c33)
   for(const t of sides) {
@@ -319,17 +354,17 @@ function register(k){
     box(0,.931,.028+t*.386,1.471,.005,.006,brass,gold)
   }
   lamp(k,-1.017,.911,-.074)
-  k.shade(.942,-.067,.776,.449,.915)
-  box(.942,.951,-.067,.374,.081,.288,ebony,wood)
+  k.shade(.916,-.162,.776,.449,.915)
+  box(1.004,.951,-.067,.374,.081,.288,ebony,wood)
   for(const s of sides){
-    cyl(.942+s*.102,1.009,-.095,.068,.024,brass,gold)
-    cyl(.942+s*.102,1.07,-.095,.056,.105,black,gold,8,.041)
-    cyl(.942+s*.102,1.138,-.095,.044,.039,brass,gold,8)
-    rod([.942+s*.102,1.15,-.095],[.942+s*.191,1.371,-.154],.007,black)
+    cyl(.916+s*.102,1.009,-.195,.068,.024,brass,gold)
+    cyl(.916+s*.102,1.07,-.195,.056,.105,black,gold,8,.041)
+    cyl(.916+s*.102,1.138,-.195,.044,.039,brass,gold,8)
+    rod([.916+s*.102,1.15,-.195],[.916+s*.191,1.371,-.254],.007,black)
   }
   const ledger=k.phong(surface(512,640,(c,w,h)=>{
     c.fillStyle='#c7b595';c.fillRect(0,0,w,h)
-    c.fillStyle='#4d372b';c.font='italic 36px Georgia';c.textAlign='center';c.fillText('Admissions',256,64)
+    c.fillStyle='#4d372b';c.font='italic 36px Georgia';c.textAlign='center';c.fillText('Guest Register',256,64)
     c.fillRect(42,81,w-84,1)
     for(let j=0;j<16;j++){
       const y=127+j*30
@@ -354,10 +389,9 @@ function register(k){
     for(let i=-3;i<=3;i++)ring(0,.074,.064*i,.028,.006,brass,gold,null,tau,12)
     rod([.223,.088,.206],[.419,.069,-.091],.011,bronze,gold)
   },.122)
-  box(0,1.007,-.391,.842,.191,.064,bronze,gold)
-  plane(0,1.007,-.356,.804,.162,0xffffff,sign('S I G N   I N',5))
-  box(0,.736,.573,.985,.193,.034,rose,wood)
-  plane(0,.736,.592,.948,.16,0xffffff,sign('H A R R O W   S O U N D',6))
+  box(0,1.022,-.391,.134,.216,.057,bronze,gold)
+  box(0,1.167,-.391,.842,.191,.064,bronze,gold)
+  plane(0,1.167,-.356,.804,.162,0xffffff,sign('R E G I S T E R',5))
 }
 
 function filing(k){
@@ -382,7 +416,7 @@ function filing(k){
   for(const s of sides)for(let j=0;j<4;j++)
     box(s*.757,1.877+j*.049,0,.424,.047,.32,j%2?0x973936:blue,wood,[0,k.rnd()*.35,0])
   box(0,1.986,0,.908,.245,.102,ebony,wood)
-  plane(0,1.986,.054,.863,.202,0xffffff,sign('S C O R E S',4.3))
+  plane(0,1.986,.054,.863,.202,0xffffff,sign('F I L E S',4.3))
 }
 
 function piano(k){
@@ -432,7 +466,7 @@ function piano(k){
   box(0,.843,.759,2.092,.017,.021,brass,gold)
   for(const s of sides)box(s*.973,.935,.508,.136,.181,.473,ink,lacquer)
   box(0,1.032,.304,1.945,.301,.161,ink,lacquer)
-  plane(0,1.041,.386,.406,.075,0xffffff,sign('H A R R O W',5.4,'#131418'))
+  plane(0,1.041,.386,.406,.075,0xffffff,sign('M E R I D I A N',5.4,'#131418'))
   for(let j=0;j<52;j++){
     const x=(j-25.5)*.0346
     box(x,.915,.554,.0329,.068,.337,0xccbc9c)
@@ -457,154 +491,32 @@ function piano(k){
   for(const t of sides)for(let j=-2;j<=2;j++)ball(j*.186,.628,1.155+.097*t,.016,.009,.016,brass,gold,6)
 }
 
-function cello(k){
-  const {at,rod,pipe,box,cyl,ball,gold,wood,face,shade,score,plane}=k
-  shade(0,.035,1.785,1.33,.022)
-  k.contact(0,-.147,1.152,.919)
-  shade(-.838,-.043,.866,.723,.021)
-  for(const s of sides){
-    rod([.385*s,.035,.145],[.168*s,.706,-.144],.029,ebony,wood)
-    rod([.156*s,.707,-.151],[.271*s,.047,-.44],.027,ebony,wood)
-    rod([.225*s,.314,-.252],[.225*s,.314,.15],.028,ebony,wood)
-    rod([.225*s,.314,.15],[.225*s,.404,.172],.024,brass,gold)
-  }
-  rod([0,.056,-.183],[0,1.56,-.24],.032,ebony,wood)
-  at(-.064,.251,.018,0,()=>{
-    const curve=[[0,0],[.118,.006],[.213,.034],[.285,.105],[.314,.193],[.314,.292],[.278,.376],[.213,.429],[.219,.458],[.169,.471],[.133,.527],[.129,.599],[.153,.657],[.213,.687],[.19,.722],[.242,.781],[.256,.873],[.225,.958],[.163,1.019],[.065,1.049],[0,1.05]]
-    const outline=[...curve,...curve.slice(1,-1).reverse().map(([x,y])=>[-x,y])]
-    at(0,0,-.131,0,()=>face(outline,.211,0x7b3318,wood,.013))
-    at(0,0,.081,0,()=>face(outline,.026,0xca6324,wood,.009))
-    pipe([[.053,.386,.121],[.048,.367,.121],[.057,.351,.121],[.045,.326,.121],[.051,.305,.121]],.0027,0x492513,k.matte,8,4)
-    pipe(outline.map(([x,y])=>[x*.966,.525+(y-.525)*.981,.114]),.007,0x562815,wood,86,5,true)
-    rod([0,-.245,.033],[0,.088,.041],.013,brass,gold)
-    box(0,1.197,.016,.086,.625,.105,walnut,wood)
-    at(0,0,.121,0,()=>face([[-.071,.677],[.071,.677],[.04,1.513],[-.04,1.513]],.031,black))
-    box(0,1.602,.039,.082,.281,.113,0x964214,wood)
-    ball(0,1.77,.048,.069,.082,.082,0xb94f18,wood,16)
-    for(const s of sides){
-      const p=[[.146,.38],[.177,.4],[.14,.485],[.126,.57],[.097,.598],[.085,.578]]
-      pipe(p.map(([x,y])=>[x*s,y,.121]),.011,black,k.matte,14,6)
-      for(const [x,y] of [p[0],p.at(-1)])ball(x*s,y,.122,.018,.018,.005,black)
-      for(const y of [1.53,1.639]){
-        const h=y+s*.025
-        rod([0,h,.04],[s*.119,h,.038],.011,black)
-        ball(s*.119,h,.038,.029,.03,.017,black)
-      }
-    }
-    at(0,0,.135,0,()=>face([[-.023,.011],[-.068,.242],[.068,.242],[.023,.011]],.028,black))
-    box(0,.44,.161,.182,.023,.105,0xe9ae60,wood)
-    for(let j=0;j<4;j++){
-      const x=(j-1.5)*.024
-      rod([x,.174,.171],[x,.453,.216],.0027,pale,gold,5)
-      rod([x,.453,.216],[x*.619,1.512,.155],.0024,ivory,gold,5)
-    }
-  },-.091,-.074)
-  rod([.403,.113,.258],[.593,1.411,.089],.012,rose,wood)
-  rod([.362,.121,.258],[.563,1.425,.088],.007,ivory)
-  box(.383,.142,.25,.054,.07,.035,ebony)
-  // A brass conductor's stand and open part book.
-  at(-.819,0,-.03,.283,()=>{
-    cyl(0,.625,0,.017,1.2,bronze,gold)
-    for(let i=0;i<3;i++)rod([0,.225,0],[.289*cos(i*tau/3),.033,.289*sin(i*tau/3)],.016,black)
-    at(0,1.372,0,0,()=>{
-      box(0,0,0,.703,.48,.033,black)
-      for(const s of sides)plane(s*.157,0,.022,.303,.412,0xffffff,score)
-      box(0,-.234,.039,.733,.036,.124,bronze,gold)
-    },-.358)
-  })
-}
-
-function machine(k,tape){
-  const {box,plane,rod,ball,sign,wood,gold,cyl,ring,basic,rnd}=k
-  desk(k)
-  box(0,1.343,-.134,1.781,.913,.441,rose,wood)
-  box(0,1.35,.095,1.697,.816,.041,bronze,gold)
-  box(0,1.35,.123,1.662,.793,.039,tape?0x697b74:0x21393c)
-  for(const s of sides){
-    const x=s*.414
-    if(tape){
-      cyl(x,1.414,.205,.314,.097,ebony,wood,40,.314,front)
-      cyl(x,1.414,.266,.32,.031,0x3f4343,gold,40,.32,front)
-      ring(x,1.414,.288,.308,.016,pale,gold,null,tau,48)
-      for(let j=0;j<5;j++){
-        const a=j*tau/5+s*.37
-        box(x+cos(a)*.163,1.414+sin(a)*.163,.288,.277,.084,.027,0xc0b698,gold,[0,0,a])
-      }
-      cyl(x,1.414,.304,.099,.049,bronze,gold,20,.099,front)
-      cyl(x,1.414,.337,.052,.03,black,gold,16,.052,front)
-      rod([x+s*.275,1.278,.238],[s*.197,1.036,.237],.009,ebony)
-      cyl(s*.201,1.046,.241,.05,.088,brass,gold,14,.05,front)
-    }else{
-      box(x,1.505,.164,.643,.292,.036,black)
-      box(x,1.505,.187,.607,.259,.016,0xffd996,basic)
-      for(let j=-8;j<=8;j++){
-        const a=j*.114
-        rod([x+.277*sin(a),1.305+.265*cos(a),.201],[x+.306*sin(a),1.305+.295*cos(a),.201],.006,j>5?ruby:ebony)
-      }
-      rod([x,1.387,.221],[x+s*.064,1.535,.222],.007,ruby)
-      for(let j=0;j<6;j++){
-        const dx=x+(j-2.5)*.111
-        cyl(dx,1.197,.205,.046,.107,black,gold,12,.046,front)
-        box(dx,1.221,.262,.008,.029,.005,ivory)
-      }
-    }
-  }
-  box(0,.976,.314,1.82,.121,.392,walnut,wood)
-  box(0,1.048,.314,1.768,.025,.372,black)
-  for(let i=-6;i<=6;i++){
-    const x=i*.124
-    if(tape)box(x,1.086,.321,.106,.067,.182,i===4?ruby:i%3?0x353d39:ivory)
-    else{
-      box(x,1.066,.336,.025,.01,.274,0x77817d)
-      box(x,1.087,.232+rnd()*.189,.086,.045,.055,i%4?ivory:ruby)
-    }
-    ball(x,1.018,.148,.018,.018,.019,i%5?0xec963b:0x90ffb4,basic,6)
-  }
-  if(!tape)for(const s of sides){
-    box(s*.614,1.837,-.12,.32,.048,.204,black)
-    rod([s*.592,1.851,-.14],[s*.955,2.589,-.244],.01,brass,gold)
-    ball(s*.955,2.589,-.244,.023,.023,.023,brass,gold)
-  }
-  box(0,1.914,-.127,.786,.191,.115,ebony,wood)
-  plane(0,1.914,-.066,.737,.156,0xffffff,sign(tape?'R E C O R D':'O N   A I R',4.7,'#7e1c1a','#ffe2ad'))
-}
-
 function room(k,id){
-  const {box,at,plane,parquet,wood,marble,rug,pool,gold,ring}=k
-  const grand=id===1||id===4
-  plane(0,0,0,12,10,0xffffff,parquet,flat,3.75,3.125,53,45)
-  // Continuous inlaid borders and dark contact strips ground the skirting.
-  for(const s of sides){
-    for(const [d,w,c] of [[.412,.104,rose],[.513,.029,brass],[.616,.037,ebony]]){
-      box(s*(6-d),.001,0,w,.002,10-2*d,c,c===brass?gold:wood)
-      box(0,.001,s*(5-d),12-2*d+w,.002,w,c,c===brass?gold:wood)
+  const {box,at,plane,parquet,wood,rug,pool,gold,tile}=k
+  const grand=id===1||id===4,H=grand?6.136:4.88
+  if(id===4||id===3){
+    // The diamond-set marble field is cut on the bias without extending into adjacent rooms.
+    const g=new T.PlaneGeometry(1,1,52,44),uv=g.attributes.uv
+    for(let j=0;j<uv.count;j++){
+      const x=uv.getX(j)*12,z=uv.getY(j)*10
+      uv.setXY(j,(x+z)*.239,(z-x)*.239)
     }
+    k.add(g,k.matrix(0,0,0,12,10,1,flat),0xffffff,tile)
+  }else plane(0,0,0,12,10,0xffffff,parquet,flat,3.75,3.125,53,45)
+  for(const s of sides)for(const [d,w,c] of [[.412,.104,rose],[.513,.029,brass],[.616,.037,ebony]]){
+    box(s*(6-d),.001,0,w,.002,10-2*d,c,c===brass?gold:wood)
+    box(0,.001,s*(5-d),12-2*d+w,.002,w,c,c===brass?gold:wood)
   }
-  const rw=grand?5.34:4.73,rh=grand?7.329:5.954
-  plane(0,.009,-.436,rw,rh,0xffffff,rug,flat,1,1,29,35)
-  for(const s of sides){
-    for(let j=0;j<76;j++)box((j/75-.5)*rw,.006,-.436+s*(rh/2+.048),.034,.005,.095,0xbd9469)
-  }
-  plane(0,4.88,0,12,10,0x947760,marble,front,4,3,21,19)
-  for(const s of sides){
-    for(const q of [1.503,4.497]){
-      box(s*q,4.815,0,.151,.166,10,rose,wood)
-      box(s*q,4.724,0,.081,.024,10,bronze,gold)
-    }
-    for(const q of [1.488,3.772]){
-      box(0,4.811,s*q,12,.173,.15,rose,wood)
-      box(0,4.722,s*q,12,.027,.08,bronze,gold)
-    }
-  }
-  for(const r of [1.014,1.119,1.395])ring(0,4.848,0,r,.027,r===1.119?brass:walnut,gold,flat,tau,56)
-  chandelier(k,id)
-  at(0,0,-5,0,()=>wall(k,12,id,id<3?-1:id-3,id===1?'moon':''))
-  at(0,0,5,PI,()=>wall(k,12,id,id<3?id+3:-1,id===4?'exit':'south'))
-  at(-6,0,0,half,()=>wall(k,10,id,id%3?id-1:-1,''))
-  at(6,0,0,-half,()=>wall(k,10,id,id%3<2?id+1:-1,'cabinet'))
+  if(grand)k.add(new T.CircleGeometry(id===4?1.962:2.358,72),k.matrix(0,.008,.193,1,1,1,flat),0xffffff,k.seal)
+  else plane(0,.009,-.436,4.735,5.954,0xffffff,rug,flat,1,1,29,35)
+  ceiling(k,H,grand)
+  at(0,0,-5,0,()=>wall(k,12,id,id<3?-1:id-3,'north',H))
+  at(0,0,5,PI,()=>wall(k,12,id,id<3?id+3:-1,id===4?'exit':'south',H))
+  at(-6,0,0,half,()=>wall(k,10,id,id%3?id-1:-1,'west',H))
+  at(6,0,0,-half,()=>wall(k,10,id,id%3<2?id+1:-1,'east',H))
   at(3.9,0,3.9,PI,()=>wardrobe(k))
   at(0,0,-2.45,0,()=>{
-    const setup=[filing,piano,()=>machine(k,false),cello,register,()=>machine(k,true)]
+    const setup=[filing,piano,()=>{desk(k,2.533);switchboard(k)},banquet,register,property]
     setup[id](k)
     pool(0,1.832,.97,3.13,0xffd099,1.368)
   })
@@ -612,17 +524,14 @@ function room(k,id){
 
 export function buildHouse(scene){
   const house=new T.Group()
-  house.name='Harrow Sound Academy'
-  const k=atelier(house,1928)
+  house.name='Hotel Meridian • Manhattan'
+  const k=atelier(house,1938)
   Object.assign(k,finishes(k))
   const softRect=k.unlit(surface(256,256,(c,w,h)=>{
     c.filter='blur(15px)';c.fillStyle='#120806d6';c.fillRect(27,31,202,194)
   }),{transparent:true,opacity:.696,depthWrite:false})
   k.contact=(x,z,w,d)=>k.plane(x,.015,z,w,d,0xffffff,softRect,flat)
   k.lacquer=k.phong(null,85,0x696e74)
-  k.bills=playbills(k)
-  k.storm=stormCoast(k)
-  k.art=[k.phong(landscape(k.rnd),9),k.phong(landscape(k.rnd,true),9)]
   for(let i=0;i<6;i++)k.at((i%3-1)*12,0,i<3?-5:5,0,()=>room(k,i))
   k.finish()
   const glints=polish(k,house)
@@ -638,7 +547,8 @@ export function buildHouse(scene){
   const halos=house.children.find(m=>m.geometry?.getAttribute('haloSize'))?.material
   const warm=new T.Color(0xffe6d0),cold=new T.Color(0x6cbbdc)
   const day=new T.Color(0x553935),night=new T.Color(0x112330)
-  function update(t,dark=0,flicker=0,performance=false){
+  function update(t,dark=0,flicker=0,performance=false,dawn=0,bolt=0){
+    dark*=1-dawn
     const live=(1-dark*.957)*(1-flicker*.968)
     hemi.intensity=.118+.942*live
     key.intensity=.169+.504*live
@@ -649,10 +559,14 @@ export function buildHouse(scene){
     k.enamel.emissiveIntensity=live
     k.basic.color.setRGB(.038+live,.021+live*.987,.015+live*.947)
     if(halos)halos.opacity=live
-    k.pane.color.setScalar(1-.284*dark)
-    k.storm.color.copy(k.pane.color)
+    k.flash.value=Math.max(0,sin((.7-bolt)*26))*bolt*1.18
+    k.pane.color.setScalar(1-.284*dark+.996*k.flash.value+.6*dawn)
+    k.marquee.color.setScalar(.042+.958*live)
+    k.dial.color.copy(k.marquee.color)
+    k.morning.value=dawn
+    k.drops.opacity=.66-.42*dawn
     k.rain.map.offset.set(-t*.186%1,t*.724%1)
-    k.rain.opacity=.695-.358*dark
+    k.rain.opacity=(.69-.227*dark)*(1-dawn)
     dust.visible=!performance
     dust.position.set(.104*sin(t*.19),.16*sin(t*.317),.183*cos(t*.18))
     dust.material.opacity=.253+.147*live
@@ -682,7 +596,7 @@ function polish(k,house){
   }).image)
   const env=new T.CubeTexture(faces)
   env.colorSpace=T.SRGBColorSpace;env.needsUpdate=true
-  const glints=[[k.gold,.193],[k.lacquer,.215],[k.parquet,.068],[k.wood,.016],[k.enamel,.24]]
+  const glints=[[k.gold,.193],[k.lacquer,.215],[k.parquet,.068],[k.tile,.112],[k.lift,.173],[k.wood,.016],[k.enamel,.24]]
   for(const [m,r] of glints){
     m.envMap=env;m.combine=T.AddOperation;m.reflectivity=r
   }
@@ -751,7 +665,7 @@ function motes(k,house){
   const dust=new T.Points(geo,new T.PointsMaterial({
     map,size:.026,transparent:true,opacity:.42,depthWrite:false,blending:T.AdditiveBlending
   }))
-  dust.name='Dust in the footlights'
+  dust.name='Dust in the lamplight'
   house.add(dust)
   return dust
 }

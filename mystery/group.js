@@ -1,6 +1,7 @@
 import {clamp} from '../lib/kit.js'
 import {nearest,pairAt,takeStep,jump} from './floor.js'
 import {studyTick,useSite,shelf} from './study.js'
+import {deskInput} from './returns.js'
 
 export const colors=['#70f4ef','#ffb16b','#c9a4ff','#a6ed82','#ff92b1','#ffe373','#83bdff','#ff8f76']
 export const player=i=>'P'+(i+1)
@@ -29,6 +30,8 @@ function read(s,i,key,dt,fx,ready,change){
     if(panel.clock<.16)return
     const dir=key.x||key.y
     if(key.bp){s.panels[i]=null;return}
+    panel.flash=Math.max(0,panel.flash-dt)
+    if(deskInput(s,panel,key,dir!==s.oldX[i]?dir:0,fx))return
     if(dir&&dir!==s.oldX[i]){
       panel.focus=(panel.focus+dir+s.cast.length)%s.cast.length;fx('tick')
     }

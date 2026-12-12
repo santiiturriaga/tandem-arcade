@@ -4,7 +4,7 @@ export const meta = {
   id:'orchard', title:'Pear Pressure', genre:'Puzzle', color:'#ffb752',
   goal:'Merge matching fruit into a giant watermelon before the basket overflows.',
   controls:'Move with A and D. Tap Space to drop. Shift shakes the basket.',
-  tip:'Line up matching drops for a team bonus. Save a shake to dislodge trapped fruit.',
+  tip:'The sparkle marks a matching drop. Chain three merges to refresh both shakes. Partner merges pay extra.',
   target:12000
 }
 const {sin,cos,abs,min,max,hypot,floor,round}=Math
@@ -15,7 +15,7 @@ const colors=['#5ff5ff','#ff819b'], ink='#572d38'
 const nextFruit=s=>floor(rand(s)*4)
 const fruit=(x,y,n,w,age=0)=>({x,y,n,w,a:age,v:0,u:0,r:0})
 export function create(seed,solo) {
-  const s={seed,solo,t:0,score:0,fruit:[],hands:[],drops:0,best:0,warning:0,events:[],chain:0,count:0,shake:0,lock:0,team:0}
+  const s={seed,solo,t:0,score:0,fruit:[],hands:[],drops:0,best:0,warning:0,events:[],chain:0,count:0,refresh:0,shake:0,lock:0,team:0}
   // A fresh bed of fruit offers a useful first move on either side.
   let x=L+7,last=-1
   while(x<H-70) {
@@ -75,6 +75,11 @@ function join(s,a,b,i,j,fx) {
   s.best=max(s.best,n)
   s.count=s.chain?min(5,s.count+1):1
   s.chain=1.05
+  if(s.count===3&&s.hands.some(p=>p.bump)){
+    for(const p of s.hands)p.bump=0
+    s.refresh=s.t+1.05
+    fx('hum',1.55,.42)
+  }
   if(together)s.team++
   const points=round(pay[n]*(1+.1*(s.count-1)+(together?.4:0)))
   s.score+=points
@@ -370,10 +375,12 @@ function sign(c,x,p,i,t) {
 function trail(c,s,p,i) {
   const color=colors[i]
   const r=R[p.n]
-  let y=B-r
+  let y=B-r,match=false
   for(const f of s.fruit){
     const gap=f.x-p.x, span=r+R[f.n]
-    if(abs(gap)<span)y=min(y,f.y-Math.sqrt(span*span-gap*gap))
+    if(abs(gap)>=span)continue
+    const hit=f.y-Math.sqrt(span*span-gap*gap)
+    if(hit<y){y=hit;match=f.n===p.n}
   }
   const other=s.hands[1-i]
   const near=other?clamp((106-abs(p.x-other.x))/42,0,1):0
@@ -386,6 +393,11 @@ function trail(c,s,p,i) {
     c.restore()
     circle(c,p.x,y,r,color+'78',ink,2)
     circle(c,p.x,y,r-2,null,color,3)
+    if(match){
+      glow(c,p.x,y,r,'#ffea85eb')
+      twinkle(c,p.x,y,11+2*sin(s.t*6),ink)
+      twinkle(c,p.x,y,8+2*sin(s.t*6),'#fffaab')
+    }
   }
   circle(c,p.x,up,r+6,ink)
   circle(c,p.x,up,r+4,color)
@@ -485,6 +497,7 @@ export function draw(c,s,view) {
   if(s.warning)text='Overflow in '+(2.5-s.warning).toFixed(1)+'s'
   else if(s.finish)text='Watermelon!'
   else if(!s.drops)text='Match two of a kind'
+  else if(s.t<s.refresh)text='Shakes recharged!'
   else if(s.chain && s.count>=2)text='Chain  ×'+s.count
   if(text) {
     const w=text.length*11+42
