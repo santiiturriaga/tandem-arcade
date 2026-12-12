@@ -1,3 +1,4 @@
+import {solveMechanism} from '../mystery/mechanisms.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindInputs,unpack} from '../lib/input.js'
@@ -196,9 +197,9 @@ function walkTo({s,step,until},[x,z],player=null){
     step()
   }
   const fore=[['KeyW','KeyS'],['ArrowUp','ArrowDown']]
-  walkAxis('z',()=>0,fore)
+  walkAxis('z',()=>z>18?40:0,fore)
   walkAxis('x',i=>x+(i?.33:-.33),[['KeyA','KeyD'],['ArrowLeft','ArrowRight']])
-  walkAxis('z',()=>z-Math.sign(z)*1.14,fore)
+  walkAxis('z',()=>z-Math.sign(z-(z>18?40:0))*1.14,fore)
   if(player!==1)assert.equal(s.view,'walk')
 }
 function dismiss({s,wait,tap}){
@@ -224,21 +225,8 @@ function shutter({s,step,tap,until}){
   },15)
   assert.deepEqual([...catches],[0,1,2])
 }
-function mirror({s,step,wait,until}){
-  const v=s.clue
-  until(()=>v.a>=v.target,()=>step('KeyD'))
-  if(!s.solo){
-    wait(24)
-    assert.equal(v.hold,0,'one aligned beam cannot solve the mirror')
-    until(()=>v.b>=1-v.target,()=>step(null,'ArrowRight'))
-  }
-  until(()=>v.hold>.32,()=>step())
-  until(()=>v.a<v.target-.16,()=>step('KeyA'))
-  const progress=v.hold
-  wait(18)
-  assert.ok(v.hold<progress,'leaving the beam target loses progress')
-  until(()=>s.view==='evidence',()=>step(steer(v.target-v.a,0,.01),
-    s.solo?null:steer(1-v.target-v.b,1,.01)))
+function mechanism({s,step,until}){
+  until(()=>s.view==='evidence',()=>step(...solveMechanism(s)),35)
 }
 function ledger({s,step,until},takeRisk){
   if(takeRisk){
@@ -329,7 +317,7 @@ function footprint({s,tap,until,step}){
   },1)
   tap('Space')
 }
-const solvers=[shutter,mirror,ledger,radio,safe,cipher,footprint]
+const solvers=[shutter,mechanism,ledger,radio,safe,cipher,footprint,mechanism]
 function interviewGuest(driver,notes,k){
   const {s,tap,wait}=driver
   walkTo(driver,s.witnesses[k])
@@ -374,7 +362,7 @@ function investigate(driver,notes,k){
   solvers[s.tasks[k]](driver,s.caseNo===3)
   assert.ok(s.found[k])
   assert.equal(s.view,'evidence')
-  notes.clues.push(evidence(s,k))
+  notes.clues[k]=evidence(s,k)
   assert.equal(s.examYaw,0)
   assert.equal(s.examTilt,0)
   if(s.solo){
@@ -394,9 +382,53 @@ function investigate(driver,notes,k){
   assert.equal(s.score,score+400,'reviewing a clue must not award more points')
 }
 
+function clearStudy({s,step,until,wait,tap}){
+  assert.ok(!ready(s))
+  const v=s.study
+  const drive=(x,z,a,b,c,d)=>Math.abs(x)>.04?(x>0?b:a):Math.abs(z)>.04?(z>0?d:c):null
+  const go=(who,x,z,hold=false)=>{
+    const p=s.p[who]
+    until(()=>Math.abs(x-p.x)<.05&&Math.abs(z-p.z)<.05,()=>{
+      const key=drive(x-p.x,z-p.z,...(who?['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']:['KeyA','KeyD','KeyW','KeyS']))
+      if(who)step(hold?'Space':null,key)
+      else step(key)
+    })
+  }
+  for(let i=0;i<(s.solo?1:2);i++){
+    go(i,s.p[i].x,40)
+    go(i,i?.2:-1.75,40)
+  }
+  go(0,-1.75,36.65)
+  if(!s.solo){
+    step('Space');wait(160)
+    assert.ok(v.caught>0&&!v.solved)
+  }
+  step('Space')
+  until(()=>v.open>.95,()=>step('Space'))
+  const lead=s.solo?0:1
+  if(!lead){step();go(0,0,36.65)}
+  go(lead,.15,26.1,true)
+  const tapBook=k=>{step(s.solo?k:'Space',s.solo?null:k);step(s.solo?null:'Space')}
+  const pull=lead?'Enter':'Space'
+  tapBook(pull)
+  assert.equal(s.view,'books')
+  for(let i=0;i<40;i++)step(s.solo?null:'Space')
+  if(v.pick===v.target)tapBook(lead?'ArrowRight':'KeyD')
+  tapBook(pull)
+  assert.ok(s.flash>0&&!v.solved)
+  until(()=>v.pick===v.target,()=>tapBook(lead?'ArrowRight':'KeyD'))
+  const score=s.score
+  tapBook(pull)
+  assert.equal(s.view,'secret')
+  assert.ok(v.solved)
+  assert.equal(s.score,score+500)
+  wait(220)
+  assert.equal(v.reveal,1)
+  dismiss({s,wait,tap})
+}
 function accuse({s,tap,wait,until},notes,mistakes){
   const {suspect,other,excluded,file,script}=deduce(notes)
-  const base=150*notes.guests.length+400*notes.clues.length
+  const base=500+150*notes.guests.length+400*notes.clues.length
   assert.equal(s.score,base)
   if(s.solo)tap('ShiftLeft')
   else tap(null,'Slash')
@@ -498,17 +530,24 @@ for(const [venue,room] of venues.entries()){
         assert.equal(s.view,'brief')
         dismiss(d)
         const notes={guests:[],clues:[]}
-        for(let i=0;i<Math.max(s.witnesses.length,s.benches.length);i++){
-          if(i<s.witnesses.length){
-            assert.equal(ready(s),false)
-            interviewGuest(d,notes,i)
+        for(let i=0;i<s.cast.length;i++){
+          assert.equal(ready(s),false)
+          interviewGuest(d,notes,i)
+        }
+        for(const wing of [false,true]){
+          if(wing){
+            walkTo(d,[15.06,0])
+            d.tap('Space')
+            if(!solo)d.tap(null,'Enter')
+            assert.ok(s.p.every(p=>p.z>39))
           }
-          if(i<s.benches.length){
+          for(const [i,bench] of s.benches.entries())if((bench[1]>18)===wing){
             assert.equal(ready(s),false)
             investigate(d,notes,i)
             solved.add(s.tasks[i])
           }
         }
+        clearStudy(d)
         assert.ok(ready(s))
         accuse(d,notes,[0,1,2,s.cast.length][s.caseNo%4])
       }catch(error){

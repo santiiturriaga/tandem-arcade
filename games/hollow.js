@@ -4,7 +4,7 @@ export const meta = {
   id:'hollow', title:'Crystal Hollow', genre:'Adventure', color:'#43efbb',
   goal:'Mine every gold crystal in three caverns before your shared air runs out.',
   controls:'Swim with WASD. Hold Space near gold to mine. Shift dashes and stuns jellyfish.',
-  tip:'Split up for small crystals. Twin crystals need both beams at once. Grab hidden pearls for air!',
+  tip:'Twin crystals need both beams. Swim through both green beacons within 5s to stun all jellyfish. Pearls restore air.',
   target:3000
 }
 
@@ -58,9 +58,12 @@ function nextRoom(s) {
     return {x:a,y:b,a,b,phase:roll()*TAU,stun:0}
   })
   s.events = []
+  // Offset the beacons each dive without advancing the chamber generator.
+  s.beacons=[370,910].map((x,i)=>({x:x+floor(roll()*101)-50,y:360+(i?1:-1)*(s.room%2?1:-1)*44,occupied:false}))
+  s.lit=-1;s.link=0;s.surge=0
 }
 export function create(seed,solo) {
-  const s={seed,solo,t:0,score:0,room:0,air:50,total:0,treasures:0}
+  const s={seed,solo,t:0,score:0,room:0,air:50,total:0,treasures:0,links:0}
   nextRoom(s)
   return s
 }
@@ -124,6 +127,30 @@ function companion(s) {
   const r=Math.hypot(dx,dy)
   return {x:dx/Math.max(50,r),y:dy/Math.max(50,r),a:leader.beam>=0,bp:r>300}
 }
+function relay(s,dt,fx){
+  s.surge=Math.max(0,s.surge-dt)
+  if(s.lit===2 || s.exit)return
+  s.link=Math.max(0,s.link-dt)
+  if(!s.link)s.lit=-1
+  for(const [i,b] of s.beacons.entries()){
+    const occupied=s.team.some(p=>range(p,b)<57)
+    const entered=occupied&&!b.occupied
+    b.occupied=occupied
+    if(s.lit===i||!entered)continue
+    if(s.lit===-1){
+      s.lit=i;s.link=5
+      burst(s,b.x,b.y,'signal')
+      fx('ping',1.35,.62)
+    }else{
+      s.lit=2;s.link=0;s.surge=5;s.score+=90;s.links++
+      for(const j of s.jellies)j.stun=5
+      for(const p of s.team)p.cool=0
+      burst(s,b.x,b.y,'signal',90)
+      fx('tune',1.55,.82)
+      return
+    }
+  }
+}
 export function update(s,inputs,dt,fx) {
   s.t += dt
   if (s.end) return
@@ -131,6 +158,7 @@ export function update(s,inputs,dt,fx) {
   if (!s.exit) s.air=Math.max(0,s.air-dt)
   steer(s,s.team[0],inputs[0],dt,fx,0)
   steer(s,s.team[1],s.solo ? companion(s) : inputs[1],dt,fx,1)
+  relay(s,dt,fx)
   for (const [i,j] of s.jellies.entries()) {
     const phase = j.phase+(s.t-s.entered)*(.64+s.room*.07)
     j.x = j.a+138*sin(phase)
@@ -184,7 +212,7 @@ export function update(s,inputs,dt,fx) {
       s.score+=175
       s.treasures++
       burst(s,l.x,l.y,'pearl',175)
-      fx('bell',1.6,.68)
+      fx('ping',1.6,.68)
     }
   }
   if (!s.air) s.end={win:false,title:'Out of air',detail:'You mined '+s.total+' of 18 crystals on this dive.'}
@@ -587,10 +615,41 @@ function diver(c,p,i,t,o,scale,cover) {
     ring(c,p.x,y,35,Math.PI*.27,Math.PI*(.27+.46*(1-p.cool/1.9)),color,3.4)
   }
 }
+export function beaconLight(c,s){
+  const glowColor='#72ffd1'
+  if(s.lit===2){
+    const t=5-s.surge
+    if(t<.85){
+      c.save();c.globalAlpha=.72*(1-t/.85)
+      for(const b of s.beacons)circle(c,b.x,b.y,40+t*900,null,glowColor,5)
+      c.restore()
+    }
+    return
+  }
+  for(const [i,b] of s.beacons.entries()){
+    const on=i===s.lit, r=30+3*sin(s.t*4)
+    circle(c,b.x,b.y,r,null,on?'#fff':glowColor,2)
+    if(!on&&s.link){
+      ring(c,b.x,b.y,42,-Math.PI/2,-Math.PI/2+TAU*s.link/5,'#fff3a3',4)
+    }
+    for(let j=0;j<3;j++){
+      const a=s.t*1.6+j*TAU/3
+      circle(c,b.x+r*cos(a),b.y+r*sin(a),3.5,'#fff')
+    }
+  }
+  if(s.link){
+    const a=s.beacons[s.lit],b=s.beacons[1-s.lit]
+    for(let i=0;i<20;i++){
+      const u=.09+.82*((s.t*.59+i/20)%1)
+      circle(c,mix(a.x,b.x,u),mix(a.y,b.y,u)+sin(u*14+s.t*4)*7,1.5+i%4*.55,'#96ffdfb0')
+    }
+  }
+}
 export function effects(c,s) {
+  beaconLight(c,s)
   for(const e of s.events) {
     const f=(s.t-e.t)/1.05
-    const ink=({ore:'#ffdf72',pearl:'#affff1',ice:colors[0],rose:colors[1],ouch:'#ff95a9',stun:'#c5ffd4'})[e.kind]
+    const ink=({ore:'#ffdf72',pearl:'#affff1',ice:colors[0],rose:colors[1],ouch:'#ff95a9',stun:'#c5ffd4',signal:'#76ffcb'})[e.kind]
     c.save()
     c.globalAlpha=Math.max(0,1-f*2.6)
     circle(c,e.x,e.y,12+f*226,null,ink,3)
@@ -604,9 +663,9 @@ export function effects(c,s) {
       }
     }
     if(e.value) {
-      const text=e.value<0?'−3s':e.kind==='ore'?'+'+e.value:'+175  •  +5s'
+      const text=e.value<0?'−3s':e.kind==='pearl'?'+175  •  +5s':'+'+e.value
       c.globalAlpha=clamp(3-3*f,0,1)
-      const y=e.y-41-56*f
+      const y=e.y-(e.kind==='signal'?98:41)-56*f
       label(c,text,e.x,y+2,23,'#081829')
       label(c,text,e.x,y,23,ink)
     }
@@ -627,6 +686,11 @@ export function gauges(c,s,view) {
   label(c,(s.ore.length-s.left)+'/'+s.ore.length,290,42,19,'#ffe19c')
   line(c,319,32,319,53,'#346172',1)
   label(c,'CAVE '+s.room+' / 3',381,42,16,'#bfeee7')
+  if(!s.exit&&(s.link||s.surge)){
+    rect(c,474,20,332,43,'#051727ed',21)
+    label(c,s.link?'Touch the other beacon   '+Math.ceil(s.link)+'s':'Jellyfish stunned   '+Math.ceil(s.surge)+'s',640,40,18,'#92ffda')
+    rect(c,504,55,272*(s.link||s.surge)/5,3,'#72ffd1',2)
+  }
   let message=''
   if(s.exit) message=s.room===3?'All crystals recovered!':'Cave clear!    Diving deeper…'
   else if(s.ore.some((o,i)=>o.twin && o.p<1 && s.team.filter(p=>p.beam===i).length===1)) {
@@ -634,6 +698,7 @@ export function gauges(c,s,view) {
   } else if(!s.total && s.t<10 && !s.team.some(p=>p.beam!==-1)) {
     message=view.local?'Swim near gold  •  Hold Space or Enter':'Swim near gold  •  Hold Space to mine'
   } else if(s.loot) message='Grab the pearl for +5s of air'
+  else if(!s.links&&s.lit<0&&s.total===1&&s.t<15)message='Touch both green beacons to stun jellyfish'
   if(message) {
     const w=message.length*9+34
     rect(c,640-w/2,653,w,42,'#061526ee',21)
@@ -655,6 +720,11 @@ export function draw(c,state,view) {
   c.lineCap='round'
   background(c,s,cover)
   currents(c,t)
+  if(!cover&&s.lit!==2)for(const b of s.beacons){
+    glow(c,b.x,b.y,64,'#25ffb8aa')
+    circle(c,b.x,b.y,20,'#075f6e','#67ffd6',4)
+    star(c,b.x,b.y,12)
+  }
   s.ore.forEach((o,i)=>deposit(c,s,o,i,t,cover))
   if(!cover && s.loot) {
     const {x,y}=s.loot

@@ -4,7 +4,7 @@ export const meta = {
   id: 'drift', title: 'Coral Current', genre: 'Adventure', color: '#44ead9',
   goal: 'Free five dolphin calves before the tide turns.',
   controls: 'Swim with WASD. Tap Space for a tail kick. Fill both colors with matching rings, then press Shift together to leap.',
-  tip: 'Both dolphins must be airborne together. In solo, your partner follows your leap. Jellies cost time.',
+  tip: 'Clear two pairs of rings in sync to share a jelly shield. Leap together when both colors are full. Your solo partner follows.',
   target: 4000
 }
 
@@ -32,6 +32,7 @@ function gate(s,x){
 export function create(seed,solo){
   const s={seed,solo,t:0,score:0,life:82,saved:0,scroll:0,index:0,flip:0,
     gates:[], jellies:[], arrivals:0, release:0, perfect:false, penalty:0,
+    pairs:0,linked:0,blocked:0,
     p:[0,1].map(i=>({x:home(i),y:i?524:342,vx:0,vy:0,rings:0,kick:0,cool:0,
       phase:0,angle:0,sting:0,lit:0,splash:0,sx:0,jumped:0,chain:0,trail:[]}))}
   gate(s,748);gate(s,1160)
@@ -103,13 +104,25 @@ function collect(s,p,i,fx){
       g.got[i]=true;g.pulse[i]=.48;p.lit=.42;p.rings++
       p.chain=min(5,p.chain+1)
       s.score+=25+5*p.chain
-      if(g.got[1-i])s.score+=28
+      if(g.got[1-i]){
+        s.score+=28
+        if(s.t-g.first<=.78&&s.pairs<2){
+          s.pairs++;s.linked=.92
+          fx('gem',s.pairs===2?2:1.74,.48)
+        }
+      }else g.first=s.t
       fx('gem',.98+.145*p.rings+i*.088,.73)
       if(ready(s))fx('jump',1.68,.74)
     }
   }
   if(!p.sting)for(const j of s.jellies){
     if(hypot(j.x-p.x,jellyY(j,s.t)-p.y)<42){
+      if(s.pairs===2){
+        s.jellies.splice(s.jellies.indexOf(j),1)
+        s.pairs=0;s.linked=0;s.blocked=.95
+        fx('pop',1.56,.72)
+        break
+      }
       p.sting=1.36;p.kick=0;p.vx=-237;p.chain=0
       s.life-=1.25;s.penalty=.87
       fx('hit',1.4,.49)
@@ -123,6 +136,7 @@ export function update(s,inputs,dt,fx){
   if(s.end)return
   if(!s.release)s.life=max(0,s.life-dt)
   s.penalty=max(0,s.penalty-dt)
+  s.linked=max(0,s.linked-dt);s.blocked=max(0,s.blocked-dt)
   const scroll=dt*speed(s)
   s.scroll+=scroll
   for(const g of s.gates){
@@ -530,7 +544,44 @@ function calf(c,s,t){
   c.restore()
 }
 
+export function shield(c,s){
+  const [a,b]=s.p
+  c.save()
+  // A brief braid joins the two swimmers when their rings or jumps align.
+  const leap=a.phase===2&&b.phase===2
+  if(leap||s.linked){
+    const span=hypot(b.x-a.x,b.y-a.y)||1
+    c.globalAlpha=leap?.86:min(1,s.linked*3)
+    for(let k=0;k<2;k++){
+      c.beginPath()
+      for(let j=6;j<=30;j++){
+        const f=j/36,w=sin(f*Math.PI)*sin(f*TAU*1.5-s.t*8+k*Math.PI)*13
+        c.lineTo(mix(a.x,b.x,f)+(b.y-a.y)*w/span,mix(a.y,b.y,f)-(b.x-a.x)*w/span)
+      }
+      paint(c,null,COLORS[k],4)
+    }
+    for(let j=2;j<5;j++)star(c,mix(a.x,b.x,j/6),mix(a.y,b.y,j/6),5+sin(j+s.t*10)*3,CREAM)
+  }
+  c.globalAlpha=1
+  if(s.pairs===2||s.blocked)for(const p of s.p){
+    if(p.phase)continue
+    const fade=s.blocked?s.blocked**3:1,r=76+3*sin(s.t*5)+(1-fade)*44
+    c.save();c.translate(p.x,p.y);c.rotate(p.angle);c.scale(1,.63)
+    c.globalAlpha=fade
+    circle(c,0,0,r,'#cdffff18','#d8ffffaa',2)
+    c.beginPath();c.arc(0,0,r-6,3.8,4.48);paint(c,null,'#ffffffcb',4)
+    for(let j=0;j<3;j++)star(c,r*cos(s.t+j*2.1),r*sin(s.t+j*2.1),7,CREAM)
+    c.restore()
+  }
+  c.restore()
+}
+export function shieldStatus(c,s){
+  if(!s.pairs&&!s.blocked)return
+  rect(c,531,23,218,40,'#042946ed',18)
+  label(c,s.blocked?'Sting blocked!':s.pairs===2?'Jelly shield ready':'Ring pairs   1 / 2',640,43,18,CREAM)
+}
 function hud(c,s,local){
+  shieldStatus(c,s)
   const panel='#062542e8',gold='#ffe889'
   rect(c,22,16,436,54,panel,17)
   label(c,'CALVES',74,43,16,'#abe9ed')
@@ -594,6 +645,7 @@ export function draw(c,s,view){
     else if(!g.got[i]&&s.p[i].rings<quotas[s.saved])hoop(c,g.x,g.y[i],i,t)
   }
   if(s.arrivals||s.release)calf(c,s,t)
+  shield(c,s)
   for(let i=0;i<2;i++){
     const p=s.p[i]
     wake(c,p,i,s)

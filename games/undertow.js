@@ -1,14 +1,18 @@
 export const meta = {
   id:'undertow', title:'Undertow', genre:'Adventure', color:'#2ce5df',
   goal:'Touch gold chests and return all 12 to the salvage pod before you run out of air.',
-  controls:'Swim with WASD. Space leaves a sonar lure. Shift dashes. Touch a hurt diver to rescue them.',
-  tip:'Drop a lure, then swim away. Sharks commit when the red line appears. The pod is safe.',
+  controls:'WASD to swim, Shift to dash, Space to drop sonar. Touch a stranded diver to rescue them.',
+  tip:'Two sonar lures form a net that stuns sharks. Deliver two chests together for extra air.',
   target:1550
 }
 
 const tau = Math.PI*2, {cos,sin,abs,hypot,max,min} = Math
 const aqua = '#5ff5ff', rose = '#ff819b', gold = '#ffdb62', white = '#ecffff'
 const bell = {x:640,y:142}
+const vents=[334,946]
+function current(s,x,y){
+  return s.n>=4 && y>205 && vents.some(cx=>abs(x-cx)<65)
+}
 function clamp(x,l,h){ return max(l,min(h,x)) }
 function distance(p,q){ return hypot(p.x-q.x,p.y-q.y) }
 function random(s) {
@@ -33,6 +37,7 @@ function spread(s) {
 }
 export function create(seed,solo) {
   const s = {seed:seed>>>0, solo, t:0, score:0, n:0, air:75, flare:0, loot:[], lures:[],
+    extra:0, pairs:0, last:null, combo:0, net:0, saves:0,
     divers:[0,1].map(i=>({x:556+168*i,y:213,d:i?1:-1,vx:0,vy:0,bag:false,dash:0,
       dx:0,dy:0,boost:0,sonar:0,down:0,safe:0,blink:0})),
     sharks:[shark(1170,450)]}
@@ -52,7 +57,7 @@ function pilot(s) {
   }
   const d=distance(p,q), danger=s.sharks.some(h=>distance(h,p)<228 && h.mode!=='sweep')
   return {x:d>12?(q.x-p.x)/d:0,y:d>12?(q.y-p.y)/d:0,
-    ap:danger && !s.lures.length && d>105, bp:danger && d>85}
+    ap:!!s.lures.length || (danger && d>105), bp:danger && d>85}
 }
 function revive(p) { p.down=0; p.safe=2; p.blink=.45 }
 function swim(s,p,u,i,dt,fx) {
@@ -67,7 +72,12 @@ function swim(s,p,u,i,dt,fx) {
   if(u.ap && !p.sonar) {
     s.lures.push({x:p.x,y:p.y,life:3.1,i})
     p.sonar=7.5
-    fx('bell',.66,.75)
+    if(s.lures.length===2){
+      // A well-timed reply grants the same full window, even over a slow connection.
+      s.lures[0].life=3.1
+      s.net++
+      fx('hum',1.52,.85)
+    }else fx('pop',.66,.75)
   }
   if(u.bp && !p.boost){
     p.dash=.23; p.boost=2.7; p.dx=x||y?x:p.d; p.dy=y
@@ -75,11 +85,18 @@ function swim(s,p,u,i,dt,fx) {
   }
   const speed=(p.bag?156:191)*(i && s.solo?.83:1)
   p.vx+=((p.dash?510*p.dx:speed*x)-p.vx)*min(1,dt*(p.dash?45:11))
-  p.vy+=((p.dash?510*p.dy:speed*y)-p.vy)*min(1,dt*(p.dash?45:11))
+  const ride=current(s,p.x,p.y) && y<0
+  p.vy+=((p.dash?510*p.dy:speed*y*(ride?1.85:1))-p.vy)*min(1,dt*(p.dash?45:11))
   p.x=clamp(p.x+p.vx*dt,55,1225)
   p.y=clamp(p.y+p.vy*dt,89,626)
   if(p.bag && distance(p,bell)<78){
     p.bag=false; p.blink=.5; s.score+=100; s.n++; s.flare=s.t
+    if(s.last && s.last.i!==i && s.t-s.last.at<=2.5){
+      s.last=null; s.pairs++; s.score+=40; s.combo=1.7
+      s.extra+=2; s.air=min(75,s.air+2)
+      for(const diver of s.divers) diver.boost=0
+      fx('gem',1.85)
+    }else s.last={i,at:s.t}
     fx('gem',1+(s.n%4)*.13)
     if(s.n===8) {
       const h=shark(s.sharks[0].x<640?1270:10,540,s.sharks[0].x<640?-1:1)
@@ -97,7 +114,19 @@ function swim(s,p,u,i,dt,fx) {
 }
 function hunt(s,h,dt,fx,j) {
   const tier=Math.floor(s.n/4)
+  if(s.lures.length===2 && h.net!==s.net){
+    const [a,b]=s.lures, dx=b.x-a.x, dy=b.y-a.y
+    const frac=clamp(((h.x-a.x)*dx+(h.y-a.y)*dy)/max(1,dx*dx+dy*dy),0,1)
+    if(hypot(h.x-a.x-frac*dx,h.y-a.y-frac*dy)<53){
+      h.net=s.net; h.mode='stun'; h.wait=2.8; h.vx=h.vy=0
+      s.score+=25; fx('splash',1.35,.8)
+    }
+  }
   h.wait-=dt
+  if(h.mode==='stun'){
+    if(h.wait<=0) { h.mode='sweep'; h.wait=1 }
+    return
+  }
   if(h.mode==='sweep' && h.wait<=0) h.mode='hunt'
   if(h.mode==='sweep'){
     h.vx=h.d*(96+tier*10)
@@ -155,21 +184,26 @@ function hunt(s,h,dt,fx,j) {
 export function update(s,inputs,dt,fx) {
   s.t+=dt
   if(s.end) return
-  s.air=max(0,75-s.t)
+  s.air=clamp(75+s.extra-s.t,0,75)
+  s.combo=max(0,s.combo-dt)
+  if(s.last && s.t-s.last.at>2.5) s.last=null
   s.lures=s.lures.filter(l=>(l.life-=dt)>0)
   swim(s,s.divers[0],inputs[0],0,dt,fx)
   // Let the player lead the first dive. The partner then swims independently.
-  if(s.solo && (inputs[0].x || inputs[0].y || inputs[0].bp)) s.started=true
+  if(s.solo && (inputs[0].x || inputs[0].y || inputs[0].bp || inputs[0].ap)) s.started=true
   swim(s,s.divers[1],s.solo?(s.started?pilot(s):{x:0,y:0}):inputs[1],1,dt,fx)
   const [a,b]=s.divers
   if(!!a.down!==!!b.down && distance(a,b)<56){
-    revive(a.down?a:b); fx('bell',1.3,.85)
+    revive(a.down?a:b); s.saves++
+    a.safe=b.safe=2; a.boost=b.boost=0
+    fx('gem',1.3,.85)
   }
   for(let j=0;j<s.sharks.length;j++) hunt(s,s.sharks[j],dt,fx,j)
   if(s.n===12) {
     const bonus=Math.ceil(s.air*10)
     s.score+=bonus
-    s.end={win:true,title:'Treasure recovered!',detail:'All 12 chests aboard with '+Math.ceil(s.air)+' seconds of air to spare.'}
+    const rescued=s.saves===1?'1 rescue':s.saves+' rescues'
+    s.end={win:true,title:'Treasure recovered!',detail:'All 12 aboard with '+Math.ceil(s.air)+'s to spare. You earned '+s.pairs*2+'s of air and made '+rescued+'.'}
   }else if(!s.air) s.end={win:false,title:'Out of air',detail:'You recovered '+s.n+' of 12 chests before surfacing.'}
 }
 
@@ -488,6 +522,70 @@ function diver(c,p,i,t,k,cover) {
     }
   }
 }
+// Shared by the spatial scene and the canvas fallback.
+export function diveSignals(c,s,view) {
+  c.save()
+  const t=s.t
+  if(s.n>=4) for(const x of vents){
+    for(let j=0;j<26;j++){
+      const f=(j*.381+t*(.24+.032*(j%4)))%1
+      const u=x+sin(j*31)*53+cos(t*4+j)*5, v=637-f*444
+      c.globalAlpha=sin(f*Math.PI)*.66
+      spot(c,u,v,2+j%5,'#69faff19',2+j%5,'#a5fff3a0',1.5)
+    }
+    for(let j=0;j<5;j++){
+      const f=(j*.2+t*.36)%1, y=630-f*425
+      c.globalAlpha=sin(f*Math.PI)*.54
+      for(const d of [-1,1])beam(c,x,y,x+d*18,y+10,'#71fbea',3)
+    }
+    c.globalAlpha=1
+    spot(c,x,633,47,'#244e78bf',8,'#82fce1',2)
+  }
+  if(s.lures.length===2){
+    const [a,b]=s.lures, dx=b.x-a.x, dy=b.y-a.y
+    const col=ramp(c,a.x,a.y,b.x,b.y,a.i?rose:aqua,white,b.i?rose:aqua)
+    c.globalAlpha=min(1,a.life*3)
+    c.save()
+    c.translate(a.x,a.y); c.rotate(Math.atan2(dy,dx))
+    const len=hypot(dx,dy)
+    beam(c,0,0,len,0,'#63f4ff40',24)
+    for(const d of [-1,1]){
+      c.beginPath()
+      for(let j=0;j<=66;j++){
+        const f=j/66
+        c.lineTo(len*f,d*sin(f*Math.PI)*(9+8*sin(f*36-t*9)))
+      }
+      c.strokeStyle=col;c.lineWidth=2;c.stroke()
+    }
+    beam(c,0,0,len,0,white,2)
+    for(let j=0;j<9;j++)spot(c,len*((j/9+t*.65)%1),0,3,white)
+    c.restore(); c.globalAlpha=1
+  }
+  for(const h of s.sharks)if(h.mode==='stun'){
+    for(let j=0;j<5;j++){
+      const a=t*4+j*tau/5,x=h.x+cos(a)*37,y=h.y-45+sin(a)*10
+      beam(c,x-4,y,x+4,y,gold,2);beam(c,x,y-6,x,y+6,white,2)
+    }
+  }
+  const last=s.last, lure=s.lures[0], next=lure?1-lure.i:0
+  const prompt=s.combo?'PAIRED DELIVERY   +2s AIR   •   +40':
+    last && s.divers[1-last.i].bag?'RETURN TO POD   •   +2s AIR':
+    s.lures.length===2?'SONAR NET   •   '+lure.life.toFixed(1)+'s':
+    lure && !s.divers[next].sonar && !(s.solo&&next)?
+      'P'+(next+1)+'   '+(view.local&&next?'ENTER':'SPACE')+' TO LINK SONAR':
+    t<4 && !s.n?(s.divers.some(p=>p.bag)?'CARRY GOLD TO THE POD':'DIVE 1   •   SWIM TO A CHEST'):
+    s.n>=4&&s.n%4===0&&t-s.flare<3.5?(s.n===4?'DIVE 2   •   RIDE BUBBLES UP':'DIVE 3   •   TWO SHARKS'):null
+  if(prompt){
+    const w=prompt.length*9+58
+    block(c,640-w/2,665,w,38,16,'#041832e3')
+    text(c,prompt,640,684,16,s.combo?gold:white)
+    if(last && !s.combo && s.divers[1-last.i].bag){
+      const f=clamp(1-(t-last.at)/2.5,0,1)
+      block(c,640-90*f,697,180*f,3,2,gold)
+    }
+  }
+  c.restore()
+}
 function status(c,s) {
   const air=s.air<15?'#ff7189':aqua
   block(c,22,18,277,46,20,'#051833dc')
@@ -528,6 +626,7 @@ export function draw(c,s,view) {
     return
   }
   divingBell(c,s)
+  diveSignals(c,s,view)
   for(const l of s.loot) chest(c,l.x,l.y+sin(2*t+l.x)*4,1,t)
   for(const l of s.lures){
     const col=l.i?rose:aqua

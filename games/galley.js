@@ -4,7 +4,7 @@ export const meta = {
   id:'galley', title:'Rush Hour', genre:'Party', color:'#ff9a52',
   goal:'Serve 10 sushi orders before the 75-second lunch rush ends.',
   controls:'Move to a bin and hold Space to prep. Hold Space at a matching plate to add your ingredient. Shift dashes.',
-  tip:'Split the work. One chef brings rice while the other handles toppings. Your solo partner always brings rice.',
+  tip:'Gold tickets earn a tip and faster prep for both chefs. In solo, your partner brings rice.',
   target:1750
 }
 const bins=[166,482,798,1114], tables=[252,640,1028], colors=['#5ff5ff','#ff819b']
@@ -15,13 +15,14 @@ function order(s,i,first=false) {
   const needs=[0,topping]
   if(s.served>=4 && (s.served>=7 || rand(s)<.55)) needs.push(1+(topping+Math.floor(rand(s)*2))%3)
   const life=(first?32+i*4:25)+4*(needs.length-2)
-  return {needs,mask:0,life,max:life,guest:first?i:Math.floor(rand(s)*5),pop:0,wait:0,pay:0}
+  return {needs,mask:0,life,max:life,guest:first?i:Math.floor(rand(s)*5),pop:0,wait:0,pay:0,gold:0,tipped:false}
 }
 export function create(seed,solo) {
-  const s={seed,solo,t:0,score:0,served:0,clock:75,streak:0,chain:0,orders:[],
+  const s={seed,solo,t:0,score:0,served:0,clock:75,streak:0,chain:0,orders:[],rush:0,tips:0,nextGold:3,
     cats:[0,1].map(i=>({x:i?500:780,y:401,dx:0,dy:0,dir:i?1:-1,dash:0,cd:0,hand:-1,work:0,focus:-1,step:0,hop:0,whoops:0}))}
   s.start=Math.floor(rand(s)*3)
   s.orders=tables.map((_,i)=>order(s,i,true))
+  s.orders[s.start].gold=12
   return s
 }
 function station(p) {
@@ -44,7 +45,7 @@ function sousChef(s) {
     for(let i=0;i<3;i++){
       const o=s.orders[i]
       if(!wants(o,0))continue
-      const d=o.life+(o.mask?0:32)+abs(tables[i]-p.x)/150
+      const d=o.life+(o.mask?0:32)+abs(tables[i]-p.x)/150-(o.gold?14:0)
       if(d<priority){priority=d;x=tables[i];y=308}
     }
   }
@@ -56,7 +57,7 @@ function act(s,p,id,dt,held,fx) {
   if(!held || id<0)return
   if(id<4) {
     if(p.hand===id)return
-    p.work+=dt/.31
+    p.work+=dt/(s.rush ? .155 : .31)
     if(p.work<1)return
     p.hand=id;p.work=0;p.hop=.28
     fx('pop',1+id*.10,.75)
@@ -74,6 +75,10 @@ function act(s,p,id,dt,held,fx) {
   s.served++
   s.streak=s.chain>0?min(5,s.streak+1):1;s.chain=6
   o.pay=110+20*(s.streak-1)+(o.needs.length===3?50:0)
+  if(o.gold){
+    o.tipped=true;o.pay+=60;s.rush=5;s.tips++
+    fx('tune',1.4,.84)
+  }
   s.score+=o.pay
   o.wait=1.25
   fx('gem',.93+s.streak*.12)
@@ -96,11 +101,13 @@ export function update(s,inputs,dt,fx) {
   s.t+=dt
   if(s.end)return
   s.clock=max(0,75-s.t)
+  s.rush=max(0,s.rush-dt)
   s.chain=max(0,s.chain-dt)
   if(!s.chain)s.streak=0
   for(let i=0;i<3;i++) {
     const o=s.orders[i]
     o.pop=max(0,o.pop-dt)
+    o.gold=max(0,o.gold-dt)
     if(o.wait){
       o.wait-=dt
       if(o.wait<=0)s.orders[i]=order(s,i)
@@ -108,12 +115,55 @@ export function update(s,inputs,dt,fx) {
       o.wait=.94;s.chain=0;s.streak=0;fx('hit',.89,.52)
     }
   }
+  // Pick a fresh ticket after each third delivery. Expiring only costs the tip.
+  if(s.served>=s.nextGold && !s.orders.some(o=>o.gold&&!o.wait)){
+    const fresh=s.orders.find(o=>!o.wait&&!o.mask&&o.life>=12)
+    if(fresh){
+      fresh.gold=12;s.nextGold+=3
+      fx('ping',1.14,.54)
+    }
+  }
   move(s,s.cats[0],inputs[0],dt,fx)
   if(s.served<10)move(s,s.cats[1],s.solo?sousChef(s):inputs[1],dt,fx)
   if(s.served===10){
     s.score+=Math.ceil(s.clock)*5
-    s.end={win:true,title:'Lunch rush cleared!',detail:'All 10 guests served with '+Math.ceil(s.clock)+' seconds left.'}
+    s.end={win:true,title:'Lunch rush cleared!',detail:'10 guests served, '+s.tips+' gold tip'+(s.tips===1?'':'s')+' and '+Math.ceil(s.clock)+' seconds left.'}
   }else if(!s.clock)s.end={win:false,title:'Closing time',detail:'You served '+s.served+' of 10 guests before closing.'}
+}
+export function kitchenHints(c,s) {
+  const gold='#ffdf66',brown='#512132'
+  for(const [i,o] of s.orders.entries()){
+    const x=tables[i]+35
+    if(o.tipped||(!o.wait&&o.gold)){
+      const y=74
+      rect(c,x-70,y-14,140,28,brown,14)
+      rect(c,x-67,y-11,134,22,gold,11)
+      label(c,o.tipped?'TIP  +60':'TIP +60   '+Math.ceil(o.gold)+'s',x,y,15,brown)
+      for(const side of [-1,1]){
+        const u=x+side*56,r=5+sin(8*s.t)*1.5
+        line(c,u-r,y,u+r,y,brown,2);line(c,u,y-r,u,y+r,brown,2)
+      }
+    }
+    if(o.wait)continue
+    // Match carried ingredients to all accepting plates, even across the room.
+    for(const [j,p] of s.cats.entries())if(wants(o,p.hand)){
+      const u=tables[i]+(j?1:-1)*102,y=205+sin(s.t*6)*3
+      circle(c,u,y,11,ink,colors[j],3)
+      line(c,u-4,y+2,u,y-3,colors[j],3);line(c,u,y-3,u+4,y+2,colors[j],3)
+    }
+  }
+  if(s.rush){
+    rect(c,508,12,264,36,ink,18)
+    label(c,'DOUBLE PREP SPEED   '+Math.ceil(s.rush)+'s',640,28,16,gold)
+    rect(c,539,40,202*s.rush/5,3,gold,2)
+  }
+  for(let i=0;i<4;i++){
+    const demand=s.orders.filter(o=>wants(o,i))
+    if(!demand.length)continue
+    const x=bins[i]+107,y=572
+    circle(c,x,y,16,ink,demand.some(o=>o.gold)?gold:cream,2)
+    label(c,'×'+demand.length,x,y,15,demand.some(o=>o.gold)?gold:cream)
+  }
 }
 function at(c,x,y,k=1,r=0) { c.save();c.translate(x,y);c.scale(k,k);c.rotate(r) }
 function oval(c,x,y,w,h,f,edge,l=2) {
@@ -425,6 +475,7 @@ export function draw(c,s,view) {
   wood(c,0,175,1280,85)
   for(let i=0;i<3;i++)plate(c,s,i)
   counter(c,s)
+  kitchenHints(c,s)
   const [a,b]=s.cats
   const close=max(0,88-hypot(a.x-b.x,a.y-b.y))*.44
   for(const i of a.y>b.y?[1,0]:[0,1]){

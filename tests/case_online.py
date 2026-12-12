@@ -93,7 +93,7 @@ def steer(pages, values, targets, tolerance, speed=3.9, keys=('a', 'd')):
             if current is None:
                 return
             for i, (pos, target) in enumerate(zip(current, targets)):
-                if released[i]:
+                if released[i] or target is None:
                     continue
                 # Release the remote key early. A queued key-up travels the
                 # same path as the key-down before the host stops moving.
@@ -114,7 +114,7 @@ def steer(pages, values, targets, tolerance, speed=3.9, keys=('a', 'd')):
                 # before deciding whether a short correction is needed.
                 wait(pages[0], '!s.oldX.some(Boolean)')
                 rest = observe(pages[0], sample)
-                if rest is None or all(abs(x-y) <= tolerance for x, y in zip(rest, targets)):
+                if rest is None or all(y is None or abs(x-y) <= tolerance for x, y in zip(rest, targets)):
                     return
                 released = [False, False]
             pages[0].wait_for_timeout(20)
@@ -128,10 +128,50 @@ def steer(pages, values, targets, tolerance, speed=3.9, keys=('a', 'd')):
 def walk(pages, coords):
     x,z=coords
     # Use a shared aisle before approaching each station from its open side.
-    steer(pages,'s.p.map(p=>p.z)',[0,0],.31,keys=('w','s'))
+    aisle = 40 if z > 20 else 0
+    steer(pages,'s.p.map(p=>p.z)',[aisle,aisle],.31,keys=('w','s'))
     steer(pages,'s.p.map(p=>p.x)',[x-.25,x+.25],.4)
-    target=z+.95 if z<0 else z-.95
+    target=z+.95 if z<aisle else z-.95
     steer(pages,'s.p.map(p=>p.z)',[target,target],.35,keys=('w','s'))
+
+
+def enter_wing(pages):
+    steer(pages, 's.p.map(p=>p.z)', [0, 0], .3, keys=('w', 's'))
+    steer(pages, 's.p.map(p=>p.x)', [15.2, 15.2], .36)
+    for i, page in enumerate(pages):
+        page.keyboard.press('Space')
+        both(pages, f's.p[{i}].z>40')
+    both(pages, "s.view==='walk' && s.p.every(p=>p.z>40)")
+    print('PASS both detectives entered the private wing', flush=True)
+
+
+def study(pages, score):
+    host, guest = pages
+    steer(pages, 's.p.map(p=>p.z)', [40, 40], .32, keys=('w', 's'))
+    steer(pages, 's.p.map(p=>p.x)', [-1.75, 0], .32)
+    steer(pages, 's.p.map(p=>p.z)', [36.65, None], .31, keys=('w', 's'))
+    host.keyboard.down('Space')
+    try:
+        both(pages, 's.study.open>.94')
+        steer(pages, 's.p.map(p=>p.z)', [None, 26.1], .4, keys=('w', 's'))
+        guest.keyboard.press('Space')
+        both(pages, "s.view==='books' && s.clock>.46")
+        host.screenshot(path=OUT / 'case-online-guard.png')
+        guest.screenshot(path=OUT / 'case-online-books.png')
+        pick = observe(guest, 's.study.pick')
+        target = observe(host, 's.study.target')
+        assert pick in range(5) and target in range(5)
+        for _ in range((target-pick) % 5):
+            pick = (pick+1) % 5
+            hold_until(pages, 1, 'd', f's.study.pick==={pick}')
+        guest.keyboard.press('Space')
+        both(pages, "s.view==='secret' && s.study.solved")
+    finally:
+        host.keyboard.up('Space')
+    both(pages, f"s.view==='secret' && s.clock>2 && s.score==={score+500}")
+    dismiss(pages)
+    print('PASS guard, bookshelf and secret passage', flush=True)
+    return score+500
 
 
 def shutter(host, guest):
@@ -146,8 +186,56 @@ def shutter(host, guest):
 
 
 def mirror(host, guest):
-    target = observe(host, 's.clue.target')
-    steer((host, guest), '[s.clue.a,s.clue.b]', [target, 1-target], .08, speed=.41)
+    pages = (host, guest)
+    both(pages, 's.clue.turns.length===6 && s.clue.turns.every(Boolean)')
+    host.screenshot(path=OUT / 'case-online-mirrors.png')
+    for i, turn in enumerate(observe(host, 's.clue.turns')):
+        hold_until(pages, i % 2, 'd' if turn < 0 else 'a', f's.clue.turns[{i}]===0')
+    both(pages, 's.clue.light>.55')
+    guest.screenshot(path=OUT / 'case-online-stone.png')
+    color = guest.evaluate("""async () => {
+        const {stones,gemEvidence}=await import('./mystery/mechanisms.js')
+        const lit=gemEvidence(window.tandem().state).color
+        return stones.findIndex(([name])=>name===lit)
+    }""")
+    assert color in range(4)
+    for pick in range(1, color+1):
+        hold_until(pages, 1, 'd', f's.clue.pick==={pick}')
+    guest.keyboard.press('Space')
+    both(pages, "s.view==='evidence' || s.clue.result>0")
+
+
+def maze(host, guest):
+    pages = (host, guest)
+    host.screenshot(path=OUT / 'case-online-labyrinth.png')
+    # Read the direction to the next opening from the host's current ball
+    # position. Only physical keyboard events are sent to the two clients.
+    held = [None, None]
+    keys = {'KeyA': 'a', 'KeyD': 'd', 'ArrowUp': 'w', 'ArrowDown': 's', None: None}
+    deadline = monotonic() + 55
+    try:
+        while monotonic() < deadline:
+            desired = host.evaluate("""async () => {
+                const {solveMechanism}=await import('./mystery/mechanisms.js')
+                const s=window.tandem().state
+                return s.view==='puzzle' && !s.clue.sink ? solveMechanism(s) : null
+            }""")
+            if desired is None:
+                return
+            for i, key in enumerate(desired):
+                key = keys[key]
+                if held[i] != key:
+                    if held[i]:
+                        pages[i].keyboard.up(held[i])
+                    if key:
+                        pages[i].keyboard.down(key)
+                    held[i] = key
+            host.wait_for_timeout(45)
+        raise AssertionError(('Maze timed out', observe(host, 's.clue.ball')))
+    finally:
+        for page, key in zip(pages, held):
+            if key:
+                page.keyboard.up(key)
 
 
 def ledger(host, guest):
@@ -289,7 +377,7 @@ def investigate(host, guest):
     cast, witnesses, benches, tasks = observe(host, layout)
     assert [cast, witnesses, benches, tasks] == observe(guest, layout)
     assert 4 <= len(witnesses) == len(cast) == len(set(cast)) <= 6
-    puzzles = (shutter, mirror, ledger, radio, safe, cipher, footprint)
+    puzzles = (shutter, mirror, ledger, radio, safe, cipher, footprint, maze)
     assert 5 <= len(benches) == len(tasks) == len(set(tasks)) <= 6
     assert all(0 <= task < len(puzzles) for task in tasks)
     assert tasks[-1] == 6
@@ -319,7 +407,11 @@ def investigate(host, guest):
         dismiss(pages)
     both(pages, f's.focus==={index} && s.talk.every(Boolean)')
     print('PASS all witnesses and follow-up question', flush=True)
-    for index, coords in sorted(enumerate(benches), key=lambda item: -item[1][0]):
+    entered = False
+    for index, coords in sorted(enumerate(benches), key=lambda item: (item[1][1] > 20, -item[1][0])):
+        if coords[1] > 20 and not entered:
+            enter_wing(pages)
+            entered = True
         walk(pages, coords)
         host.keyboard.press('Space')
         both(pages, f"s.view==='puzzle' && s.index==={index} && s.clock>.46")
@@ -341,6 +433,9 @@ def investigate(host, guest):
         print('PASS', puzzle.__name__, 'both clients', flush=True)
         dismiss(pages)
     both(pages, f's.score==={score} && s.talk.every(Boolean) && s.found.every(Boolean)')
+    if not entered:
+        enter_wing(pages)
+    score = study(pages, score)
     return (*deduce(host, guests, clues), score)
 
 

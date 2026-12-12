@@ -4,7 +4,7 @@ export const meta = {
   id:'powder',title:'Powder Rush',genre:'Sports',color:'#63c6ff',
   goal:'Outrun the avalanche through 30 downhill sections.',
   controls:'Steer left or right. Space jumps over rocks. Hold Shift in the air to spin.',
-  tip:'Match your gate color to gain ground. Spin together on golden ramps for a bonus.',
+  tip:'Match your gate color to gain ground. Spin off ramps and steer through your ring. A pair earns another 2 m.',
   target:5000
 }
 
@@ -21,26 +21,43 @@ export function row(seed,n) {
   const split=n===1 ? .44 : n%2===0 ? .725+.085*roll(seed,n+404) : .23+.05*roll(seed,n+777)
   return {n,kind,left:mid-split,right:mid+split}
 }
+// Place each airborne target slightly outboard of its takeoff and on the way to the next gate.
+export const ringOffset=.29
+export const ringX=(m,i)=>i?m.right+.21:m.left-.21
 function rider(i) {
   return {x:i?.45:-.45,v:0,h:0,vy:0,spin:0,stun:0,land:0,ramp:0,cool:0,flash:0,text:'',streak:0}
 }
 export function create(seed,solo) {
   return {seed,solo,t:0,score:0,d:0,p:[rider(0),rider(1)],gap:84,duos:0,spins:0,
-    row:1,bonus:0,call:'',pair:0,turbo:0,shake:0}
+    row:1,bonus:0,call:'',pair:0,turbo:0,shake:0,rings:0}
 }
 function ping(p,text) { p.flash=.92; p.text=text }
 function combo(s,str,gap,points,fx) {
   s.bonus=1.22;s.call=str;s.turbo=.88
   s.gap=Math.min(100,s.gap+gap);s.score+=points
-  fx('bell',1.45,.6)
+  fx('tune',1.45,.6)
 }
 function jump(p,ramp,fx) {
   p.vy=ramp?610:422;p.h=1;p.ramp=ramp;p.spin=0
   fx(ramp?'dash':'jump',ramp?1.22:.91,.52)
 }
-function cpu(p,m,d) {
-  const error=m.right-p.x
+function cpu(p,m,d,air) {
+  const error=(air?ringX(air,1):m.right)-p.x
   return {x:clamp(5.4*error-.21*p.v,-1,1),a:false,ap:m.kind===2&&d<.175&&d>.06&&p.h===0,b:true}
+}
+function skyRings(s,m,fx){
+  let hits=0
+  for(const [i,p] of s.p.entries()){
+    if(p.ramp!==m.n||!p.h||Math.abs(p.x-ringX(m,i))>.195)continue
+    hits++;s.rings++;s.score+=35
+    p.spark=s.t
+    ping(p,'RING  +35')
+    fx('ping',1.18+i*.28,.58)
+  }
+  if(hits===2){
+    s.gap+=2;s.bonus=.93;s.call='TWIN RINGS  +2 m'
+    fx('gem',1.63,.55)
+  }
 }
 function steer(s,p,u,i,dt,fx) {
   for(const k of ['stun','land','cool','flash']) p[k]=Math.max(0,p[k]-dt)
@@ -107,16 +124,18 @@ export function update(s,inputs,dt,fx) {
   if(s.end)return
   for(const k of ['bonus','turbo','shake'])s[k]=Math.max(0,s[k]-dt)
   const m=row(s.seed,s.row),d=s.row-s.d
+  const air=s.row%4===0&&s.d<s.row-1+ringOffset?row(s.seed,s.row-1):null
   steer(s,s.p[0],inputs[0],0,dt,fx)
-  steer(s,s.p[1],s.solo?cpu(s.p[1],m,d):inputs[1],1,dt,fx)
+  steer(s,s.p[1],s.solo?cpu(s.p[1],m,d,air):inputs[1],1,dt,fx)
   s.d+=dt*(.408+.135*s.d/finish+(s.turbo?.079:0))
   s.gap=clamp(s.gap-dt*(1.59+.55*s.d/finish),0,100)
+  if(air&&s.d>=air.n+ringOffset)skyRings(s,air,fx)
   if(s.row<=finish&&s.d>=s.row) {cross(s,m,fx);s.row++}
   s.gap=clamp(s.gap,0,100)
   if(s.gap<=0) s.end={win:false,title:'Snowed in!',detail:'The avalanche caught you after '+(s.row-1)+' of 30 sections.'}
   else if(s.d>finish+.45) {
     s.score+=Math.round(s.gap)*4
-    s.end={win:true,title:'Clear of the slide!',detail:s.duos+' twin gates and '+s.spins+' ramp tricks with '+Math.round(s.gap)+' m to spare.'}
+    s.end={win:true,title:'Clear of the slide!',detail:s.duos+' twin gates, '+s.rings+'/14 rings and '+s.spins+' tricks with '+Math.round(s.gap)+' m to spare.'}
   }
 }
 
@@ -430,9 +449,25 @@ export function overlay(c,s) {
     label(c,s.call,640,111,18,'#ffdf81')
   }
   const m=row(s.seed,s.row)
-  const prompt=s.row>finish?'FINISH':m.kind===1?'RAMP  ·  HOLD SPIN':m.kind===2?'JUMP OR DODGE':'MATCH YOUR COLORS'
+  const air=s.row%4===0&&s.d<s.row-1+ringOffset&&s.p.some(p=>p.ramp)
+  const prompt=s.row>finish?'FINISH':air?'STEER INTO YOUR RING':m.kind===1?'RAMP  ·  HOLD SPIN':m.kind===2?'JUMP OR DODGE':'MATCH YOUR COLORS'
   rect(c,503,658,274,39,ink,13)
-  label(c,prompt,640,678,16,m.kind===1?'#ffdd87':'#fff')
+  label(c,prompt,640,678,16,m.kind===1||air?'#ffdd87':'#fff')
+  if(s.rings){
+    rect(c,936,69,164,34,ink,12)
+    label(c,'RINGS   '+s.rings+' / 14',1018,86,16,'#ffdc78')
+  }
+}
+export function ringBurst(c,s,p,i,x,y){
+  if(!p.spark||s.t-p.spark>.53)return
+  const t=(s.t-p.spark)/.53
+  c.save();c.globalAlpha=1-t
+  for(let j=0;j<18;j++){
+    const a=TAU*j/18,r=62+(1-(1-t)**3)*(65+15*(j%3))
+    const dx=Math.cos(a),dy=Math.sin(a)
+    line(c,x+r*dx,y+r*dy,x+(r+15)*dx,y+(r+15)*dy,j%2?colors[i]:'#ffbd32',5)
+  }
+  c.restore()
 }
 export function draw(c,s,view) {
   const t=view.time??s.t,cover=view.cover,d=cover?5.39:s.d
@@ -447,6 +482,11 @@ export function draw(c,s,view) {
     if(off<-.45)continue
     const m=cover?{left:-.62,right:.54,kind:j===6?0:j===7?1:2}:row(s.seed,j)
     const fn=m.kind===1?ramp:m.kind===2?rock:gate
+    if(!cover&&m.kind===1&&off+ringOffset>0)for(const i of [0,1]){
+      const p=point(d,off+ringOffset,ringX(m,i))
+      circle(c,p.x,p.y-p.z*188,p.z*85,null,edges[i],p.z*11)
+      circle(c,p.x,p.y-p.z*188,p.z*85,null,'#ffcf47',p.z*6)
+    }
     if(off<0)c.globalAlpha=clamp(1+off*3,0,1)
     fn(c,point(d,off,m.left),0)
     fn(c,point(d,off,m.right),1)
@@ -467,6 +507,7 @@ export function draw(c,s,view) {
         line(c,x1,y,x1+(x1-640)*.43-p.v*89,732,'#fffefca9',3)
       }
       snowboarder(c,p,i,x,y,1.02,t)
+      ringBurst(c,s,p,i,x,y-p.h-72)
       if(p.flash>0||p.h&&p.spin>=1) {
         const str=p.h&&p.spin>=1?(p.spin>=2?'720°':'360°'):p.text
         const yy=y-p.h-150,ww=36+str.length*9

@@ -2,6 +2,29 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runArcade} from '../lib/engine.js'
 import {roomCode} from '../lib/code.js'
+import {bindInputs} from '../lib/input.js'
+
+test('rapid menu directions separate repeated taps and release all keys',()=>{
+  const saved={window:globalThis.window,document:globalThis.document}
+  globalThis.window=new EventTarget()
+  globalThis.document=new EventTarget()
+  const input=bindInputs(new EventTarget(),Object.assign(new EventTarget(),{querySelectorAll:()=>[]}),false,()=>true,()=>false)
+  const press=code=>{
+    for(const name of ['keydown','keyup'])window.dispatchEvent(Object.assign(new Event(name),{code}))
+  }
+  try{
+    press('KeyD')
+    assert.equal(input.sample()[0],2)
+    press('KeyD');press('KeyW');press('Space')
+    assert.deepEqual([input.sample()[0],input.sample()[0],input.sample()[0]],[0,6|64,0])
+    press('ShiftLeft')
+    assert.equal(input.sample()[0],128)
+    assert.equal(input.sample()[0],0)
+  }finally{
+    input.dispose()
+    Object.assign(globalThis,saved)
+  }
+})
 
 test('friend links and codes are interchangeable',()=>{
   assert.equal(roomCode('https://example.test/arcade/#room=P5KW7NU'),'P5KW7NU')

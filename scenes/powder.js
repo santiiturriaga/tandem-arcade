@@ -1,5 +1,5 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { row, overlay } from '../games/powder.js'
+import { row, overlay, ringOffset, ringX, ringBurst } from '../games/powder.js'
 import { TAU, clamp, mix, rng, label, rect } from '../lib/kit.js'
 
 const {PI,sin,cos,abs,pow}=Math
@@ -364,6 +364,15 @@ function course(T,scene,b,seed){
     face('#fffceb',P(0,.28),P(.83,.79),P(.83,1.1),P(0,.59))
   }
   const ramp=b.mesh(scene,b.flat)
+  const hoops=[0,1].map(i=>{
+    const pt=(j,r,z=0)=>[r*cos(j*TAU/40),r*sin(j*TAU/40),z]
+    for(let j=0;j<40;j++){
+      pole(deep[i],pt(j,1.36),pt(j+1,1.36),.125)
+      pole(j%5===0?'#ffdc4d':lane[i],pt(j,1.36,.105),pt(j+1,1.36,.105),.085)
+      if(j%5===0)rock('#fff5ab',...pt(j,1.36,.19),.106,.106,.106)
+    }
+    return b.mesh(scene,b.flat)
+  })
   rock('#364868',0,.18,0,1.43,.86,.94,0,.72)
   rock('#657698',-.55,.19,.21,.86,.62,.72,0,1)
   rock('#e3f4ff',.03,.58,.02,1.23,.59,.95,0,.53)
@@ -391,6 +400,13 @@ function course(T,scene,b,seed){
   for(let u=0;u<31;u++)for(let j=0;j<3;j++)box((u+j)%2?ink:frost,(u-15)*.47,3.1+j*.47,0,.47,.47,.15)
   const finish=b.mesh(scene)
   return s=>{
+    const n=3+4*Math.max(0,Math.ceil((s.d-3-ringOffset)/4))
+    const m=row(seed,n),gap=n+ringOffset-s.d
+    for(const [i,h] of hoops.entries()){
+      h.visible=n<=30&&gap<2.6
+      h.position.set(center(n+ringOffset)+ringX(m,i)*WIDTH,3.85,-STEP*gap)
+      h.rotation.z=s.t*(i?.48:-.48)
+    }
     for(const {obj,n,kind} of objs){
       const d=n-s.d
       obj.visible=d>-.38&&d<5.4
@@ -626,6 +642,10 @@ export function createScene(T,renderer,initial){
       overlay(c,s)
       players.forEach(({x,y,z},i)=>{
         const p=s.p[i]
+        if(p.spark&&s.t-p.spark<.53){
+          v.set(x,y-1.22,z).project(camera)
+          ringBurst(c,s,p,i,640+v.x*640,360-v.y*360)
+        }
         if(!p.flash&&!(p.h&&p.spin>=1))return
         const caption=p.h&&p.spin>=1?(p.spin>=2?'720°':'360°'):p.text
         const width=38+caption.length*9

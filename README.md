@@ -2,7 +2,7 @@
 
 [Open Tandem](https://santiiturriaga.github.io/tandem-arcade/)
 
-A co-op arcade for two. Scroll the cabinet or use the arrow keys. Select **Play now** to pick a mode. **All games** opens the searchable library with a 3D filter.
+A co-op arcade for two with 34 games. Scroll the cabinet or use the arrow keys. Select **Play now** to pick a mode. **All games** opens the searchable library with a 3D filter.
 
 - **Online** — Create a room and copy the invite. Your friend opens it and chooses Join room. Either player can suggest a game and the other confirms. Keep both tabs open, especially the host's. You can switch games without making another room.
 - **Shared keyboard** — Player 1 uses WASD, Space and Left Shift. Player 2 uses the arrows, Enter and slash. Deep Cut passes the keyboard between turns.
@@ -14,15 +14,27 @@ A co-op arcade for two. Scroll the cabinet or use the arrow keys. Select **Play 
 
 **Pick a case** opens 70 files across seven venues, including ten aboard The Mariner. Choose a file, shuffle unsolved cases or let the host's browser pick. In a shared party, **Play now** sends an invitation immediately. Wait for **Party 2/2**, then have your partner select **Join game**. Both players should open the latest version.
 
-Each case draws four to six guests from a cast of sixteen and scatters five or six evidence stations across three connected rooms. Lina Rossi and Santi Cruz appear together in the host's first case after the update. The next draw looks for a different cast and a new mix of puzzles.
+Each case draws four to six guests from a cast of sixteen and scatters five or six evidence stations across the main floor and a new private wing. Lina Rossi and Santi Cruz appear together in the host's first case after the update. The next draw looks for a different cast and a new mix of puzzles.
 
 - **Explore** — Walk with WASD. Drag to look, click to capture the mouse or turn with Q/E or the left and right arrows. L toggles capture. T/G tilts the view. Space interacts with nearby leads and jumps elsewhere. J always jumps while exploring. Press Space to skip the opening shots.
-- **Investigate** — Follow the compass, dots for guests and diamonds for clues. Space calls your partner to a station. Work together to operate a shutter, align a mirror, search a ledger, tune a radio, open a safe or restore a cipher. At the footprints, read the EU gauge, change the size with left/right and press Space to record it. Rotate recovered evidence with WASD or arrows.
+- **Investigate** — Follow the compass, dots for guests and diamonds for clues. Space calls your partner to a station. Work together to operate a shutter, search a ledger, tune a radio, open a safe or restore a cipher. At the footprints, read the EU gauge, change the size with left/right and press Space to record it. Rotate recovered evidence with WASD or arrows.
+- **Private wing** — Take the lift at the right end of the main hall. Each detective uses it independently. In the glasshouse, rotate the six mirrors until sunlight reaches the gem. In the billiard room, tilt the circular maze together. One detective controls left and right, the other controls up and down. In solo play you control both.
+- **Study** — Finish both tables. One player holds the action button by the guard and tells the other which book to pull. The other player walks through the doors and searches the bookcase before time runs out. In solo play, the partner covers the door.
 - **Compare** — Shift asks a follow-up during interviews and opens the casebook while walking. Browse the guest cards with the left and right keys. Compare shoes and badge details, then check the surviving alibi against the timeline. Both detectives must agree on the suspect and the contradiction.
 - **Shared keyboard** — Player 1 uses WASD, Q/E, Space, J and Shift. Player 2 uses the arrows, Enter, K and slash. You share one view for conversations, puzzles and notes.
 - **Graphics** — Pause and select **Graphics** to switch between Auto and Performance. Performance lowers 3D resolution and reduces light effects. The casebook and controls stay sharp. The setting is saved on this device.
 
 The interiors, actors and instruments are rendered in real time from the meshes and materials in `mystery/world/`. The casebook uses illustrated portraits. Murder Mystery requires WebGL 2.
+
+## Open House
+
+[Start a shift](https://santiiturriaga.github.io/tandem-arcade/#game=recital) at Harrow Sound Academy. Sign in at the register, inspect the rooms and submit a report. There are six files. The game prefers reports the host has yet to complete. Bring headphones and use a comfortable volume. No microphone is needed.
+
+Walk and turn as in Murder Mystery. Use Space for the action on screen. Hold Shift to see your map and notes. On one keyboard, Player 2 uses arrows, Enter and slash. You each have your own view while exploring. Performance mode is available from pause.
+
+## Roll a Fat Friend
+
+[Start a run](https://santiiturriaga.github.io/tandem-arcade/#game=rollmate) through three sky islands. The runner pushes with W and dashes with Space. The roller hops with Space and holds it to glide. Both steer. Time your dash and hop together for a star magnet. Use Shift to swap roles. Player 2 on a shared keyboard uses the arrows, Enter and slash.
 
 ## Deep Cut
 
@@ -32,7 +44,7 @@ The 73 prompts have 3,719 curated answer entries across music, television, movie
 
 ## Rendering and privacy
 
-Eighteen titles support real-time 3D. WebGL scenes load on demand. The other seventeen have alternate rendering for browsers without WebGL 2. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
+Twenty titles support real-time 3D. WebGL scenes load on demand. Murder Mystery and Open House need WebGL 2. The other titles have a fallback on browsers without it. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
 
 GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Room codes try WebRTC first. Shared party links and the fallback for restricted networks use an encrypted relay. To force a room code onto the same service, [relay mode](https://santiiturriaga.github.io/tandem-arcade/?relay=1) connects through the public EMQX or HiveMQ WebSocket brokers. Both peers should refresh before creating a new room. These free services have no availability guarantee. Peers and connection services can see network addresses, so share your code only with someone you trust. The room has two seats, no identity checks and no anti-cheat. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
 
@@ -50,6 +62,6 @@ python tests/trivia.py http://127.0.0.1:4381/
 
 For a full simulated two-browser case, pass the development server URL to `python tests/case_online.py`. Add `--party` to test a fresh two-person relay link. It uses the development inspector to time real keyboard events and read the discovered evidence. `tests/render_rate.py` samples uncapped browser callbacks, which can differ substantially from displayed frame rate.
 
-To refresh the game captures, run `python tests/capture.py` with a production preview on port 4381, and `python tests/scenes.py` with the Vite dev server on port 4397. For Murder Mystery, run `python tests/first_person.py --capture` with that same Vite server and Pillow. Rebuild afterward. The 3D studio harness draws the same game state, scene and in-game HUD used during play. The browser menu, pause controls and shared score are outside the captured canvas.
+To refresh the game captures, run `python tests/capture.py` with a production preview on port 4381, and `python tests/scenes.py` with the Vite dev server on port 4397. Use `python tests/first_person.py --capture` and `python tests/recital.py --capture` for the two first-person games with that Vite server and Pillow. To check the two-browser investigation flow with staged travel, run `python tests/recital_online.py`. Rebuild afterward. The 3D studio harness draws the same game state, scene and in-game HUD used during play. The browser menu, pause controls and shared score are outside the captured canvas.
 
 Third-party notices are included in [NOTICES.txt](public/NOTICES.txt).

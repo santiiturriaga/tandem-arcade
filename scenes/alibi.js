@@ -1,3 +1,6 @@
+import {buildAnnex,makeEntrance} from '../mystery/world/annex.js'
+import {createMechanisms,makeMazeStation} from '../mystery/world/mechanisms.js'
+import {upstairs,guard} from '../mystery/study.js'
 import {makeInstrument} from '../mystery/world/instruments.js'
 import * as T from 'three'
 import {venues} from '../mystery/cases.js'
@@ -81,6 +84,13 @@ export function createScene(_three,renderer,initial,room){
   scene.background=new T.Color('#162138')
   scene.fog=new T.FogExp2('#20253a',.013)
   const animateRoom=room.build(scene)
+  const annex=new T.Scene(),wing=buildAnnex(annex,initial),entrance=makeEntrance()
+  const kit=createMechanisms()
+  entrance.position.set(15.77,0,0);entrance.rotation.y=-Math.PI/2
+  scene.add(entrance)
+  const watch=createActor([1,7,11,15,17,3,5,13].find(id=>!initial.cast.includes(id)))
+  watch.root.position.set(guard.x,0,guard.z)
+  annex.add(watch.root)
   const animateLight=atmosphere(scene,initial.venue)
   const inspect=createInspection(),info=exhibit(initial),prints=printInspection(initial.printSize)
   const volumes=scene.children.filter(o=>o.name==='Light in the air')
@@ -99,10 +109,11 @@ export function createScene(_three,renderer,initial,room){
     return body
   })
   const rigs=benches.map(([x,z],i)=>{
-    const k=initial.tasks[i],rig=k===6?makePrints(initial.printSize,i+1):k<3?makeStation(k,i):makeInstrument(k,i)
+    const k=initial.tasks[i],rig=k===7?makeMazeStation(i):k===6?makePrints(initial.printSize,i+1):k<3?makeStation(k,i):makeInstrument(k,i)
     rig.root.position.set(x,0,z)
     rig.root.rotation.y=stationFront(initial,i)===1?0:Math.PI
-    scene.add(rig.root)
+    const floor=upstairs(z)?annex:scene
+    floor.add(rig.root)
     return rig
   })
   const facing=witnesses.map(([x,z])=>atan2(-x*.26,-z))
@@ -112,6 +123,29 @@ export function createScene(_three,renderer,initial,room){
   function draw(s,view,c){
     const tick=Math.max(0,Math.min(.1,s.t-last))
     last=s.t
+    if(s.view==='puzzle'&&(s.tasks[s.index]===1||s.tasks[s.index]===7)){
+      kit.update(s,reduced)
+      renderer.render(kit.scene,kit.camera)
+      paintOverlay(c,s,view,reduced)
+      return
+    }
+    const study=s.study,inStudy=s.view==='books'||s.view==='secret'
+    if(inStudy||s.p.some(p=>upstairs(p.z))){
+      wing.update(s)
+      watch.root.rotation.y=study.time>0?-.65:.36
+      watch.animate(s.t,0,false,study.time>0)
+    }
+    if(inStudy){
+      const x=(study.pick-2)*.42,t=ease(study.reveal)
+      camera.aspect=16/9
+      if(s.view==='books')place(camera,x*.12,1.48,26.84,0,1.36,24.64,48)
+      else place(camera,x*.12*(1-t),1.5+.16*t,27.05-t*1.37,-.45*t,1.36+.27*t,24.26,48)
+      camera.updateProjectionMatrix()
+      for(let i=0;i<2;i++)people[guests+i].root.visible=false
+      renderer.render(annex,camera)
+      paintOverlay(c,s,view,reduced)
+      return
+    }
     if((s.view==='evidence'||s.view==='puzzle')&&s.tasks[s.index]===6){
       prints.update(s,reduced)
       renderer.render(prints.root,prints.camera)
@@ -174,8 +208,11 @@ export function createScene(_three,renderer,initial,room){
         camera.fov=split?78:67
       }else if(s.view==='intro')film(camera,s,reduced)
       else lockCamera(camera,s,facing,reduced)
+      const floor=explore&&upstairs(p.z)?annex:scene
       for(let d=0;d<2;d++){
         const q=s.p[d]
+        const level=explore&&upstairs(q.z)?annex:scene
+        if(people[guests+d].root.parent!==level)level.add(people[guests+d].root)
         people[guests+d].root.visible=explore?d!==who&&distance(q,p)>.59:s.view==='intro'
       }
       for(let g=0;g<guests;g++){
@@ -190,7 +227,7 @@ export function createScene(_three,renderer,initial,room){
       key.position.copy(camera.position)
       key.position.y+=.39;key.position.x+=.18
       animateLight(reduced?0:s.t,tick,camera)
-      renderer.render(scene,camera)
+      renderer.render(floor,camera)
       if(s.view==='walk'){
         const guide=nextLead(s,who)
         if(guide){
@@ -225,7 +262,7 @@ export function createScene(_three,renderer,initial,room){
     lastView=s.view
   }
   return {
-    scene,draw,foreground,inspection:inspect.scene,footwear:prints.root,
+    scene,draw,foreground,annex,mechanisms:kit.scene,inspection:inspect.scene,footwear:prints.root,
     performance(on){for(const volume of volumes)volume.visible=!on},
     sound(s,i){soundtrack??=music(createSoundtrack);soundtrack?.update(s,i)},
     pause(on){soundtrack?.pause(on)},

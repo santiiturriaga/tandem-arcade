@@ -1,4 +1,5 @@
 import {clamp, mix, TAU, rng, circle, rect, line, label} from '../lib/kit.js'
+import {shield,shieldStatus} from '../games/drift.js'
 
 const {sin,cos,pow,abs,max,min,sqrt,PI}=Math
 const colors = ['#66f9ff','#ff86aa']
@@ -893,6 +894,7 @@ export function createScene(T, renderer, initialState) {
     particleGeo.instanceCount=count
     centers.needsUpdate=pigments.needsUpdate=types.needsUpdate=true
     renderer.render(scene,camera)
+    shield(c,s)
     if(!view.cover)hud(c,s,view)
   }
   return {scene,draw}
@@ -900,6 +902,7 @@ export function createScene(T, renderer, initialState) {
 
 function hud(c,s,view){
   c.save()
+  shieldStatus(c,s)
   c.lineCap='round';c.lineJoin='round'
   const panel='#042946ed',gold='#ffe58b'
   const quota=quotas[clamp(s.saved-(s.release?1:0),0,4)]

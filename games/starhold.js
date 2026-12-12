@@ -3,8 +3,8 @@
 export const meta = {
   id:'starhold', title:'Starhold', genre:'Action', color:'#b88aff',
   goal:'Protect the reactor through six waves and destroy the mothership.',
-  controls:'Move with WASD. Hold Space to fire at nearby ships. Press Shift to link.',
-  tip:'Moving boosts fire rate. Sweep the link through enemies and grab green repairs.',
+  controls:'WASD to fly. Hold Space for auto-aim. Shift links both ships with a damaging beam.',
+  tip:'Stretch the beam across the reactor to launch a shockwave. Green cells repair its shields.',
   target:2450
 }
 
@@ -25,7 +25,8 @@ function pilot(i) {
 export function create(seed,solo) {
   const s={seed,solo,t:0,score:0,w:0,hull:10,hurt:0,heal:0,
     pilots:[pilot(0),pilot(1)],enemies:[],cells:[],sparks:[],link:0,
-    waveTime:0,spawn:0,lane:0,n:0,pause:0,kills:0}
+    waveTime:0,spawn:0,lane:0,n:0,pause:0,kills:0,
+    charge:0,fired:false,pulse:0,novas:0}
   s.lane=rnd(s)*TAU
   return s
 }
@@ -45,7 +46,9 @@ function foe(s,k,angle,range) {
 
 function spawn(s) {
   if(s.n%3===0) s.lane+=1.1+rnd(s)*3.9
-  const a=s.lane+(s.n%3-1)*.23+(rnd(s)-.5)*.22
+  // The fourth wave spirals in. The fifth attacks from opposite sides in pairs.
+  const formation=s.w===3?s.n*.77:s.w===4?(s.n%2)*PI:0
+  const a=s.lane+formation+(s.n%3-1)*.23+(rnd(s)-.5)*.22
   const d=Math.min(660/Math.abs(Math.cos(a)),382/Math.abs(Math.sin(a)))
   const roll=rnd(s)
   const k=s.w>=2&&s.n%[9,8,7,6,5,6][s.w]===1?2:
@@ -80,7 +83,10 @@ function copilot(s,p) {
     x=X+(target.x-X)*.54
     y=Y+(target.y-Y)*.54
   }
-  if(s.cells.length && s.hull<6 && cost>150) {
+  if(s.link>0 && !s.fired && coreDist(q)>70){
+    const scale=155/coreDist(q)
+    x=X+(X-q.x)*scale;y=Y+(Y-q.y)*scale
+  }else if(s.cells.length && s.hull<6 && cost>150) {
     x=s.cells[0][0];y=s.cells[0][1]
   }
   const d=Math.max(43,dist(x-p.x,y-p.y))
@@ -94,7 +100,7 @@ function fly(s,i,input,dt,fx) {
   const pressed=input.bp||input.b&&!p.held
   p.held=!!input.b
   if(pressed && s.link<=0 && p.cool<=0 && p.stun<=0) {
-    s.link=LINK;p.cool=COOLDOWN
+    s.link=LINK;p.cool=COOLDOWN;s.charge=0;s.fired=false
     fx('dash',.88);fx('hum',1.45,.62)
   }
   if (p.stun<=0) {
@@ -119,6 +125,25 @@ function fly(s,i,input,dt,fx) {
   } else if(dist(p.vx,p.vy)>30) p.angle=Math.atan2(p.vy,p.vx)
 }
 
+function beamDistance(s,e){
+  const [p,q]=s.pilots, dx=q.x-p.x,dy=q.y-p.y
+  const f=clamp(((e.x-p.x)*dx+(e.y-p.y)*dy)/Math.max(1,dx*dx+dy*dy),0,1)
+  return dist(e.x-p.x-dx*f,e.y-p.y-dy*f)
+}
+function resonate(s,dt,fx){
+  s.pulse=Math.max(0,s.pulse-dt)
+  if(!s.link || s.fired) return
+  const crossing=s.pilots.every(p=>coreDist(p)>66) && beamDistance(s,{x:X,y:Y})<41
+  s.charge=clamp(s.charge+dt*(crossing?1:-.7),0,.72)
+  if(s.charge>=.72){
+    s.fired=true;s.pulse=1;s.novas++
+    burst(s,X,Y,4,1.9)
+    fx('boom',.83,.72);fx('dash',1.28)
+  }
+}
+function escortSlots(e){
+  return e.h<42?[[-.67,1],[0,.63],[.67,1]]:[[-.47,1],[.47,1]]
+}
 function advance(s,e,dt,fx) {
   const k=e.k,r=radii[k],d=coreDist(e)
   e.flash=Math.max(0,e.flash-dt)
@@ -128,8 +153,8 @@ function advance(s,e,dt,fx) {
     e.x=X+Math.cos(a)*rad;e.y=Y+Math.sin(a)*rad;e.a=a+PI
     e.v-=dt
     if(e.v<=0) {
-      e.v=e.h<42?1.65:2.15
-      for(const offset of [-.36,.36]) foe(s,1,a+offset,rad).escort=true
+      e.v=e.h<42?1.95:2.15
+      for(const [angle,scale] of escortSlots(e)) foe(s,1,a+angle,rad*scale).escort=true
       fx('pop',.54,.7)
     }
   } else {
@@ -137,13 +162,13 @@ function advance(s,e,dt,fx) {
     e.a=Math.atan2(Y-e.y,X-e.x)+(k===2?.23:.42)*Math.sin(e.phase)
     e.x+=Math.cos(e.a)*dt*e.v;e.y+=Math.sin(e.a)*dt*e.v
   }
-  const [p,q]=s.pilots
-  if(s.link>0) {
-    const dx=q.x-p.x,dy=q.y-p.y
-    const f=clamp(((e.x-p.x)*dx+(e.y-p.y)*dy)/(1+dx*dx+dy*dy),0,1)
-    if(dist(e.x-p.x-dx*f,e.y-p.y-dy*f)<r+24) {
-      e.h-=dt*32;e.flash=.055
-    }
+  if(s.link>0 && beamDistance(s,e)<r+24) {
+    e.h-=dt*32;e.flash=.055
+  }
+  if(s.pulse>0 && e.nova!==s.novas && Math.abs(d-(1-s.pulse)*810)<r+16){
+    e.nova=s.novas
+    e.h-=k===3?11:4;e.flash=.16
+    burst(s,e.x,e.y,4,.8)
   }
   if(e.h<=0) return
   if(s.link<=0) for(const a of s.pilots) {
@@ -164,7 +189,7 @@ function advance(s,e,dt,fx) {
 function clearWave(s,fx) {
   s.score+=s.hull*7
   if(s.w===5) {
-    s.end={win:true,title:'Orbit secured',detail:`The reactor survived all six waves with ${s.hull} of 10 shields intact.`}
+    s.end={win:true,title:'Orbit secured',detail:`Your crew launched ${s.novas} shockwaves and finished with ${s.hull} of 10 shields.`}
   } else {
     s.pause=2.3
     fx('bell',1.17)
@@ -191,6 +216,7 @@ export function update(s,inputs,dt,fx) {
   }
   fly(s,0,inputs[0],dt,fx)
   fly(s,1,s.solo?copilot(s,s.pilots[1]):inputs[1],dt,fx)
+  resonate(s,dt,fx)
   for(let i=s.enemies.length-1;i>=0;i--) {
     const e=s.enemies[i]
     if(e.h>0) advance(s,e,dt,fx)
@@ -206,7 +232,8 @@ export function update(s,inputs,dt,fx) {
   for(let i=s.cells.length-1;i>=0;i--) {
     const cell=s.cells[i]
     cell[0]=clamp(cell[0],34,1246);cell[1]=clamp(cell[1],94,677)
-    if(s.pilots.some(p=>dist(p.x-cell[0],p.y-cell[1])<42)) {
+    if(s.pilots.some(p=>dist(p.x-cell[0],p.y-cell[1])<42) ||
+      (s.link && beamDistance(s,{x:cell[0],y:cell[1]})<35)) {
       s.score+=20;s.hull=Math.min(s.hull+1,10);s.heal=.53
       burst(s,cell[0],cell[1],5,.8)
       s.cells.splice(i,1);fx('gem',1.34)
@@ -536,6 +563,47 @@ function text(c,str,x,y,size,color='#fff',align='center') {
   c.fillText(str,x,y)
 }
 function hud(c,s) {
+  c.save()
+  if(s.link && !s.fired){
+    arc(c,X,Y,41,'#090c2ba3',10)
+    arc(c,X,Y,41,'#d7b5ff',2)
+    arc(c,X,Y,41,'#f2ffff',8,-PI/2,-PI/2+TAU*s.charge/.72)
+    for(let j=0;j<6;j++){
+      const a=j*PI/3+s.t*2
+      star(c,X+41*Math.cos(a),Y+41*Math.sin(a),3+s.charge*5,'#fff1bb')
+    }
+  }
+  if(s.pulse){
+    const f=1-s.pulse, r=f*810
+    c.globalAlpha=Math.min(1,s.pulse*2)
+    arc(c,X,Y,r,'#48dfff38',44)
+    arc(c,X,Y,r,'#7bfbffab',11)
+    arc(c,X,Y,r,'#ffffff',3)
+    for(let j=0;j<36;j++){
+      const a=TAU*j/36+f*.1
+      const u=Math.cos(a),v=Math.sin(a)
+      line(c,X+u*r,Y+v*r,X+u*(r-48*f),Y+v*(r-48*f),j%2?'#87f5ff':'#e6b3ff',2)
+    }
+    c.globalAlpha=1
+  }
+  // The mothership projects the positions of its next escorts before they emerge.
+  for(const e of s.enemies)if(e.k===3 && e.v<.78){
+    const a=e.a-PI+e.v*.49
+    const radius=220+22*Math.cos((s.t+e.v)*1.8)
+    for(const [da,scale] of escortSlots(e)){
+      const x=X+Math.cos(a+da)*radius*scale,y=Y+Math.sin(a+da)*radius*scale
+      arc(c,x,y,15+e.v*24,'#ff848f',2)
+      arc(c,x,y,15,'#ffaaa8',3,0,TAU*(1-e.v/.78))
+    }
+  }
+  const prompt=s.pulse?'SHOCKWAVE':s.link&&!s.fired?'LINK THROUGH THE REACTOR':
+    s.t<4?'HOLD TO FIRE   •   MOVE FOR RAPID FIRE':null
+  if(prompt){
+    const w=prompt.length*9.4+44,x=X-w/2
+    poly(c,[x+9,658,x+w,658,x+w-9,695,x,695],'#0a0e2ae6','#88eaff78')
+    text(c,prompt,X,677,16,s.pulse?'#a5ffef':'#e8f4ff')
+  }
+  c.restore()
   const color=s.hull<4?'#ff8676':'#6cf3ff'
   poly(c,[20,17,267,17,255,69,20,69],'#090e27df','#8ca7de48')
   text(c,'REACTOR',35,34,16,'#fff','left')
@@ -553,8 +621,10 @@ function hud(c,s) {
     line(c,x,53,x+102*(1-s.pilots[i].cool/COOLDOWN),53,colors[i],7)
   }
   if(s.pause) {
-    poly(c,[526,215,767,215,755,256,514,256],'#110c2cde','#ac90fc9c')
-    text(c,'WAVE '+(s.w+1)+' CLEAR',X,236,22)
+    const next=['INTERCEPTORS','ARMORED SHIPS','SPIRAL ATTACK','PINCER ATTACK','MOTHERSHIP'][s.w]
+    poly(c,[495,188,799,188,785,257,481,257],'#110c2cde','#ac90fc9c')
+    text(c,'WAVE '+(s.w+1)+' CLEAR',X,211,22)
+    text(c,'NEXT   •   '+next,X,238,15,'#c6b0ff')
   }
   for(let i=0;i<2;i++) {
     const p=s.pilots[i],x=p.x,y=p.y

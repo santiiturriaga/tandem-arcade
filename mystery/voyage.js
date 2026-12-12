@@ -5,12 +5,12 @@ export const voyage = [
     brief:'At 10:18 PM, lighthouse keeper Agnes Tarrant died in the Grand Salon. For the first time in forty years, Cape Mercy was flashing her old signal.',
     cause:'A fatal assault. The broken glass beside Agnes came from a lantern packed in her trunk long before sailing.',
     motive:'Agnes had the rescue log that proved the killer abandoned a sinking ferry and took a medal for saving it.',
-    evidence:'A page sewn into the lantern bag places the suspect in the first boat away, an hour before the rescue.',
-    alibi:'At 10:18 I saw the cape directly through the sea windows of the Port Lounge.',
-    twist:'The cape passed to starboard at 10:18. From the Port Lounge it was visible only in the Grand Salon mirror.',
+    evidence:'A rescue log hidden in the lantern bag shows the medal winner left in the first boat, an hour before the rescue began.',
+    alibi:'At 10:18 I looked straight out the Port Lounge window and saw the lighthouse.',
+    twist:'At 10:18 the lighthouse was on the opposite side of the ship. Guests in the Port Lounge could see it only in a mirror.',
     truths:[
-      'I saw the cape from the Port Lounge at 10:18, over my shoulder in the great mirror.',
-      'At 10:18 I was in the Port Lounge, polishing a pair of spectacles for another guest.',
+      'At 10:18 I saw the lighthouse in the big mirror from my seat in the Port Lounge.',
+      'At 10:18 I was in the Port Lounge cleaning another guest’s glasses.',
       'At 10:18 I was on the boat deck with the captain, counting the short flashes between long ones.'
     ],
     follow:[
@@ -20,13 +20,13 @@ export const voyage = [
       'Three short, one long, then three short again. The captain knew the rhythm by heart.'
     ],
     why:[
-      'Only a reflection reached the Port Lounge from the cape.',
-      'The signal stopped before the cape came abeam.',
+      'The Port Lounge only had a view through the mirror.',
+      'The light went out before the ship reached the cape.',
       'The great mirror faced away from the Port Lounge.'
     ],
     object:'Page from a rescue log', inscription:'First boat away. Rescue began an hour later.',
     twomore:[
-      'At 10:18 the night steward was showing me how to unfold the berth in my cabin.',
+      'At 10:18 a crew member showed me how to fold down the bed in my cabin.',
       'I was with the ship’s florist at 10:18, tying down the palms in the winter garden.'
     ],
     twoanswers:[
@@ -39,26 +39,26 @@ export const voyage = [
     brief:'At 11:36 PM, casino owner Pascal Dupré died by the card room. His last bet was a single franc on a number that had followed him across three oceans.',
     cause:'The ship’s doctor confirmed poisoning. Pascal’s untouched nightcap was still waiting on the bar.',
     motive:'Pascal planned to collect a gambling debt by taking the killer’s family hotel on the night they docked.',
-    evidence:'The suspect’s signed note pledges the hotel to Pascal at landfall. A single franc is taped over the seal.',
-    alibi:'At 11:36 I watched the ivory ball settle on seventeen at the roulette table.',
-    twist:'At 11:36 the board still showed 17 from the last spin. Film shows the new ball bounce out of 17 and settle on 4.',
+    evidence:'A signed note promises Pascal a family hotel to settle a gambling debt when the ship docks. A franc is taped to it.',
+    alibi:'At 11:36 I saw the roulette ball land on 17 and stay there.',
+    twist:'The board still showed 17 from the previous spin. Video from 11:36 shows the ball bounce out of 17 and stop on 4.',
     truths:[
       'At 11:36 I saw the ball jump out of seventeen. I’d already reached out to collect.',
       'At 11:36 I was at the wheel. I caught a guest’s sleeve just as it brushed the chips.',
       'I was in the Grand Salon at 11:36, helping a steward get a champagne cork out of the chandelier.'
     ],
     follow:[
-      'It stayed in seventeen until the croupier picked it out. I saw the little green mark on the ball.',
+      'It stayed on 17 until the dealer picked it up. I saw a green mark on the ball.',
       'Someone pulled me back by the sleeve. It saved me the embarrassment of taking another bet.',
-      'The guest thanked me. By then the croupier was paying out on four at the far end of the table.',
+      'The guest thanked me. By then the dealer was paying the people who bet on four.',
       'The steward held up a silver tray. The cork bounced once and landed in the ice bucket.'
     ],
     why:[
       'The ball touched seventeen but finished on four.',
       'The board showed four before the ball landed.',
-      'The croupier paid out on seventeen after a second spin.'
+      'The dealer paid out on 17 after a second spin.'
     ],
-    object:'Note secured on a hotel', inscription:'“Payment due in full at landfall.”',
+    object:'Signed promise to pay', inscription:'“Payment due when the ship docks.”',
     twomore:[
       'I was at the cigar counter at 11:36, asking the clerk for an empty cedar box.',
       'At 11:36 I was with the pianist on the promenade, looking for a dropped cuff stud.'
@@ -70,59 +70,59 @@ export const voyage = [
   },
   {
     title:'Love, Stop', victim:'Elsie Vaughan',
-    brief:'At 7:30 PM, cable clerk Elsie Vaughan died outside the wireless room. A telegram on her desk read “MARRY AT ONCE STOP”. A second strip lay beneath it.',
-    cause:'A fatal fall down the companionway. From the lower landing a sailor saw a figure shove Elsie.',
+    brief:'At 7:30 PM, telegram clerk Elsie Vaughan died outside the radio room. She had received a message in two parts. The first read “MARRY AT ONCE STOP.”',
+    cause:'A sailor saw someone push Elsie down the stairs. She died in the fall.',
     motive:'The killer needed a rich fiancé to say yes before Elsie could reveal the killer’s divorce decree was a fake.',
-    evidence:'The suspect’s message to Elsie offers a year’s pay to lose the second strip. It reads “THE DECREE IS FALSE”.',
-    alibi:'At 7:30 I signed for both strips of the marriage cable at the purser’s desk.',
-    twist:'The desk received the first strip at 7:24. The second was still in the wireless room when Elsie died.',
+    evidence:'Someone offered Elsie a year’s pay to hide the second part of the telegram. It says the divorce papers are fake.',
+    alibi:'At 7:30 I signed for both parts of the telegram at the front desk.',
+    twist:'The first part reached the front desk at 7:24. The second was still in the radio room when Elsie died at 7:30.',
     truths:[
-      'At 7:30 I was at the purser’s desk, copying the first strip of the marriage cable for a friend.',
-      'I was waiting for stamps at 7:30. A guest at the purser’s desk borrowed my fountain pen.',
+      'At 7:30 I was at the front desk copying the first part of the telegram for a friend.',
+      'At 7:30 I was waiting for stamps at the front desk. I lent a guest my pen.',
       'At 7:30 I was in the chapel with the organist, trying to coax a bat out of the music cupboard.'
     ],
     follow:[
-      'The purser laid both strips side by side for me. One was yellow and the other almost white.',
+      'The clerk put both pieces of paper side by side for me. One was yellow and one was white.',
       'My pen ran dry after MARRY. I borrowed a green one to finish AT ONCE STOP.',
       'My green ink made quite a contrast with the black word MARRY. The guest gave me a stamp back.',
       'We opened a porthole and stood perfectly still. The bat settled on a book of wedding marches.'
     ],
     why:[
-      'Only the first strip had reached the purser at 7:30.',
-      'The purser received both strips after Elsie died.',
+      'Only the first part had reached the front desk by 7:30.',
+      'Both parts arrived at the front desk after Elsie died.',
       'The words AT ONCE STOP were on the missing strip.'
     ],
     object:'Two telegram strips', inscription:'“MARRY AT ONCE STOP” / “THE DECREE IS FALSE”',
     twomore:[
-      'At 7:30 the chef was teaching me to fold a napkin into a liner in the dining room.',
+      'At 7:30 the chef was showing me how to fold a napkin into a ship in the dining room.',
       'I helped the deck attendant roll up a damp rug by the shuffleboard court at 7:30.'
     ],
     twoanswers:[
-      'My first attempt had four funnels and a list to port. The chef put it on display.',
+      'My first ship leaned to the left. The chef put it on display anyway.',
       'There was a row of little shells under it, each one smaller than the last.'
     ]
   },
   {
     title:'The Bride Wore Ink', victim:'Cora Lennox',
-    brief:'Novelist Cora Lennox died in the ship’s library at 9:09 PM. Her readers had voted on a bride for the final chapter. The losing bride wore a real name.',
+    brief:'Author Cora Lennox died in the ship’s library at 9:09 PM. Readers had voted on which bride to feature in her final chapter. One character had a guest’s real name.',
     cause:'The examiner ruled out a heart attack. Cora died in an assault behind the shelves of travel books.',
     motive:'Cora’s last chapter exposed the killer as the runaway spouse who emptied a honeymoon account in Tangier.',
-    evidence:'In Cora’s typescript the bride signs the suspect’s full name on a withdrawal slip from the Tangier bank.',
-    alibi:'At 9:09 I typed my vote for EVE on the salon machine. Three crisp black letters.',
-    twist:'The salon typewriter’s E key fell off at dinner. On every ballot cast after eight, each E is in red pencil.',
+    evidence:'In Cora’s last chapter, the bride uses a guest’s real name to take money out of a bank in Tangier.',
+    alibi:'At 9:09 I typed all three letters of EVE in black on the salon typewriter.',
+    twist:'The E key broke during dinner. On every vote after 8 PM, someone filled in each missing E with a red pencil.',
     truths:[
-      'At 9:09 I cast my vote for Eve in the salon. I had to put in both ends of the name by hand.',
+      'At 9:09 I voted for Eve in the salon. I wrote both E’s by hand.',
       'At 9:09 I held the salon ballot box while a guest struggled to sharpen a red pencil.',
       'I was at the library hatch with the book steward at 9:09, paying a fine in Spanish coins.'
     ],
     follow:[
-      'I hit E twice with the same finger. The ribbon left a neat black line across the top of each E.',
+      'I pressed E twice. Both times the typewriter printed a black E.',
       'I broke the point on the first red E. The guest with the box lent me a little brass sharpener.',
       'I lent out my sharpener and got it back full of red dust. The vote went in with a flourish.',
       'The steward put my coins on a map to see which ones would still be useful at the next port.'
     ],
     why:[
-      'Both Es had to be pencilled in red after eight.',
+      'After 8 PM voters had to write both E’s in red pencil.',
       'The missing key meant no one could vote for Eve.',
       'The typewriter printed the whole name in red ink.'
     ],
@@ -141,24 +141,24 @@ export const voyage = [
     brief:'At 4:22 PM, travel writer Gideon Cross died on the sun deck. His guide to a private island promised white sand. The captain’s chart showed open sea.',
     cause:'A fatal assault. The splash that drew the deckhands to the rail came from a parcel of waterlogged brochures.',
     motive:'The killer took deposits on island villas. Gideon planned to show the buyers where their money had gone.',
-    evidence:'A bundle of deposit receipts lists the suspect’s personal yacht loan as the destination of every payment.',
-    alibi:'At 4:22 I was on the blue launch going ashore. I stepped onto the island pier.',
-    twist:'The launch log shows one trip at 4:22, from the liner to a survey ship and back. No land lay within fifty miles.',
+    evidence:'The receipts show where the deposits for the island homes went. Every payment went toward a loan for a private yacht.',
+    alibi:'At 4:22 I took the little blue boat to the island and stepped onto the pier.',
+    twist:'The boat’s log shows one trip at 4:22, to a survey ship and back. The nearest land was more than 50 miles away.',
     truths:[
-      'At 4:22 I rode the blue launch to the survey ship. I came back with a damp roll of charts.',
-      'At 4:22 I was in the bow of the blue launch, keeping a stack of chart tubes dry under my coat.',
+      'At 4:22 I took the blue boat to the survey ship. I came back with a roll of wet maps.',
+      'At 4:22 I sat in the front of the blue boat. I kept some map tubes dry under my coat.',
       'I was at the deck pool with the swimming coach at 4:22, trying on a pair of very large fins.'
     ],
     follow:[
       'The pier was painted white. I hopped off first to help a couple with a wicker picnic basket.',
-      'A guest offered me a dry tube from under a coat. My charts were too wide to fit.',
-      'I offered a tube to the guest with the wet charts. We gave up and wrapped them in my coat.',
+      'A guest offered me a dry tube from under a coat. My maps were too wide to fit.',
+      'I offered a tube to the guest with the wet maps. We gave up and wrapped them in my coat.',
       'The coach made me walk backwards to the ladder. I was the afternoon’s entertainment.'
     ],
     why:[
-      'The launch reached a ship. The nearest land was miles away.',
-      'The blue launch stayed aboard the liner all afternoon.',
-      'The island pier was too small for a launch to dock.'
+      'The boat went to a ship. There was no land within 50 miles.',
+      'The blue boat stayed on board all afternoon.',
+      'The boat was too big for the island pier.'
     ],
     object:'Villa deposit receipts', inscription:'All payments credited to a private yacht loan.',
     twomore:[
@@ -172,15 +172,15 @@ export const voyage = [
   },
   {
     title:'Neptune Takes a Bow', victim:'Amos Severn',
-    brief:'At 12:08 PM, retired captain Amos Severn died as the liner crossed the equator. In Neptune’s court a second captain stood accused of losing a ship.',
+    brief:'At 12:08 PM, retired captain Amos Severn died as the ship crossed the equator. In a play on deck, Neptune put another captain on trial for losing a ship.',
     cause:'Amos drowned in the stern pool. The deck film shows a struggle behind the paper waves of the pageant.',
     motive:'Amos had found the crew the killer claimed went down with a freighter. All were alive and owed years of wages.',
-    evidence:'The suspect’s sworn list of men lost at sea bears twenty fresh signatures under the words “Still waiting”.',
-    alibi:'At 12:08 I stood on Neptune’s left, holding the gold end of his long blue train.',
-    twist:'The court portrait at 12:08 faces Neptune head-on. The gold end is on the viewer’s left, the silver on the right.',
+    evidence:'Twenty crew members signed “Still waiting” below an official report that listed them as lost at sea.',
+    alibi:'At 12:08 I stood on Neptune’s left and held the gold end of his cape.',
+    twist:'Neptune faces the camera in the 12:08 photo. As you look at it, gold is on your left and silver is on your right.',
     truths:[
-      'At 12:08 I was on Neptune’s left, holding the silver end of his train with both hands.',
-      'I took the court portrait at 12:08. The guest on my right was hanging on to a silver tassel.',
+      'At 12:08 I was on Neptune’s left, holding the silver end of his cape with both hands.',
+      'I took the 12:08 photo. The guest on my right held up a silver tassel.',
       'At 12:08 I was in the Port Lounge with the cruise director, filling out equator certificates.'
     ],
     follow:[
@@ -206,15 +206,15 @@ export const voyage = [
   },
   {
     title:'The Stowaway Suite', victim:'Lionel Beech',
-    brief:'At 1:15 AM, purser Lionel Beech died beside the palm lift. A guest had ordered breakfast for six in a suite the passenger list said was empty.',
-    cause:'A fatal assault in the lift lobby. The alarm that woke the passengers came from a child on another deck.',
+    brief:'At 1:15 AM, ship’s officer Lionel Beech died by the elevator near the palm trees. A guest had ordered six breakfasts for a suite listed as empty.',
+    cause:'Someone attacked Lionel by the elevator. A child on another deck set off the alarm that woke the passengers.',
     motive:'Lionel had found five missing witnesses the killer paid to sail before a trial over a factory collapse.',
-    evidence:'The breakfast docket lists five witnesses and the suspect. All six fares went on the suspect’s account.',
-    alibi:'At 1:15 I rode down in the palm lift with the six empty breakfast trays.',
-    twist:'The palm lift made one trip between one and half past. At 1:15 it went up with six empty trays for the pantry.',
+    evidence:'The breakfast order names six people, including five witnesses due in court. One guest paid for all six tickets.',
+    alibi:'At 1:15 I took six empty trays downstairs in the elevator by the palms.',
+    twist:'The elevator by the palms made just one trip from 1 to 1:30. At 1:15 it took six empty trays up to the pantry.',
     truths:[
-      'I rode up in the palm lift at 1:15 with six trays. I had to hold the top one steady.',
-      'At 1:15 I was in the palm lift with a stack of trays. A guest caught them as we started up.',
+      'At 1:15 I rode up in the elevator by the palms with six trays. I held the top one steady.',
+      'At 1:15 I was in the elevator by the palms. A guest caught my stack of trays as we went up.',
       'I was in the writing room at 1:15. The night steward let me use a directory of London addresses.'
     ],
     follow:[
@@ -225,10 +225,10 @@ export const voyage = [
     ],
     why:[
       'The only trip at 1:15 took the trays up to the pantry.',
-      'The trays went down to the kitchens in a service lift.',
-      'The palm lift made its first trip after half past one.'
+      'The trays went down to the kitchen in a service elevator.',
+      'The elevator made its first trip after 1:30.'
     ],
-    object:'Breakfast docket', inscription:'One suite. Six names. Five witnesses due in court.',
+    object:'Breakfast order', inscription:'One suite. Six names. Five witnesses due in court.',
     twomore:[
       'At 1:15 I was in the wireless queue with a couple trying to name a new grandchild.',
       'At 1:15 I was playing dominoes in the Starboard Lounge with an off-duty sailor.'
@@ -243,22 +243,22 @@ export const voyage = [
     brief:'At 8:44 PM, bridge champion Yasmin Darzi died in the Port Lounge. A queen of hearts lay face down on the carpet. All four packs were complete.',
     cause:'The doctor confirmed poisoning. The queen on the floor was a calling card cut to look like a playing card.',
     motive:'Yasmin knew the killer had used her name to lure wealthy passengers into a crooked private card club.',
-    evidence:'The queen’s reverse offers a seat at Yasmin’s table. A strip of paper peels back to reveal the suspect’s name.',
-    alibi:'At 8:44 I was in the south seat at table one. I chose to lead the ace of hearts.',
-    twist:'At 8:44 South was the dummy at table one. South’s cards lay face up and North alone chose which ones to play.',
+    evidence:'The back of the queen of hearts invites people to a game with Yasmin. A paper strip hides the organizer’s name.',
+    alibi:'At 8:44 I sat in the south seat at table one. I chose to play the ace of hearts.',
+    twist:'At table one, South’s cards were face up at 8:44. Only the player in the north seat could choose which card South played.',
     truths:[
-      'At 8:44 I sat South at table one. I put down the ace of hearts when North told me to.',
-      'I was keeping score at table one at 8:44. I heard North call for the ace from the open hand.',
+      'At 8:44 I sat South at table one. I played the ace of hearts when North told me to.',
+      'I kept score at table one at 8:44. I heard North tell South to play the ace.',
       'At 8:44 I was in the ship’s shop with the manager, trying to open a box of ivory dominoes.'
     ],
     follow:[
-      'North wanted a club. I overruled the suggestion and picked the heart myself from my hidden hand.',
+      'North wanted me to play a club. I picked the ace of hearts myself from the cards in my hand.',
       'I made North repeat the order. The guest with the pencil had knocked a water jug over.',
       'I tipped my jug over the scores. North called twice and South slid the ace clear of the puddle.',
       'The manager found a sliding catch behind the maker’s mark. There was only a tiny chess set inside.'
     ],
     why:[
-      'North chose each card South played from the open hand.',
+      'Only North could choose which card South played.',
       'A complete pack meant no one could play the ace.',
       'South had to lead a club because North asked for one.'
     ],
@@ -276,17 +276,17 @@ export const voyage = [
     title:'The Day We Lost', victim:'Pearl Okafor',
     brief:'Pearl Okafor died in the stamp room at 8:40 AM on Wednesday. A thousand collectors were waiting for a letter from the Tuesday the liner had skipped.',
     cause:'A fatal assault. The scarlet streaks across Pearl’s desk were ink from a tray of fresh postmarks.',
-    motive:'Pearl could prove the killer had sold a thousand impossible first-day covers at a hundred pounds each.',
-    evidence:'An order book under the ink tray promises the suspect £100 for each envelope stamped aboard on Tuesday.',
-    alibi:'At 8:40 I got a Tuesday postmark from the ship’s clerk on my souvenir envelope.',
-    twist:'At the date line the ship went from Monday to Wednesday. Only the shore office, a day behind, used Tuesday at 8:40.',
+    motive:'The killer sold 1,000 envelopes at £100 each. Pearl knew the ship couldn’t have stamped any of them on Tuesday.',
+    evidence:'The order book lists 1,000 envelopes at £100 each. Each buyer was promised a Tuesday stamp from the ship.',
+    alibi:'At 8:40 the clerk on the ship stamped my envelope with Tuesday’s date.',
+    twist:'The ship skipped Tuesday at the date line. At 8:40 its stamp read Wednesday. Only the office on shore used Tuesday’s date.',
     truths:[
       'At 8:40 I got a Tuesday mark at the shore office. It was already Wednesday aboard ship.',
       'At 8:40 I was in the shore office queue. A guest showed me two dates on the same envelope.',
       'At 8:40 I was on the promenade with a sailor, hanging the flags for Wednesday’s farewell lunch.'
     ],
     follow:[
-      'I never left the ship. The clerk turned the wheel on the ship’s stamp back a day just for me.',
+      'I never left the ship. The clerk showed me Tuesday’s date on the ship’s stamp before using it.',
       'I held up Monday’s ship stamp beside Tuesday’s shore mark. A guest in line asked for a photo.',
       'My photo shows Monday at sea and Tuesday ashore. The guest held the envelope against the window.',
       'We had to take one flag down again. A gull had mistaken the top of the mast for a breakfast table.'
@@ -296,7 +296,7 @@ export const voyage = [
       'The liner and shore office both skipped Tuesday.',
       'Both marks on the photographed envelope came from sea.'
     ],
-    object:'Collectors’ order book', inscription:'One thousand Tuesday covers at £100 apiece.',
+    object:'Collectors’ order book', inscription:'1,000 envelopes with a Tuesday stamp at £100 each.',
     twomore:[
       'At 8:40 I was in the ship’s nursery with the matron, drawing a calendar in chalk.',
       'I was on the quay at 8:40 helping a porter sort the hatboxes from the violin cases.'
@@ -308,15 +308,15 @@ export const voyage = [
   },
   {
     title:'A Swan for the Empress', victim:'Katya Volkov',
-    brief:'At 9:03 PM, jeweller Katya Volkov died at the farewell ball. A ruby from a vanished empire glowed in the breast of a swan carved from ice.',
+    brief:'At 9:03 PM, jeweler Katya Volkov died at the farewell dance. Inside an ice sculpture of a swan was a ruby that once belonged to a royal family.',
     cause:'Katya fell from the ballroom gallery. The bandleader saw a figure push her as the dancers turned.',
     motive:'Katya had found the family the killer robbed of the ruby during an evacuation from the imperial capital.',
-    evidence:'A luggage claim sewn into Katya’s purse records the suspect collecting the family’s jewel case at the docks.',
-    alibi:'At 9:03 I held up the loose ruby from the ice swan for the farewell toast.',
-    twist:'Film of the toast shows the real ruby still frozen deep in the swan. Each glass had a sugar copy on its rim.',
+    evidence:'A baggage receipt in Katya’s purse shows a guest picked up the family’s jewelry box at the docks.',
+    alibi:'At 9:03 I took the real ruby out of the ice swan and held it up for the toast.',
+    twist:'Video of the toast shows the real ruby still frozen inside the swan. Each glass had a red candy shaped like the ruby.',
     truths:[
       'At 9:03 I held up a ruby for the toast in the Grand Salon. Mine tasted of burnt sugar.',
-      'I was at the toast at 9:03. A guest beside me dropped half a red sweet into my glass.',
+      'I was at the toast at 9:03. A guest next to me dropped half a red candy into my glass.',
       'At 9:03 I held a white screen for the ship’s photographer to catch the light from the ice.'
     ],
     follow:[

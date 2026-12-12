@@ -111,6 +111,8 @@ export function createScene(T,renderer){
         if(k===3){
           box(15*Math.cos(r),15*Math.sin(r),1,17,8,6,coat,0,r)
           box(18*Math.cos(r),18*Math.sin(r),6,5,4,2,tint,1,r)
+          box(23*Math.cos(r),23*Math.sin(r),0,8,3,5,carbon,0,r)
+          box(26*Math.cos(r),26*Math.sin(r),3,4,2,3,0xffd88e,1,r)
         }else{
           foil([[-13,1],[11,9*j],[17,16*j],[-9,12*j]],0,4,coat)
           foil([[-9,9*j],[16,14*j],[6,8*j]],5,1,tint,1)
@@ -134,7 +136,10 @@ export function createScene(T,renderer){
   function draw(s,view,c){
     const t=s.t
     base.rotation.z=t*.15;halo.rotation.z=-t*.19;core.rotation.z=-t*.45
-    core.scale.setScalar(.94+.08*Math.sin(t*4))
+    const energy=s.pulse||(s.link&&!s.fired?s.charge:0)
+    core.scale.setScalar(.94+.08*Math.sin(t*4)+energy*.41)
+    halo.scale.setScalar(1+energy*.16)
+    a.intensity=22000+energy*46000
     station.position.y=Math.sin(t*.8)*3
     for(let i=0;i<data.length;i++){
       const [u,v,r,z]=data[i],x=((u+1125+t*19)%2250)-1125
@@ -152,6 +157,7 @@ export function createScene(T,renderer){
       mesh.visible=true;mesh.position.set(e.x-640,360-e.y,0)
       mesh.scale.setScalar([1,.75,1.44,3.35][k])
       mesh.rotation.set(.3*Math.cos(e.phase),.2*Math.sin(e.phase),k===3?t*.42:-e.a,'ZXY')
+      if(k===3 && e.v<.78)mesh.scale.multiplyScalar(1+.05*Math.sin(e.v*23))
     }
     enemies.forEach((b,j)=>{for(let i=used[j];i<b.all.length;i++)b.all[i].visible=false})
     pilots.forEach((m,i)=>{

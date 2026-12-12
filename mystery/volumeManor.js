@@ -6,19 +6,19 @@ export const more = [
       brief:'At 4:17 PM, fruit judge Octavia Pike died at the harvest fair. Under her saucer lay a label from a tree cut down forty years ago.',
       cause:'A fatal assault in the potting shed. The ladder marks in the orchard date to the morning harvest.',
       motive:'The killer sold hundreds of saplings from a famous pear tree. Octavia had traced them to a common hedge.',
-      evidence:'A nursery order on the back of the label bills the suspect for 600 wild pear seedlings at a penny each.',
-      alibi:'At 4:17 I was tasting entry eight. I bit into a pear and broke a filling.',
-      twist:'The fair took entries by the bottle. Every pear in entry eight was pressed into juice at the farm in May.',
+      evidence:'The back of the label has an order for 600 ordinary pear trees at just a penny each.',
+      alibi:'I tasted entry number eight at 4:17. I broke a filling when I bit into the pear.',
+      twist:'This was a juice contest. The farm squeezed all the pears for entry eight back in May.',
       truths:[
         'I tasted entry eight at 4:17. I was trying to fish a wasp out of my sample.',
         'At 4:17 I was lining up cups at the tasting stall. Someone asked me for a spoon.',
-        'I was at the scarecrow judging with the vicar at 4:17. We gave first prize to a mermaid.'
+        'At 4:17 I helped judge the scarecrow contest. We gave first prize to a mermaid.'
       ],
       follow:[
         'I left the core on the plate marked eight. You might still find a bit of silver in it.',
-        'All they could spare was a wooden stirrer. The wasp walked up it like a gangplank.',
+        'They gave me a wooden stirrer. The wasp climbed right up it.',
         'I passed over a stirrer and watched a wet wasp climb out onto a thumb.',
-        'The tail was made of old milk bottle tops. It flashed whenever a rook came near.'
+        'The mermaid’s tail was covered in shiny bottle caps.'
       ],
       why:[
         'Entry eight was already juice when it left the farm.',
@@ -32,68 +32,68 @@ export const more = [
       brief:'At 8:26 PM, chess columnist Dorian Yu died in the Library. A visiting champion was still playing twelve guests at once in the Great Hall.',
       cause:'The examiner confirmed poisoning. The champion’s fainting spell across the hall was down to nerves.',
       motive:'Dorian had proof the killer paid the champion to lose a match that secured a place on the national team.',
-      evidence:'A slip in Dorian’s chess manual records a transfer from the suspect to the champion. “Balance on defeat.”',
-      alibi:'At 8:26 I watched the champion lose a black queen on board six.',
-      twist:'The champion played White on every even board and Black on every odd one. The seating chart matches the film.',
+      evidence:'A bank receipt in Dorian’s book shows a payment to the champion. A note says “You get the rest when you lose.”',
+      alibi:'At 8:26 I saw the champion lose their black queen on board six.',
+      twist:'Video shows the champion playing white on every even-numbered board and black on every odd one.',
       truths:[
         'I was watching board six at 8:26. The champion took a black queen and got a round of applause.',
-        'At 8:26 I was drawing the crowd at board six. Someone clapped my pencil out of my hand.',
+        'At 8:26 I was sketching the crowd at board six. Someone knocked my pencil out of my hand.',
         'I was at the buffet with the host, trying to divide eleven little cakes between twelve players.'
       ],
       follow:[
-        'The champion put both hands on the table and stared at the white knight that took it.',
+        'The champion stared at the white knight that took their queen.',
         'I bent down to pick up a pencil after the applause. Nearly missed the handshake.',
         'A spectator handed it back. My sketch shows the champion lifting the black queen off the board.',
         'The host cut every cake in half. We decided the champion could make do with tea.'
       ],
       why:[
-        'On board six the champion owned the white pieces.',
+        'On board six, the champion played white.',
         'Board six was the only game that ended in a draw.',
         'The champion played Black at all twelve boards.'
       ],
-      object:'Payment slip', inscription:'A transfer to the champion. “Balance on defeat.”'
+      object:'Payment slip', inscription:'“You get the rest when you lose.”'
     },
     {
       title:'Dear Future Me', victim:'Sylvie Moss',
       brief:'At 7:06 PM, reunion organiser Sylvie Moss died beside a school time capsule. Two envelopes on her desk bore the same childish scrawl.',
       cause:'A fatal fall down the cellar steps. A guest at the foot of the stairs saw someone push Sylvie.',
       motive:'Sylvie had found the confession that could clear a classmate expelled for a fire the killer started.',
-      evidence:'In a letter to a future self, the suspect admits starting the dormitory fire and naming a sleeping pupil.',
-      alibi:'At 7:06 I was reading my old letter aloud from the open copper capsule.',
-      twist:'Copies went home with pupils in June 1998. Film shows the copper capsule still soldered shut at 7:10.',
+      evidence:'In a letter to their future self, a student admits starting the fire and blaming a classmate who was asleep.',
+      alibi:'At 7:06 I took my letter out of the time capsule and read it to the crowd.',
+      twist:'Video from 7:10 shows the time capsule still sealed. Every student took home a copy of their letter in 1998.',
       truths:[
-        'At 7:06 I was reading my letter to the reunion crowd. Mum kept our copy in a cookery book.',
-        'I was passing the microphone round at 7:06. One of the letters smelled like Christmas.',
-        'At 7:06 I was in the drive with the coach party, handing out our old school ties.'
+        'At 7:06 I read my letter to the crowd. Mom kept our copy in a cookbook.',
+        'At 7:06 I passed the microphone around. One of the letters smelled like syrup.',
+        'At 7:06 I handed out old school ties to guests getting off the bus.'
       ],
       follow:[
         'I took the envelope straight out of the capsule. The copper had turned one corner green.',
-        'There’s a ring of treacle round my prediction that I’d be living on the moon by thirty.',
+        'There’s syrup on the part where I said I’d live on the moon by age thirty.',
         'The one about living on the moon had a sticky patch. I had to wipe down the microphone.',
-        'We ran out of stripes. The last three off the coach got the prefects’ plain purple ones.'
+        'We ran out of striped ties. The last three people off the bus got plain purple ones.'
       ],
       why:[
         'The capsule was still sealed four minutes later.',
         'Every letter went home in 1998. The capsule was empty.',
-        'The cookery book held the only surviving school letter.'
+        'Only one letter survived, the one in the cookbook.'
       ],
       object:'Letter to a future self', inscription:'“I started it and blamed the only kid asleep.”'
     },
     {
       title:'The Other One Seventeen', victim:'Bernard Quill',
-      brief:'The clocks went back at two. At the second 1:17 AM, night porter Bernard Quill died in the hall. Two guests swore they had just called home.',
+      brief:'At 2 AM the clocks went back an hour. Night porter Bernard Quill died in the hall the second time the clock read 1:17 AM. Two guests say they were on the phone.',
       cause:'A fatal assault. Bernard’s broken watch stopped at 2:17 because he had yet to turn it back.',
       motive:'Bernard caught the killer billing an elderly relative for overnight care on nights nobody came.',
-      evidence:'Bernard’s log lists six nights the suspect claimed to be on duty while staying at the manor instead.',
-      alibi:'At the second 1:17 I was on the blue phone. My call lasted nine minutes.',
-      twist:'The blue phone logged just one call, 1:13 to 1:22, then 38 minutes of silence before the clocks went back.',
+      evidence:'A caregiver billed a family for six nights of work. Bernard’s guest book shows they spent all six nights at the manor.',
+      alibi:'At 1:17 after the clocks went back, I was on a nine-minute call on the blue phone.',
+      twist:'The blue phone logged just one call that night, from 1:13 to 1:22 before the clocks went back.',
       truths:[
         'At the second 1:17 I was on the green phone in the study, trying to talk over a vacuum cleaner.',
         'I was in the study at the second 1:17, helping the cleaner hunt for a pearl cufflink.',
         'I was with the porter’s deputy at the second 1:17. We were winding the clock in the stable yard.'
       ],
       follow:[
-        'It was the blue one by the stairs. I noted the time at both ends of the call, 1:13 and 1:22.',
+        'I used the blue phone by the stairs. I wrote down the time. I called at 1:13 and hung up at 1:22.',
         'I had to wave at someone to pull the plug. My dad thought I was calling from an airport.',
         'Someone on the green phone waved at me to cut the noise. I pulled the plug on the vacuum.',
         'We put the hands back an hour and found a bird’s nest tucked behind the painted moon.'
@@ -110,9 +110,9 @@ export const more = [
       brief:'At 3:05 PM, vet Ruth Calder died at the manor dog show. Her last note read “Two Peppers, one set of papers. Check the ears.”',
       cause:'Ruth drowned in the lily pond. A spectator’s film shows a struggle at the water’s edge.',
       motive:'Ruth had tracked a litter of stolen puppies to the killer through forged pedigree papers.',
-      evidence:'Both pedigree forms give the suspect’s address. A sketch in the margin matches a stolen pup’s torn ear.',
-      alibi:'At 3:05 I held the puppy called Pepper for the winner’s portrait in the ring.',
-      twist:'The 3:05 portrait shows two intact ears. The puppy has a split left ear. The veteran has two good ears.',
+      evidence:'Both dogs’ papers list the same address. A drawing of the puppy shows the same torn ear as a stolen dog.',
+      alibi:'At 3:05 I held Pepper, the puppy, for the winner’s photo in the ring.',
+      twist:'Both dogs are named Pepper. The puppy’s left ear is torn. The dog in the 3:05 photo has two healthy ears, like the older dog.',
       truths:[
         'I was holding Pepper for a picture at 3:05. The old dog sat right down on my foot.',
         'At 3:05 I was kneeling in the ring with a squeaky toy just under the camera.',
@@ -125,8 +125,8 @@ export const more = [
         'The wind had taken the top slice off. I thought the judge had brushed all the sand away.'
       ],
       why:[
-        'The winner’s intact ear rules out the puppy.',
-        'The veteran’s torn ear identifies the stolen dog.',
+        'The dog in the photo doesn’t have the puppy’s torn ear.',
+        'The older dog’s torn ear proves it was stolen.',
         'The matching addresses mean there was only one Pepper.'
       ],
       object:'Two pedigree forms', inscription:'Same address. A split in the puppy’s left ear.'
@@ -134,11 +134,11 @@ export const more = [
     {
       title:'Duck Number Ninety-Nine', victim:'Hugo Sands',
       brief:'At 3:32 PM, surveyor Hugo Sands died by the mill. A hundred rubber ducks raced down the stream. Number 99 carried a tiny eviction notice.',
-      cause:'A witness saw Hugo shoved from the mill bridge. The fall killed him before he reached the water.',
+      cause:'A witness saw someone push Hugo off the bridge by the mill. He died in the fall.',
       motive:'Hugo was about to show the tenants how the killer moved a boundary to claim a row of mill cottages.',
-      evidence:'A linen map in Hugo’s tube bears the suspect’s order to shift the estate line past the cottages.',
-      alibi:'I was at the finish at 3:32. I pulled duck 99 out as it crossed the line.',
-      twist:'The finish camera shows 66 upside down. A child’s film follows 99, still caught at the start from 3:30 to 3:40.',
+      evidence:'On Hugo’s map, someone wrote instructions to move the property line so the estate would own all six cottages.',
+      alibi:'At 3:32 I pulled duck 99 out of the water as it crossed the finish line.',
+      twist:'A video shows duck 99 stuck at the start from 3:30 to 3:40. The finish photo shows duck 66 upside down.',
       truths:[
         'At 3:32 I was at the start, trying to reach duck 99 with a folded umbrella.',
         'At 3:32 I was by the starting rope, holding a little boy up so he could film over the reeds.',
@@ -146,8 +146,8 @@ export const more = [
       ],
       follow:[
         'I peeled the little eviction notice off 99 myself and put the duck in the finish basket.',
-        'I came up with weeds and a pink hair slide. I gave the slide to a lad with a camera.',
-        'The boy got a hair slide from someone with a long umbrella. He clipped it to my lapel.',
+        'I pulled up some weeds and a pink hair clip. I gave the clip to a boy with a camera.',
+        'Someone with an umbrella gave the boy a pink hair clip. He put it on my jacket.',
         'I sneezed halfway through. Mine looks like a goose with two heads.'
       ],
       why:[
@@ -164,11 +164,11 @@ export const more = [
       brief:'At 6:14 PM, coin expert Lydia Kwok died in Eagle Court. Her purse held a gold coin with two heads and a penny flattened into an oval.',
       cause:'Toxicology confirmed poisoning. The gold dust on Lydia’s lips was icing from a cake shared by thirty guests.',
       motive:'Lydia had identified the killer’s prized gold coin as a trick piece stolen from a magician’s widow.',
-      evidence:'A letter in the purse shows the suspect refused to return the coin unless the widow paid half its value.',
-      alibi:'At 6:14 I was at the penny press. I turned the handle and got a flying eagle.',
-      twist:'The press keeps a rubbing of each penny in order. From six to half past, every bird it struck had folded wings.',
+      evidence:'A letter in Lydia’s purse asks the widow to pay half the coin’s value to get it back.',
+      alibi:'At 6:14 I used the penny press. My penny came out with an eagle in flight.',
+      twist:'The machine saves a copy of every design it stamps. From 6 to 6:30 every eagle had its wings folded.',
       truths:[
-        'At 6:14 I was at the penny press, trying to get the eagle to fly. Mine just sat there.',
+        'I tried to get a flying eagle from the penny press at 6:14. Mine had its wings folded.',
         'I was in the queue at the press at 6:14. Someone in front gave me an unwanted penny.',
         'At 6:14 I was at the shop counter getting a coin album gift-wrapped in a map of Rome.'
       ],
@@ -190,18 +190,18 @@ export const more = [
       brief:'Mapmaker Edgar Finch died at 7:38 PM beside a floor map of the valley. A paper boat sat on the spot where his village used to be.',
       cause:'A fatal assault. The jagged tear across the floor map was made earlier by a delivery trolley.',
       motive:'Edgar had located a village drowned by a dam. The killer took the villagers’ settlement money years ago.',
-      evidence:'Inside the paper boat is a bank stamp confirming the whole village fund went to the suspect’s private account.',
-      alibi:'At 7:38 I faced the mill from the map’s bridge. The lit bank was on my right.',
-      twist:'The mill lies due south of the bridge. At 7:38 a spotlight lit the east bank. The west bank was in shadow.',
+      evidence:'The paper boat on the map is a folded bank receipt. The entire village fund went into one personal account.',
+      alibi:'At 7:38 I faced the mill from the map’s bridge. The riverbank on my right was lit.',
+      twist:'The mill is straight south of the bridge. At 7:38 the spotlight lit only the east side of the river.',
       truths:[
-        'At 7:38 I faced the mill on the map’s bridge and tossed a paper boat to my left into the light.',
+        'At 7:38 I faced the mill from the map’s bridge and threw my paper boat left, into the light.',
         'I was on the bright side of the river at 7:38. A paper boat landed in my open bag.',
         'I was with the guide at the map key at 7:38. We were counting the villages under the lake.'
       ],
       follow:[
         'My left hand was on the dark side. I remember my right sleeve going gold in the light.',
         'It sailed straight into a canvas bag. I’d made it from a leaflet about the dam.',
-        'I unfolded it and saw the dam. The next boat was better. It came with a postage stamp.',
+        'I opened the boat. Someone had folded it out of a brochure about the dam.',
         'One village was so small the guide covered it with the end of a pencil.'
       ],
       why:[
@@ -214,24 +214,24 @@ export const more = [
     {
       title:'The Weight of a Whale', victim:'Simone Adeyemi',
       brief:'At 5:25 PM, zoologist Simone Adeyemi died in Fossil Hall. The public weigh-in of a whale jaw had come up exactly seventy kilos short.',
-      cause:'The examiner found signs of a fatal assault. The jaw was still safely on its cradle when Simone died.',
+      cause:'Someone attacked Simone. The whale jaw was still on its stand when she died.',
       motive:'Simone found the killer had billed the museum for years of cold storage after the bones went on display.',
-      evidence:'A storage bill signed by the suspect charges for a frozen whale jaw on the very day it toured three schools.',
-      alibi:'At 5:25 I saw 320 kg on the hall scale. That was the jaw alone, after the reset.',
-      twist:'At 5:25 the scale read 320 kg including a 70 kg cradle. Staff reset it to subtract the cradle at 5:28.',
+      evidence:'A company charged the museum to keep the whale jaw frozen on a day when three schools had it on display.',
+      alibi:'At 5:25 I saw the scale read 320 kg for the jaw alone. They’d already reset it.',
+      twist:'At 5:25 the 320 kg included a 70 kg stand. Staff reset the scale to leave out the stand’s weight at 5:28.',
       truths:[
         'At 5:25 I was beside the scale writing 320 on a card. I had to change it to 250 later.',
         'I was at the weigh-in at 5:25 handing out marker pens. Someone got my permanent one.',
         'I was at the touch table with a class at 5:25, passing round a piece of whale rib.'
       ],
       follow:[
-        'They reset the dial to zero with the cradle on it. Then the jaw went on and it came up 320.',
+        'They set the scale to zero with the stand on it. Then they added the jaw and it read 320 kg.',
         'I couldn’t rub out the first number. I wrote 250 on the back and turned the card over.',
         'A guest tried wiping off a big 320. I suggested using the other side of the card.',
         'The teacher made us guess the weight first. A boy at the front said “about two sisters”.'
       ],
       why:[
-        'At 5:25 the 320 kg still included the cradle.',
+        'The 320 kg at 5:25 included the stand.',
         'The scale already showed 250 kg at 5:25.',
         'The 70 kg difference was a missing piece of rib.'
       ],
@@ -242,11 +242,11 @@ export const more = [
       brief:'At 8:12 PM, marine archaeologist Martin Ivers died in Sky Gallery. On the big screen a diver held up a little china cup from a wreck.',
       cause:'Martin’s fall from the gallery was fatal. Two students below saw a hand push him over the rail.',
       motive:'Martin had traced the killer’s private collection to a wreck the killer swore had yielded nothing.',
-      evidence:'A photograph in Martin’s pocket shows the suspect at home with twelve cups bearing the wreck’s octopus crest.',
-      alibi:'At 8:12 I saw the cup come up on the uncut live feed in the control room.',
-      twist:'The diver lifted the cup just once, at 8:06. The control feed was live. The big screen ran six minutes behind.',
+      evidence:'A photo in Martin’s pocket shows a guest at home with 12 cups. Each has the same octopus design as the cup from the wreck.',
+      alibi:'At 8:12 I watched the diver lift the cup live on the control room screen.',
+      twist:'The diver lifted the cup once, at 8:06. The control room showed it live. The gallery screen had a six-minute delay.',
       truths:[
-        'At 8:12 I watched the diver lift the cup on the big screen. I counted seven arms on the crest.',
+        'At 8:12 the diver held up a cup on the big screen. I counted seven arms on the octopus.',
         'I was in the front row at 8:12. Someone behind me was counting out loud in my ear.',
         'At 8:12 I was at the model wreck with a guide, looking for the captain’s bath.'
       ],
@@ -265,12 +265,12 @@ export const more = [
     },
     {
       title:'A Parade in Reverse', victim:'Hester Park',
-      brief:'At 2:46 PM, printmaker Hester Park died at the street art show. A long parade of ink elephants crossed the walls. One carried a court summons.',
+      brief:'At 2:46 PM, artist Hester Park died at a street art show. Prints of elephants covered the walls. Someone had pinned a court notice to one of them.',
       cause:'A fatal assault in the print room. Hester’s inky handprints on the floor were part of a morning workshop.',
       motive:'The killer had sued a street artist for copying a logo. Hester had the artist’s original block dated 1982.',
-      evidence:'A summons pinned to the print names the suspect as claimant and dates the disputed logo to 1997.',
-      alibi:'At 2:46 I saw the first print come off the press. The trunks pointed left.',
-      twist:'Every trunk on the single woodblock points left. The first sheet took the image directly from that block.',
+      evidence:'A court document says someone copied a logo from 1997. Hester had an identical design on a printing block from 1982.',
+      alibi:'At 2:46 I saw the first sheet come off the press. The elephants’ trunks pointed left.',
+      twist:'The trunks point left on the wooden block. Pressing it onto the first sheet made a mirror image.',
       truths:[
         'At 2:46 I was watching the first print. The trunks pointed left on the wood and right on paper.',
         'I was by the press at 2:46. I held a corner of the first print up for someone to sketch.',
@@ -283,22 +283,22 @@ export const more = [
         'The tutor let me use the little mirror meant for checking letters on the blocks.'
       ],
       why:[
-        'A direct print reverses the block’s left-facing trunks.',
+        'The print flips the image, so the trunks point right.',
         'The block faced right before the first sheet came off.',
         'The first sheet took its image from another print.'
       ],
-      object:'Court summons', inscription:'The claimant dates the logo to 1997.'
+      object:'Court summons', inscription:'The lawsuit says the logo dates back to 1997.'
     },
     {
       title:'The Names on the Back', victim:'Tomas Neves',
       brief:'At 9:41 PM, labour historian Tomas Neves died under a mill quilt in Eagle Court. Eighty-four names had been sewn into its lining overnight.',
       cause:'A fatal assault. A loose seam in the quilt came from the previous night’s work by the mill families.',
       motive:'Tomas had found the workers the killer struck off a compensation list after the mill closed.',
-      evidence:'A payroll sheet in the hem carries the suspect’s order to remove all 84 night workers from the final count.',
-      alibi:'At 9:41 I traced the stitched names on the quilt itself from the upper walkway.',
-      twist:'Only the quilt’s bottom metre bore names. At 9:41 its lower edge hung six metres below the upper walkway.',
+      evidence:'Someone hid a payroll list in the quilt. A note on it says to remove all 84 night workers from the list.',
+      alibi:'At 9:41 I reached over the upper railing and touched the names sewn into the quilt.',
+      twist:'The names were all along the bottom of the quilt. Even the top row was five meters below the upper walkway.',
       truths:[
-        'I was up on the walkway at 9:41, tracing the names on a rubbing of the quilt laid on the rail.',
+        'At 9:41 I traced the names on a paper copy of the quilt up on the walkway.',
         'I was on the upper walkway at 9:41, holding down a strip of paper that kept curling up.',
         'I was downstairs with the last mill foreman at 9:41. We were matching faces to a staff photo.'
       ],
@@ -309,8 +309,8 @@ export const more = [
         'The foreman missed his own face. He’d forgotten how much hair he had at nineteen.'
       ],
       why:[
-        'The highest name was five metres below the walkway.',
-        'The rubbing was made before the names were sewn on.',
+        'Even the highest name was five meters below the walkway.',
+        'Someone made the paper copy before anyone added the names.',
         'The upper walkway faced the plain side of the quilt.'
       ],
       object:'Mill payroll sheet', inscription:'“Take the entire night shift off the count.”'

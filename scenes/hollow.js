@@ -266,6 +266,20 @@ export function createScene(T,renderer,initialState){
   }
   treasure.mesh(pearl)
   halo(pearl,0,0,-24,145,145,'#8cffe5',.94)
+  const beacons=[0,1].map(()=>{
+    const root=group(),b=new Batch()
+    b.ball('#064e60',0,0,0,19,19,12,.64)
+    for(let j=0;j<6;j++){
+      const a=TAU*j/6
+      b.rock('#36fdb1',cos(a)*19,sin(a)*19,0,6,6,7,.85)
+      b.dot('#edffbc',cos(a)*18,sin(a)*18,6,2,2,2,2)
+    }
+    b.soft('#9effd7',0,0,12,17,6,3,2)
+    b.soft('#9effd7',0,0,12,6,17,3,2)
+    b.mesh(root)
+    const light=halo(root,0,0,-24,166,166,'#29ff94',.8)
+    return {root,light}
+  })
 
   function diver(i){
     const main=group(),b=new Batch(),color=teams[i],suit=i?'#ce345e':'#0c83ba'
@@ -456,6 +470,13 @@ export function createScene(T,renderer,initialState){
     const t=s.t
     if(shelfKey!==roomSeed(s))cave(s)
     clock.value=t
+    beacons.forEach(({root,light},i)=>{
+      const b=s.beacons[i]
+      root.visible=s.lit!==2
+      place(root,b.x,b.y,184)
+      root.rotation.y=.3*sin(t*2+i)
+      light.material.opacity=i===s.lit?1:.57+.2*cos(4*t)
+    })
     c.save();c.lineCap='round';c.lineJoin='round'
     for(let i=0;i<shoals.length;i++){
       const fish=shoals[i]

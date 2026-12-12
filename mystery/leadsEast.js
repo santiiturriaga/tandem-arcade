@@ -3,9 +3,9 @@ export default [
   {
     title:'A Dead Heat',
     truths:[
-      'I was in lane two at 6:18, up to my waist. I had the yellow arch for the early squad.',
-      'I was on the rail above lane two, paying out a strap to the swimmer with the arch.',
-      'At 6:18 I was in reception trying to get a day pass. The ticket machine ate my tenner.'
+      'At 6:18 I stood waist-deep in lane two, holding the yellow arch in place.',
+      'I was by the railing above lane two, lowering a strap to the swimmer holding the arch.',
+      'At 6:18 I was at the front desk. The day pass machine had taken my money.'
     ],
     follow:[
       'I swam front crawl, end to end. I touched the wall on every turn for half an hour.',
@@ -14,7 +14,7 @@ export default [
       'I got my money back. The clerk made me sign for it on the back of a swimming certificate.'
     ],
     why:[
-      'The floating course blocked full lengths in lane two.',
+      'The obstacles blocked anyone swimming end to end in lane two.',
       'The early squad kept everyone out of the water until 6:30.',
       'Petra had closed lane two to photograph the finish.'
     ],
@@ -24,9 +24,9 @@ export default [
   {
     title:'Salt in the Shallows',
     truths:[
-      'I was on the old bar terrace at half nine. I could hear the tide through the pounding rain.',
+      'At 9:32 I was on the terrace where the bar used to be. I could hear waves over the rain.',
       'I was by the terrace door at 9:32, trying to get a wet umbrella to fold.',
-      'At 9:32 I was with the porter, looking for a missing brown brogue.'
+      'At 9:32 I was helping the porter look for a missing brown shoe.'
     ],
     follow:[
       'I sat at the outdoor bar and watched the waves climb the harbour steps over the rim of my glass.',
@@ -73,11 +73,11 @@ export default [
     follow:[
       'I made room on my bench for the whole first team. They were still dripping from practice.',
       'I sat on the low bench. Every time the door swung shut I lost the score.',
-      'I stayed out in the dry with the red set. I had to turn it right up every time the door shut.',
+      'I kept the red radio outside so it stayed dry. I turned it up when the sauna door closed.',
       'I wrote “Stick the landing” in green ink. The kid’s father took a picture of us.'
     ],
     why:[
-      'The squad was away and still two towns off at 8:30.',
+      'The team was still two towns away at 8:30.',
       'The sauna was closed to swimmers after eight.',
       'A swimmer placed the squad captain on the platform at 8:08.'
     ],
@@ -90,7 +90,7 @@ export default [
     truths:[
       'I saw the ball go in at 9:41 from the East Lounge. The big screen filled the window.',
       'I was wiping beer off the East Lounge window at 9:41. Someone got a bit carried away.',
-      'I was in the west press seats at 9:41, dictating the score to the night desk.'
+      'At 9:41 I was in the press seats on the west side, calling in the score to my editor.'
     ],
     follow:[
       'I was six rows up in the east stand. I watched the ball hit the net down on the grass.',
@@ -109,8 +109,8 @@ export default [
   {
     title:'Dead Air',
     truths:[
-      'I was on the phone to the station at 8:15. They put me on hold with Desmond in my ear.',
-      'I was in the radio office at 8:15. I watched a producer juggle three blinking lines.',
+      'I called the station at 8:15. I could hear Desmond’s voice while I was on hold.',
+      'I was in the radio office at 8:15 watching the producer handle three calls at once.',
       'I was under the West Lounge awning at 8:15, sharing a dry patch with the pie seller.'
     ],
     follow:[
@@ -130,8 +130,8 @@ export default [
   {
     title:'In Loving Memory',
     truths:[
-      'At 5:52 I held one end of a long black scarf over the pitch rail for the silence.',
-      'I was against the pitch rail at 5:52, trying to keep the wind from taking my scarf.',
+      'At 5:52 I held one end of a black scarf over the railing during the moment of silence.',
+      'I was by the railing at 5:52 trying to keep my scarf from blowing away.',
       'I was in the East Lounge at 5:52. The steward and I were reading the names on an old team list.'
     ],
     follow:[
@@ -151,12 +151,12 @@ export default [
   {
     title:'The Away Colours',
     truths:[
-      'I had a ticket for the six o’clock train. At 6:06 I was still in the coach queue at Gate D.',
+      'I had a ticket for the 6 PM train. At 6:06 I was still waiting for the bus at Gate D.',
       'I was handing out paper cups of tea by Gate D at 6:06. The queue went round the block.',
       'At 6:06 I was at the shirt stall, waiting for the lad to unpick a crooked number nine.'
     ],
     follow:[
-      'I watched the stadium slide past my carriage window just after six. I was in the last coach.',
+      'I saw the stadium go by through the train window just after six. I was in the last car.',
       'I used my rail ticket as a coaster. The tea went straight through the bottom of the cup.',
       'I gave one fan a fresh cup and a napkin for a soggy train ticket. Cheap paper, both of them.',
       'I asked for a plain shirt in the end. He knocked a fiver off for the needle marks.'
@@ -173,9 +173,9 @@ export default [
   {
     title:'A Comet Twice',
     truths:[
-      'At 1:23 I was showing guests the comet on a glass plate beside the terrace telescope.',
-      'I was on the terrace at 1:23, holding a white card behind a glass negative for the crowd.',
-      'I was in the East Wing at 1:23. The night assistant was winding the brass orrery for me.'
+      'At 1:23 I showed guests a photo of the comet on a glass plate next to the terrace telescope.',
+      'At 1:23 I held the white back of a menu behind a glass photo so everyone could see it.',
+      'I was in the East Wing at 1:23 watching the assistant wind up a model of the solar system.'
     ],
     follow:[
       'I kept the comet centred in the eyepiece. I could see the fork in its tail with my own eyes.',
@@ -184,7 +184,7 @@ export default [
       'I watched little Mercury go round three times. The assistant had to give Mars a push.'
     ],
     why:[
-      'The comet had set even for the highest terrace by 11:48.',
+      'The comet was already below the horizon by 11:48 PM.',
       'Cloud covered the terrace throughout the viewing.',
       'The terrace telescope had been sent away for repairs.'
     ],
@@ -200,12 +200,12 @@ export default [
     ],
     follow:[
       'I paid cash at the café counter. The manager rang it up and handed me that 11:19 receipt.',
-      'I had a flask and one cup. I drank from the cap so the guest on the step could use the cup.',
-      'I took the cup. Whoever made that flask of coffee likes a lot more sugar than I do.',
+      'I had a thermos and one cup. I drank from the cap and gave the other guest the cup.',
+      'I took the cup. Whoever made the coffee likes a lot more sugar than I do.',
       'I’d put the paper in upside down. We stood there in the red light watching nothing happen.'
     ],
     why:[
-      'The receipt was from morning. The till left at sunset.',
+      'The receipt was from the morning. The café closed at sunset.',
       'The café stopped accepting cash after the valley fire.',
       'The receipt was for one coffee and a pot of tea.'
     ],
@@ -220,13 +220,13 @@ export default [
       'I was by the lectern at 8:33, holding a phone up so the family overseas could see the room.'
     ],
     follow:[
-      'I stood between her parents at the till. Her father put the rolled map straight into my hands.',
+      'I stood between them at the checkout. Iris’s dad handed me the rolled-up map.',
       'I traced the shape in pencil. The corners kept curling up until someone lent us two globes.',
       'I took two little globes off the shelf. Their marble bases held the paper flat for the kids.',
       'I turned the phone towards the two seats with paper stars. Her parents asked for a closer look.'
     ],
     why:[
-      'Both parents attended by video from overseas.',
+      'Both parents joined by video from another country.',
       'The gift shop had sold its last star map before the talk.',
       'Iris’s parents stayed in their seats throughout the reception.'
     ],
@@ -236,13 +236,13 @@ export default [
   {
     title:'The Seventh Chair',
     truths:[
-      'I watched the candlelight from the dome at two. I had to lean over the sill to see the last flame.',
-      'I was below the dome window at 2:04, shading a candle from the wind with my programme.',
+      'At 2 AM I watched the candles from the dome window. I leaned out to see the last one.',
+      'At 2:04 I stood below the dome window, using my program to shield a candle from the wind.',
       'At 2:04 I was in the East Wing copying an old tape of the expedition cook onto a reel.'
     ],
     follow:[
       'I was right beside the survivors under the dome. I counted seven little pools of wax on the floor.',
-      'I leaned out till the sill creaked. A folded programme kept opening in the wind below me.',
+      'I heard the window sill creak as I leaned out. A folded program kept blowing open below me.',
       'I heard the sill creak above me. I looked up and a drop of wax landed on the expedition crest.',
       'I had to change tapes at four past. The cook was halfway through a recipe for snow ice cream.'
     ],
