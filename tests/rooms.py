@@ -31,8 +31,9 @@ with sync_playwright() as pw:
         button(b,'connect')
         for p in (a,b):
             wait(p,'#members .live',24000)
+            if 'relay=' in BASE:assert 'Relay' in p.locator('#sheet').inner_text()
             p.locator('#sheet .primary').click()
-        print('Connected two WebRTC clients',flush=True)
+        print('Connected two clients', 'via relay' if 'relay=' in BASE else 'automatically',flush=True)
         for i,game in enumerate(sys.argv[2:] or ['undertow','skyline','starhold']):
             first,other=[(a,b),(b,a)][i%2]
             choose(first,game)
