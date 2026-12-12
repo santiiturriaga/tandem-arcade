@@ -12,13 +12,15 @@ A co-op arcade for two. Scroll the cabinet or use the arrow keys. Select **Play 
 
 ## Start with Murder Mystery
 
-Choose a location or take a random case. Six venues hold 24 case files. Each round draws four guests from a cast of eight. Question them, operate the shutter, align the two light beams, and keep watch while your partner searches the ledger. Open the casebook with Shift to compare clues. Both detectives have to agree on a suspect. Random selection favors files the host hasn't solved.
+**Pick a case** opens 70 files across seven venues, including ten aboard The Mariner. Choose a file, shuffle unsolved cases or let the host's browser pick. In a shared party, **Play now** sends an invitation immediately. Wait for **Party 2/2**, then have your partner select **Join game**. Both players should open the latest version.
 
-Walk in first person through three connected spaces in each venue. The opening camera moves through the building before you take control. Press Space to skip it. Interviews, the final reveal and the three paired puzzles use dedicated camera angles. The cases and guests change, while the three kinds of puzzle recur.
+Each case draws four to six guests from a cast of sixteen and scatters five or six evidence stations across three connected rooms. Lina Rossi and Santi Cruz appear together in the host's first case after the update. The next draw looks for a different cast and a new mix of puzzles.
 
-- **Solo and online** — Use WASD to walk. Drag to look around or click once for continuous mouse look. L releases or captures the mouse. Turn with Q/E or the left and right arrows and tilt with T/G. Use Space to interact and Shift to open your casebook.
-- **Shared keyboard** — The left detective uses WASD and Q/E. The right detective walks with up/down and turns with left/right. Use Enter and slash for the right detective’s actions. You share one view for conversations, puzzles and the casebook.
-- **Finding your way** — Dots mark guests and diamonds mark clues. Face a guest or clue at close range. If you reach a puzzle first, press Space to call your partner. Both detectives can roam independently between shared events.
+- **Explore** — Walk with WASD. Drag to look, click to capture the mouse or turn with Q/E or the left and right arrows. L toggles capture. T/G tilts the view. Space interacts with nearby leads and jumps elsewhere. J always jumps while exploring. Press Space to skip the opening shots.
+- **Investigate** — Follow the compass, dots for guests and diamonds for clues. Space calls your partner to a station. Work together to operate a shutter, align a mirror, search a ledger, tune a radio, open a safe or restore a cipher. At the footprints, read the EU gauge, change the size with left/right and press Space to record it. Rotate recovered evidence with WASD or arrows.
+- **Compare** — Shift asks a follow-up during interviews and opens the casebook while walking. Browse the guest cards with the left and right keys. Compare shoes and badge details, then check the surviving alibi against the timeline. Both detectives must agree on the suspect and the contradiction.
+- **Shared keyboard** — Player 1 uses WASD, Q/E, Space, J and Shift. Player 2 uses the arrows, Enter, K and slash. You share one view for conversations, puzzles and notes.
+- **Graphics** — Pause and select **Graphics** to switch between Auto and Performance. Performance lowers 3D resolution and reduces light effects. The casebook and controls stay sharp. The setting is saved on this device.
 
 The interiors, actors and instruments are rendered in real time from the meshes and materials in `mystery/world/`. The casebook uses illustrated portraits. Murder Mystery requires WebGL 2.
 
@@ -32,7 +34,7 @@ The 73 prompts have 3,719 curated answer entries across music, television, movie
 
 Eighteen titles support real-time 3D. WebGL scenes load on demand. The other seventeen have alternate rendering for browsers without WebGL 2. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
 
-GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Game inputs normally travel over WebRTC. For restricted networks, [relay mode](https://santiiturriaga.github.io/tandem-arcade/?relay=1) uses encrypted messages through the public EMQX or HiveMQ WebSocket brokers. Both peers should refresh before creating a new room. These free services have no availability guarantee. Peers and connection services can see network addresses, so share your code only with someone you trust. The room has two seats, no identity checks and no anti-cheat. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
+GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Room codes try WebRTC first. Shared party links and the fallback for restricted networks use an encrypted relay. To force a room code onto the same service, [relay mode](https://santiiturriaga.github.io/tandem-arcade/?relay=1) connects through the public EMQX or HiveMQ WebSocket brokers. Both peers should refresh before creating a new room. These free services have no availability guarantee. Peers and connection services can see network addresses, so share your code only with someone you trust. The room has two seats, no identity checks and no anti-cheat. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
 
 ## Development
 
@@ -46,7 +48,7 @@ python tests/rooms.py http://127.0.0.1:4381/ alibi undertow frost
 python tests/trivia.py http://127.0.0.1:4381/
 ```
 
-For a full simulated two-browser case, pass the development server URL to `python tests/case_online.py`. It uses the development inspector to time real keyboard events and read the discovered evidence. `tests/render_rate.py` samples uncapped browser callbacks, which can differ substantially from displayed frame rate.
+For a full simulated two-browser case, pass the development server URL to `python tests/case_online.py`. Add `--party` to test a fresh two-person relay link. It uses the development inspector to time real keyboard events and read the discovered evidence. `tests/render_rate.py` samples uncapped browser callbacks, which can differ substantially from displayed frame rate.
 
 To refresh the game captures, run `python tests/capture.py` with a production preview on port 4381, and `python tests/scenes.py` with the Vite dev server on port 4397. For Murder Mystery, run `python tests/first_person.py --capture` with that same Vite server and Pillow. Rebuild afterward. The 3D studio harness draws the same game state, scene and in-game HUD used during play. The browser menu, pause controls and shared score are outside the captured canvas.
 

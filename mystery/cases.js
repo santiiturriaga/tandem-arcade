@@ -1,5 +1,14 @@
+import {more as manor} from './volumeManor.js'
+import {more as theatre} from './volumeTheatre.js'
+import {more as stadium} from './volumeStadium.js'
+import {voyage} from './voyage.js'
+import west from './leadsWest.js'
+import east from './leadsEast.js'
+import {records as westRecords} from './recordsWest.js'
+import {records as eastRecords} from './recordsEast.js'
+
 // The cast rotates. Each file leaves the identity of its suspect open.
-export const venues = [
+const original = [
   {
     id:'manor', name:'Blackwood Manor', zones:['Reading Room','Great Hall','Library'],
     cases:[
@@ -247,3 +256,14 @@ export const venues = [
     ]
   }
 ]
+
+const added=[...manor,...theatre,...stadium]
+const scripts=[...west,...east]
+export const venues=original.map((v,i)=>({
+  ...v,cases:[...v.cases.map((file,j)=>({...file,...scripts[i*4+j]})),...added[i]]
+}))
+venues.push({id:'liner',name:'The Mariner',zones:['Port Lounge','Grand Salon','Starboard Lounge'],cases:voyage})
+const records=[...westRecords,...eastRecords]
+venues.forEach((v,i)=>v.cases.forEach((file,j)=>{file.record=records[i][j]}))
+export const totalFiles=venues.reduce((n,v)=>n+v.cases.length,0)
+export function fileNumber(s){return s.venue*10+s.caseNo+1}

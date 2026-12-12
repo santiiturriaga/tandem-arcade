@@ -1,15 +1,22 @@
+import {makeInstrument} from '../mystery/world/instruments.js'
 import * as T from 'three'
 import {venues} from '../mystery/cases.js'
 import {createActor} from '../mystery/world/cast.js'
 import {makeStation} from '../mystery/world/evidence.js'
 import {makeCompass} from '../mystery/world/compass.js'
-import {witnesses,benches,stationFront,distance,targets,canSee,nextLead} from '../mystery/floor.js'
+import {atmosphere} from '../mystery/world/atmosphere.js'
+import {createInspection} from '../mystery/world/inspect.js'
+import {makePrints,printInspection} from '../mystery/world/prints.js'
+import {exhibit} from '../mystery/game.js'
+import {createSoundtrack} from '../mystery/sound.js'
+import {music} from '../lib/audio.js'
+import {stationFront,distance,canSee,nextLead} from '../mystery/floor.js'
 import {paintOverlay,paintView} from '../mystery/scene.js'
 import {rng,clamp} from '../lib/kit.js'
 
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 const {sin,cos,atan2}=Math
-const rooms=import.meta.glob('../mystery/world/{manor,museum,theatre,pool,stadium,observatory}.js')
+const rooms=import.meta.glob('../mystery/world/{manor,museum,theatre,pool,stadium,observatory,liner}.js')
 export function loadVenue(initial){
   return rooms['../mystery/world/'+venues[initial.venue].id+'.js']()
 }
@@ -37,25 +44,27 @@ function film(cam,s,reduced){
     const f=ease(t/1.75)
     place(cam,-11.6+4.9*f,3.75-.48*f,1.65-f*1.28,1,1.65,-1.45,57+f*4)
   }else if(t<3.15){
-    const f=ease((t-1.75)/1.4)
-    place(cam,1.67-f*.96,.89+f*.22,-1.54,-2,1.47,-4.62,43)
+    const f=ease((t-1.75)/1.4),[x,z]=s.benches[1],dir=stationFront(s,1)
+    place(cam,x+dir*(1.58-f*.68),.99+f*.23,z+dir*2.14,x,1.21,z,43)
   }else{
     const f=ease((t-3.15)/2.3)
     place(cam,-.28+.32*f,1.24+.15*f,3.56-.22*f,0,1.465,1.92,40+f*3)
   }
 }
 function lockCamera(cam,s,positions,reduced){
+  const {witnesses,benches}=s
   const k=s.index,step=reduced?1:ease(s.clock/1.1)
   if(s.view==='witness'||s.view==='solved'){
     const i=s.view==='solved'?s.killer:k
     const [x,z]=witnesses[i],dir=positions[i],sn=sin(dir),co=cos(dir)
     // Keep the lens on the same side of the subject as the player.
-    const d=1.29-step*.17,side=.14-.09*step
-    place(cam,x+d*sn+co*side,1.59+step*.022,z+d*co-sn*side,x,1.48,z,46)
+    const press=s.view==='witness'&&s.press
+    const d=press?.95-step*.085:1.29-step*.17,side=press?-.27+.08*step:.14-.09*step
+    place(cam,x+d*sn+co*side,1.59+step*.022,z+d*co-sn*side,x,press?1.54:1.48,z,press?43:46)
     return
   }
   if(s.view==='puzzle'||s.view==='evidence'){
-    const [x,z]=benches[k],sign=stationFront(k)
+    const [x,z]=benches[k],sign=stationFront(s,k)
     const offset=s.view==='evidence'?.18*step:0
     place(cam,x+sign*offset,1.54+.05*offset,z+sign*(1.68-offset*.6),x,1.14,z,48)
     return
@@ -72,6 +81,10 @@ export function createScene(_three,renderer,initial,room){
   scene.background=new T.Color('#162138')
   scene.fog=new T.FogExp2('#20253a',.013)
   const animateRoom=room.build(scene)
+  const animateLight=atmosphere(scene,initial.venue)
+  const inspect=createInspection(),info=exhibit(initial),prints=printInspection(initial.printSize)
+  const volumes=scene.children.filter(o=>o.name==='Light in the air')
+  let soundtrack=null
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const drift=air(scene,initial.seed)
   const foreground=new T.Scene(),handCamera=new T.PerspectiveCamera(57,16/9,.01,5)
@@ -79,15 +92,16 @@ export function createScene(_three,renderer,initial,room){
   lamp.position.set(-2,4,3)
   foreground.add(new T.HemisphereLight(0xfff9ed,0x725c68,1.48),lamp,compass.root)
   const scanner=new T.Vector3(),eye=new T.Vector3(),axis=new T.Vector3()
+  const {witnesses,benches,targets}=initial,guests=initial.cast.length
   const people=[...initial.cast,8,9].map(id=>{
     const body=createActor(id)
     scene.add(body.root)
     return body
   })
   const rigs=benches.map(([x,z],i)=>{
-    const rig=makeStation(i)
+    const k=initial.tasks[i],rig=k===6?makePrints(initial.printSize,i+1):k<3?makeStation(k,i):makeInstrument(k,i)
     rig.root.position.set(x,0,z)
-    rig.root.rotation.y=stationFront(i)===1?0:Math.PI
+    rig.root.rotation.y=stationFront(initial,i)===1?0:Math.PI
     scene.add(rig.root)
     return rig
   })
@@ -98,13 +112,27 @@ export function createScene(_three,renderer,initial,room){
   function draw(s,view,c){
     const tick=Math.max(0,Math.min(.1,s.t-last))
     last=s.t
+    if((s.view==='evidence'||s.view==='puzzle')&&s.tasks[s.index]===6){
+      prints.update(s,reduced)
+      renderer.render(prints.root,prints.camera)
+      paintOverlay(c,s,view,reduced)
+      return
+    }
+    if(s.view==='evidence'){
+      const panel=s.index===3?{...info,object:'Verified timeline',inscription:'Check the original statement against the record.'}:
+        s.index===4?{...info,object:'Supporting evidence',inscription:'Compare with the interview notes.'}:info
+      inspect.update(s,panel)
+      renderer.render(inspect.scene,inspect.camera)
+      paintOverlay(c,s,view,reduced)
+      return
+    }
     const split=view.local&&s.view==='walk',explore=s.view==='walk'||s.view==='book'
     const converse=s.view==='witness'||s.view==='solved',interview=s.view==='solved'?s.killer:s.index
     const frames=split?2:1
     if(typeof animateRoom==='function')animateRoom(s.t,tick)
     if(!reduced)drift(s.t)
     for(let i=0;i<people.length;i++){
-      const body=people[i],person=i<4
+      const body=people[i],person=i<guests
       const talking=person&&converse&&interview===i
       if(person){
         const [x,z]=witnesses[i],p=distance(s.p[0],targets[i])<distance(s.p[1],targets[i])?s.p[0]:s.p[1]
@@ -118,15 +146,15 @@ export function createScene(_three,renderer,initial,room){
         const d=aim-facing[i]
         facing[i]+=atan2(sin(d),cos(d))*(talking||!lastView?1:1-Math.exp(-7*tick))
         body.root.rotation.y=facing[i]
-        body.animate(s.t+i*.34,0,false,talking)
+        body.animate(s.t+i*.34,0,false,talking&&s.clock<6,talking&&s.press&&s.view==='witness')
       }else{
-        const p=s.p[i-4]
+        const p=s.p[i-guests]
         if(s.view==='intro'&&s.clock>=3.15){
-          const actor=i-4
+          const actor=i-guests
           body.root.position.set(actor?.36:-.36,0,actor?1.83:2.01)
           body.root.rotation.y=actor?-.27:.24
         }else{
-          body.root.position.set(p.x,0,p.z);body.root.rotation.y=Math.PI-p.yaw
+          body.root.position.set(p.x,p.height,p.z);body.root.rotation.y=Math.PI-p.yaw
         }
         body.animate(s.t,p.step,p.moving&&explore,false)
       }
@@ -141,16 +169,16 @@ export function createScene(_three,renderer,initial,room){
       if(explore){
         const [yaw,pitch]=who===view.me&&view.eye?view.eye:[p.yaw,p.pitch]
         const bob=reduced||!p.moving?0:sin(p.step*2)*.018
-        camera.position.set(p.x,1.62+bob,p.z)
+        camera.position.set(p.x,1.62+bob+p.height,p.z)
         camera.rotation.set(pitch,-yaw,0,'YXZ')
         camera.fov=split?78:67
       }else if(s.view==='intro')film(camera,s,reduced)
       else lockCamera(camera,s,facing,reduced)
       for(let d=0;d<2;d++){
         const q=s.p[d]
-        people[4+d].root.visible=explore?d!==who&&distance(q,p)>.59:s.view==='intro'
+        people[guests+d].root.visible=explore?d!==who&&distance(q,p)>.59:s.view==='intro'
       }
-      for(let g=0;g<4;g++){
+      for(let g=0;g<guests;g++){
         const here=targets[g]
         people[g].root.visible=(!converse||g===interview)&&(!explore||distance(here,p)>.35)
       }
@@ -161,6 +189,7 @@ export function createScene(_three,renderer,initial,room){
       key.intensity=converse?1.25:s.view==='puzzle'?1.3:s.view==='intro'?2:1.14
       key.position.copy(camera.position)
       key.position.y+=.39;key.position.x+=.18
+      animateLight(reduced?0:s.t,tick,camera)
       renderer.render(scene,camera)
       if(s.view==='walk'){
         const guide=nextLead(s,who)
@@ -195,5 +224,11 @@ export function createScene(_three,renderer,initial,room){
     paintOverlay(c,s,view,reduced)
     lastView=s.view
   }
-  return {scene,draw,foreground}
+  return {
+    scene,draw,foreground,inspection:inspect.scene,footwear:prints.root,
+    performance(on){for(const volume of volumes)volume.visible=!on},
+    sound(s,i){soundtrack??=music(createSoundtrack);soundtrack?.update(s,i)},
+    pause(on){soundtrack?.pause(on)},
+    dispose(){soundtrack?.dispose();inspect.dispose?.()}
+  }
 }

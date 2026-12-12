@@ -1,18 +1,19 @@
-"""Run against a Vite dev server with python tests/case_online.py [URL].
+"""Run against a Vite dev server with python tests/case_online.py [--party] [URL].
 
-Requires PeerJS connectivity. The two Chromium processes play using only the
-room UI and keyboard. The dev inspector supplies observations and timing.
+Use --party to exercise the single-link relay instead of a room code.
+Both Chromium processes play with mouse and keyboard, using the dev
+inspector only for observations and timing.
 """
+import argparse
 import re
-import sys
+import secrets
 from pathlib import Path
 from time import monotonic
 
 from playwright.sync_api import sync_playwright
 
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:4396').rstrip('/') + '/'
-OUT = Path('.tmp')
+OUT = Path('.tmp/netqa')
 
 
 def action(page, name):
@@ -35,12 +36,22 @@ def both(pages, condition):
         wait(page, condition)
 
 
-def connect(host, guest):
-    host.goto(BASE, wait_until='networkidle')
+def connect(host, guest, base, party):
+    if party:
+        url = base + '#party=' + secrets.token_urlsafe(18)
+        host.goto(url, wait_until='networkidle')
+        host.locator('#members').get_by_text('Party 1/2').wait_for(timeout=25000)
+        guest.goto(url, wait_until='networkidle')
+        for page in (host, guest):
+            page.locator('#members .live').wait_for(timeout=25000)
+        host.locator('.play[data-game=alibi]').click()
+        guest.get_by_role('button', name='Join game', exact=True).click()
+        return
+    host.goto(base, wait_until='networkidle')
     action(host, 'host')
     code = host.locator('[data-action=copy-code]').inner_text(timeout=22000).strip()
     assert len(code) == 7
-    guest.goto(BASE + '#room=' + code, wait_until='networkidle')
+    guest.goto(base + '#room=' + code, wait_until='networkidle')
     assert guest.locator('#roomcode').input_value() == code
     action(guest, 'connect')
     for page in (host, guest):
@@ -69,25 +80,43 @@ def dismiss(pages):
     both(pages, "s.view==='walk'")
 
 
-def steer(pages, values, targets, tolerance, timeout=16, keys=("a","d")):
+def steer(pages, values, targets, tolerance, speed=3.9, keys=('a', 'd')):
     """Steer each detective independently, including corrections for input latency."""
     held = [None, None]
-    deadline = monotonic() + timeout
+    released = [False, False]
+    remote_start = None
+    sample = "s.view==='evidence' ? null : " + values
+    deadline = monotonic() + 16
     try:
         while monotonic() < deadline:
-            current = observe(pages[0], values)
+            current = observe(pages[0], sample)
+            if current is None:
+                return
             for i, (pos, target) in enumerate(zip(current, targets)):
-                key = None if abs(pos-target) <= tolerance else keys[1] if pos < target else keys[0]
+                if released[i]:
+                    continue
+                # Release the remote key early. A queued key-up travels the
+                # same path as the key-down before the host stops moving.
+                lead = speed * .16 if i and held[i] and pos != remote_start else 0
+                key = None if abs(pos-target) <= max(tolerance, lead) else keys[1] if pos < target else keys[0]
                 if held[i] != key:
                     if held[i]:
                         pages[i].keyboard.up(held[i])
-                    if key:
+                        released[i] = True
+                        key = None
+                    else:
                         pages[i].keyboard.down(key)
+                        if i:
+                            remote_start = pos
                     held[i] = key
             if not any(held):
-                pages[0].wait_for_timeout(100)
-                if all(abs(x-y) <= tolerance for x, y in zip(observe(pages[0], values), targets)):
+                # The host applies both keys. Wait for its release tick
+                # before deciding whether a short correction is needed.
+                wait(pages[0], '!s.oldX.some(Boolean)')
+                rest = observe(pages[0], sample)
+                if rest is None or all(abs(x-y) <= tolerance for x, y in zip(rest, targets)):
                     return
+                released = [False, False]
             pages[0].wait_for_timeout(20)
         raise AssertionError((values, current, targets))
     finally:
@@ -100,9 +129,9 @@ def walk(pages, coords):
     x,z=coords
     # Use a shared aisle before approaching each station from its open side.
     steer(pages,'s.p.map(p=>p.z)',[0,0],.31,keys=('w','s'))
-    steer(pages,'s.p.map(p=>p.x)',[x-.43,x+.43],.33)
-    target=z+1.03 if z<0 else z-1.03
-    steer(pages,'s.p.map(p=>p.z)',[target,target],.28,keys=('w','s'))
+    steer(pages,'s.p.map(p=>p.x)',[x-.25,x+.25],.4)
+    target=z+.95 if z<0 else z-.95
+    steer(pages,'s.p.map(p=>p.z)',[target,target],.35,keys=('w','s'))
 
 
 def shutter(host, guest):
@@ -118,20 +147,22 @@ def shutter(host, guest):
 
 def mirror(host, guest):
     target = observe(host, 's.clue.target')
-    steer((host, guest), '[s.clue.a,s.clue.b]', [target, 1-target], .045)
+    steer((host, guest), '[s.clue.a,s.clue.b]', [target, 1-target], .08, speed=.41)
 
 
 def ledger(host, guest):
     try:
-        for _ in range(4):
+        for _ in range(6):
             guest.keyboard.down('Space')
-            wait(guest, "s.view==='evidence' || s.clue.value>.55")
+            wait(guest, "s.view==='evidence' || s.clue.value>.46")
             guest.keyboard.up('Space')
             if observe(guest, "s.view==='evidence'"):
                 return
             host.keyboard.down('Space')
             # The guest may still be rendering the end of the previous patrol.
-            both((host, guest), 's.clue.value<.1')
+            both((host, guest), "s.view==='evidence' || s.clue.value<.2")
+            if observe(guest, "s.view==='evidence'"):
+                return
             host.keyboard.up('Space')
     finally:
         host.keyboard.up('Space')
@@ -139,21 +170,107 @@ def ledger(host, guest):
     raise AssertionError('Ledger search did not finish')
 
 
+def radio(host, guest):
+    frequencies = observe(host, 's.clue.frequency')
+    steer((host, guest), '[s.clue.a,s.clue.b]', frequencies, .14, speed=.68)
+
+
+def safe(host, guest):
+    pages = (host, guest)
+    for n, digits in enumerate(observe(host, 's.clue.dials')):
+        for i, field in enumerate(('a', 'b')):
+            value = observe(pages[i], f's.clue.{field}')
+            delta = (digits[i] - value + 5) % 10 - 5
+            for _ in range(abs(delta)):
+                value = (value + (1 if delta > 0 else -1)) % 10
+                hold_until(pages, i, 'd' if delta > 0 else 'a', f's.clue.{field}==={value}')
+            pages[i].keyboard.press('Space')
+            if i == 0:
+                both(pages, 's.clue.ready[0]')
+        both(pages, f"s.view==='evidence' || s.clue.n==={n+1}")
+
+
+def cipher(host, guest):
+    for n, direction in enumerate(observe(host, 's.clue.code')):
+        hold_until((host, guest), n % 2, 'd' if direction > 0 else 'a',
+                   f"s.view==='evidence' || s.clue.n==={n+1}")
+
+
+def footprint(host, guest):
+    pages = (host, guest)
+    target, score = observe(host, '[s.printSize,s.score]')
+    assert target in range(36, 47)
+    both(pages, f's.printSize==={target} && s.clue.size===41')
+    guest.screenshot(path=OUT / 'case-online-footprint.png')
+    # Let the host make a bad measurement, then have the guest correct it.
+    size = 40 if target >= 41 else 42
+    hold_until(pages, 0, 'a' if size == 40 else 'd', f's.clue.size==={size}')
+    host.keyboard.press('Space')
+    both(pages, f"s.view==='puzzle' && s.flash>0 && !s.found[s.index] && s.score==={score}")
+    both(pages, '!s.flash')
+    size = observe(host, 's.clue.size')
+    for _ in range(abs(target - size)):
+        key = 'd' if size < target else 'a'
+        size += 1 if key == 'd' else -1
+        hold_until(pages, 1, key, f's.clue.size==={size}')
+    guest.keyboard.press('Space')
+
+
 def read_card(page):
     # Only read the text the game displays on the currently open card.
     return page.evaluate("""async () => {
-        const {tag, evidence} = await import('./mystery/game.js')
+        const {tag, testimony, detail, evidence, reasons} = await import('./mystery/game.js')
         const s = window.tandem().state
-        if (s.view==='witness' && s.talk[s.index]) return tag(s.pins[s.index])
+        if (s.view==='witness' && s.talk[s.index])
+            return [tag(s.pins[s.index]),s.press?detail(s,s.index):testimony(s,s.index),s.sizes[s.index]]
         if (s.view==='evidence' && s.found[s.index]) return evidence(s,s.index)
+        if (s.view==='proof') return reasons(s)
         throw Error('No unlocked card is open')
     }""")
+
+
+def deduce(page, guests, clues):
+    # Match the evidence to the authored story independently of the live
+    # assignments and ordering. The pin and the print each leave two candidates.
+    story, = page.evaluate("""async ([evidence,twist]) => {
+        const {venues}=await import('./mystery/cases.js')
+        return venues.flatMap(v=>v.cases)
+            .filter(f=>f.evidence===evidence && f.twist===twist)
+    }""", clues[2:4])
+    metal = re.search(r'brass|silver', clues[0].lower()).group()
+    shape = re.search(r'swallow|oak leaf', clues[1].lower()).group()
+    matches = [i for i, (pin, _, _) in enumerate(guests) if metal in pin.lower() and shape in pin.lower()]
+    assert len(matches) == 2, matches
+    if len(clues) == 6:
+        assert clues[4] == story['record']
+    size = int(re.search(r'\bEU (\d+)\b', clues[-1]).group(1))
+    prints = [i for i, (_, _, shoe) in enumerate(guests) if shoe == size]
+    assert len(prints) == 2, prints
+    suspect, = [i for i in matches if guests[i][1] == story['alibi']]
+    other, = [i for i in matches if guests[i][1] == story['truths'][0]]
+    assert suspect != other
+    assert set(prints).intersection(matches) == {suspect}
+    print('PASS', story['title'], metal, shape, 'evidence contradicts guest', suspect+1, flush=True)
+    return suspect, story['why']
+
+
+def hold_until(pages, i, key, condition):
+    pages[i].keyboard.down(key)
+    try:
+        both(pages, condition)
+    finally:
+        pages[i].keyboard.up(key)
+    both(pages, f'!s.oldX[{i}]')
 
 
 def investigate(host, guest):
     pages = (host, guest)
     both(pages, "s.view==='brief'")
     dismiss(pages)
+    guest.keyboard.press('j')
+    both(pages, 's.p[1].height>.1 && !s.p[0].height')
+    both(pages, 's.p.every(p=>p.height===0 && p.vy===0 && !p.jumpHeld)')
+    print('PASS guest jump and landing on both peers', flush=True)
     # Each machine controls its own first-person heading. Return to true north
     # with an equal and opposite drag before the fixed-axis route below.
     for player,dx in zip(pages,[-160,160]):
@@ -168,64 +285,119 @@ def investigate(host, guest):
         player.mouse.up()
     both(pages,"s.p.every(p=>Math.abs(p.yaw)<.01)")
     print('PASS independent camera turns on both peers',flush=True)
-    witnesses, benches = host.evaluate("""async () => {
-        const {witnesses, benches}=await import('./mystery/game.js')
-        return [witnesses, benches]
-    }""")
-    pins, clues = [], []
-    for index, x in enumerate(witnesses):
-        walk(pages, x)
+    layout = '[s.cast,s.witnesses,s.benches,s.tasks]'
+    cast, witnesses, benches, tasks = observe(host, layout)
+    assert [cast, witnesses, benches, tasks] == observe(guest, layout)
+    assert 4 <= len(witnesses) == len(cast) == len(set(cast)) <= 6
+    puzzles = (shutter, mirror, ledger, radio, safe, cipher, footprint)
+    assert 5 <= len(benches) == len(tasks) == len(set(tasks)) <= 6
+    assert all(0 <= task < len(puzzles) for task in tasks)
+    assert tasks[-1] == 6
+    print('PASS shared layout,', len(cast), 'witnesses and tasks', tasks, flush=True)
+    guests, clues = [None] * len(cast), [None] * len(tasks)
+    score = 0
+    # Sweep each wing once in each direction. Keep cards indexed by slot,
+    # regardless of the order in which the detectives reach them.
+    for index, coords in sorted(enumerate(witnesses), key=lambda item: item[1][0]):
+        walk(pages, coords)
         pages[index % 2].keyboard.press('Space')
-        both(pages, f"s.view==='witness' && s.index==={index} && s.talk[{index}]")
-        pins.append(read_card(host).lower())
-        assert pins[-1] == read_card(guest).lower()
+        score += 150
+        both(pages, f"s.view==='witness' && s.index==={index} && s.talk[{index}] && s.score==={score}")
+        guests[index] = read_card(host)
+        assert guests[index] == read_card(guest)
+        assert guests[index][2] in range(36, 47)
+        if index == 0:
+            both(pages, 's.clock>.3')
+            guest.keyboard.press('Shift')
+            both(pages, f"s.view==='witness' && s.press && s.pressed[0] && s.score==={score}")
+            follow = read_card(guest)
+            assert follow == read_card(host) and follow[1] != guests[0][1]
+            dismiss(pages)
+            host.keyboard.press('Space')
+            both(pages, f"s.view==='witness' && !s.press && s.pressed[0] && s.score==={score}")
+            assert read_card(host) == read_card(guest) == guests[0]
         dismiss(pages)
-        if index == len(benches):
-            break
-        walk(pages, benches[index])
+    both(pages, f's.focus==={index} && s.talk.every(Boolean)')
+    print('PASS all witnesses and follow-up question', flush=True)
+    for index, coords in sorted(enumerate(benches), key=lambda item: -item[1][0]):
+        walk(pages, coords)
         host.keyboard.press('Space')
         both(pages, f"s.view==='puzzle' && s.index==={index} && s.clock>.46")
-        puzzle = (shutter, mirror, ledger)[index]
+        puzzle = puzzles[tasks[index]]
         puzzle(host, guest)
-        both(pages, f"s.view==='evidence' && s.found[{index}] && s.score==={550*(index+1)}")
-        clues.append(read_card(guest))
-        assert clues[-1] == read_card(host)
+        score += 400
+        both(pages, f"s.view==='evidence' && s.index==={index} && s.found[{index}] && s.score==={score}")
+        clues[index] = read_card(guest)
+        assert clues[index] and clues[index] == read_card(host)
+        if puzzle is footprint:
+            assert f"EU {observe(guest, 's.printSize')}" in clues[index]
+        hold_until(pages, 0, 'ArrowRight', 's.examYaw>.2')
+        hold_until(pages, 1, 'ArrowUp', 's.examTilt<-.15 && s.examYaw>.2')
+        if index == 2:
+            dismiss(pages)
+            guest.keyboard.press('Space')
+            both(pages, f"s.view==='evidence' && s.index===2 && !s.examYaw && !s.examTilt && s.score==={score}")
+            assert read_card(host) == read_card(guest) == clues[index]
         print('PASS', puzzle.__name__, 'both clients', flush=True)
         dismiss(pages)
-    both(pages, 's.score===1800 && s.talk.every(Boolean) && s.found.every(Boolean)')
-    metal = re.search(r'brass|silver', clues[0].lower()).group()
-    shape = re.search(r'swallow|oak leaf', clues[1].lower()).group()
-    suspect, = [i for i, pin in enumerate(pins) if metal in pin and shape in pin]
-    print('Four witnesses and three clues, guest', suspect+1, metal, shape, flush=True)
-    return suspect
+    both(pages, f's.score==={score} && s.talk.every(Boolean) && s.found.every(Boolean)')
+    return (*deduce(host, guests, clues), score)
 
 
-def verdict(host, guest, suspect):
-    pages = (host, guest)
-    host.mouse.click(475,325)
-    host.wait_for_function("document.pointerLockElement?.id==='game'")
-    guest.keyboard.press('Shift')
-    both(pages, "s.view==='book' && s.clock>.17")
+def vote(pages, field, pick, score):
+    # Disagree once at each step, then settle on the shared conclusion.
+    host, guest = pages
     host.keyboard.press('Space')
-    both(pages, 's.page===2 && s.clock>.17')
+    both(pages, 's.agree[0] && !s.agree[1]')
+    hold_until(pages, 1, 'ArrowRight', f's.{field}[1]===1')
+    guest.keyboard.press('Space')
+    both(pages, f's.flash>0 && !s.agree.some(Boolean) && !s.attempts && s.score==={score}')
+    hold_until(pages, 1, 'ArrowLeft', f's.{field}[1]===0')
     for i, player in enumerate(pages):
-        for choice in range(1, suspect+1):
-            player.keyboard.press('d', delay=90)
-            both(pages, f's.chosen[{i}]==={choice} && !s.oldX[{i}]')
+        for choice in range(1, pick+1):
+            hold_until(pages, i, 'd', f's.{field}[{i}]==={choice}')
         player.keyboard.press('Space')
         if i == 0:
             both(pages, 's.agree[0] && !s.agree[1]')
-    both(pages, "s.view==='solved' && s.clock>.3 && s.score===2700 && !s.attempts")
+
+
+def verdict(host, guest, suspect, reasons, score):
+    pages = (host, guest)
+    focus, count = observe(host, '[s.focus,s.cast.length]')
+    host.mouse.click(475,325)
+    host.wait_for_function("document.pointerLockElement?.id==='game'")
+    guest.keyboard.press('Shift')
+    both(pages, f"s.view==='book' && s.page===0 && s.focus==={focus} && s.clock>.7")
+    # The casebook caches its canvas after the opening animation. Check the
+    # actual overlay is repainted for both peers when browsing a new guest.
+    def overlay(page):
+        return page.locator('#game').evaluate('canvas=>canvas.toDataURL()')
+    before = [overlay(p) for p in pages]
+    hold_until(pages, 1, 'ArrowRight', f"s.view==='book' && s.page===0 && s.focus==={(focus+1)%count}")
+    for i, p in enumerate(pages):
+        assert overlay(p) != before[i], f'Player {i+1} still sees the old casebook page'
+    host.keyboard.press('Space')
+    both(pages, 's.page===2 && s.clock>.17')
+    vote(pages, 'chosen', suspect, score)
+    both(pages, f"s.view==='proof' && s.clock>.25 && !s.agree.some(Boolean) && s.score==={score}")
+    options = read_card(host)
+    assert options == read_card(guest) and sorted(options) == sorted(reasons)
+    host.screenshot(path=OUT / 'case-online-proof.png')
+    proof = options.index(reasons[0])
+    vote(pages, 'proof', proof, score)
+    score += 900
+    both(pages, f"s.view==='solved' && s.clock>.3 && s.score==={score} && !s.attempts")
+    both(pages, f"s.chosen.every(i=>i==={suspect}) && s.proof.every(i=>i==={proof})")
     guest.keyboard.press('Space')
     both(pages, 's.end?.win && window.tandem().finished')
     host.wait_for_function('!document.pointerLockElement')
     results = []
     for i, page in enumerate(pages):
         page.locator('[data-action=again]').wait_for()
-        result = observe(page, '[s.score,s.end,s.t,s.chosen]')
+        result = observe(page, '[s.score,s.end,s.t,s.chosen,s.proof]')
         sheet = page.locator('#sheet').inner_text()
         assert result[1]['title'] == 'Case closed' and result[1]['detail'] in sheet
-        assert '2700 points' in sheet.replace(',', '') and 'Medal earned' in sheet
+        assert f'{score} points' in sheet.replace(',', '') and 'Medal earned' in sheet
         page.screenshot(path=OUT / f'case-online-verdict-{i}.png')
         results.append(result)
     assert results[0] == results[1], results
@@ -233,26 +405,33 @@ def verdict(host, guest, suspect):
 
 
 def main():
-    OUT.mkdir(exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('url', nargs='?', default='http://127.0.0.1:4397')
+    parser.add_argument('--party', action='store_true', help='Use a fresh shared party link')
+    args = parser.parse_args()
+    base = args.url.split('#', 1)[0]
+    vite = base.split('?', 1)[0].rstrip('/').replace('http', 'ws', 1) + '/**'
+    OUT.mkdir(parents=True, exist_ok=True)
     errors = []
     with sync_playwright() as pw:
         browsers = [pw.chromium.launch(headless=True, args=['--enable-gpu']) for _ in range(2)]
         pages = [b.new_page(viewport={'width': 1080, 'height': 710}, locale='en-US') for b in browsers]
         host, guest = pages
         for p in pages:
-            # Ignore Vite hot reloads during the case. PeerJS uses its own remote socket.
-            p.route_web_socket(BASE.replace('http', 'ws', 1) + '**', lambda socket: None)
+            # Ignore local Vite reloads without intercepting the remote relay.
+            p.route_web_socket(vite, lambda socket: None)
             p.on('pageerror', lambda e: errors.append(str(e)))
             p.set_default_timeout(12000)
         try:
-            connect(host, guest)
+            connect(host, guest, base, args.party)
             seed = check_start(pages)
-            suspect = investigate(host, guest)
-            verdict(host, guest, suspect)
+            suspect, reasons, score = investigate(host, guest)
+            verdict(host, guest, suspect, reasons, score)
             action(guest, 'again')
             action(host, 'accept')
             assert check_start(pages) != seed
             both(pages, "s.view==='brief' && s.score===0 && !s.found.some(Boolean) && !s.talk.some(Boolean)")
+            both(pages, '!s.pressed.some(Boolean) && !s.proof.some(Boolean) && !s.agree.some(Boolean) && !s.attempts')
             dismiss(pages)
             host.keyboard.press('Escape')
             guest.locator('[data-action=resume]').wait_for()
@@ -266,7 +445,7 @@ def main():
                 print(i, errors, p.locator('#sheet').inner_text()[:300], flush=True)
                 print(p.evaluate("""() => {
                     const {state:s,room}=window.tandem()
-                    return s ? [s.view,s.index,s.clock,s.p,s.clue,s.score,s.chosen,s.agree] : room
+                    return s ? [s.view,s.index,s.clock,s.p,s.clue,s.score,s.focus,s.chosen,s.proof,s.agree] : room
                 }"""), flush=True)
                 p.screenshot(path=OUT / f'case-online-failure-{i}.png')
             raise

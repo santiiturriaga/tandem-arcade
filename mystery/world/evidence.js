@@ -2,6 +2,8 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
+export {workshop,desk}
+
 const pi=Math.PI,half=pi/2,tau=pi*2
 const brass=0xe5ab59, gold=0xffda8e, bronze=0xa16632, iron=0x33424a, ebony=0x22191c
 const walnut=0x773f2c, mahogany=0x50251e, ink=0x12232a, wine=0x842637, jade=0x175147
@@ -371,7 +373,7 @@ function hatch(w){
 }
 
 
-export function makeStation(k){
+export function makeStation(k,slot=k){
   const root=new T.Group()
   root.name=['Service hatch','Silvered mirror','Private ledger'][k]
   const w=workshop(root)
@@ -380,8 +382,8 @@ export function makeStation(k){
   w.done()
   act(null,false,0)
   function animate(s){
-    const v=s.view==='puzzle'&&s.index===k?s.clue:null
-    act(v,!!s.found?.[k],s.clock)
+    const v=s.view==='puzzle'&&s.index===slot?s.clue:null
+    act(v,!!s.found?.[slot],s.clock)
   }
   return {root,animate}
 }

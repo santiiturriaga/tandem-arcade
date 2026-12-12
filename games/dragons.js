@@ -4,7 +4,7 @@ export const meta={
   id:'dragons', title:'Cloud Riders', genre:'Adventure', color:'#76d9ff',
   goal:'Carry the sun orb through 14 matching gates before the storm catches you.',
   controls:'Fly with WASD. The orb holder taps Space to pass to the dragon whose color matches the next gate. Tap Shift to dash.',
-  tip:'The other dragon can grab stars. Collect four between misses to push the storm back.',
+  tip:'Aim for the center for +20. The other dragon grabs stars. Light four stars between misses to restore a shield.',
   target:3800
 }
 
@@ -15,30 +15,32 @@ const home=[281,430]
 const name=(s,i)=>s.solo&&i?'CPU':'P'+(i+1)
 const gateY=(g,t)=>g.y+sin(t*1.88+g.phase)*g.wave
 const starY=(g,t)=>g.star+sin(g.phase+t*2.6)*11
+// At cruising speed the wingmate meets the star just before the carrier reaches the ring.
+const starX=g=>g.x+home[1-g.color]-home[g.color]-50
 const current=s=>s.gates.find(g=>!g.done)
 const nextSpeed=s=>207+min(14,s.sent)*8
 
 function spawn(s,x){
   const k=s.index++
-  // A few double gates interrupt the back-and-forth rhythm on the last stretch.
-  if(k&&!(k>=5&&!s.double&&rand(s)<.31)){
-    s.color=1-s.color
-    s.double=false
-  }else s.double=k>0
-  // Successive visits to a dragon's lane ask for a real change of altitude.
-  const prev=s.last[s.color]
-  const choices=[189,306,427,542].filter(y=>abs(y-prev)>108)
-  const y=k===0?454:k===1?224:choices[floor(rand(s)*choices.length)]+rand(s)*28-14
-  s.last[s.color]=y
+  // Each pair gives both riders a turn. Flip the order for back-to-back rings.
+  if(k%2)s.color=1-s.color
+  else s.color=k<6?1:floor(rand(s)*2)
+  const lane=s.lanes[s.color]
+  if(!lane.deck.length)lane.deck=[188,359,537]
+  const choices=lane.deck.filter(h=>abs(h-lane.last)>110)
+  const anchor=k===0?537:k===1?359:choices[floor(rand(s)*choices.length)]
+  lane.deck.splice(lane.deck.indexOf(anchor),1)
+  lane.last=anchor
+  const y=k===0?454:k===1?349:anchor+rand(s)*24-12
   const star=k===0?235:y>360?160+rand(s)*103:478+rand(s)*108
-  const wave=k<4?0:min(50,k*3.8)
-  s.gates.push({x,y,star,wave,phase:rand(s)*TAU,color:s.color,done:0,
-    got:false,flash:0,burst:0,delay:0,points:0})
+  const wave=k<4?0:min(anchor===359?29:47,k*4)
+  s.gates.push({x,y,star,wave,phase:rand(s)*TAU,color:s.color,done:0,radius:k<6?72:k<10?65:57,
+    got:false,flash:0,burst:0,delay:0,points:0,center:false,bonus:0})
 }
 
 export function create(seed,solo){
   const s={seed,solo,t:0,score:0,scroll:0,sent:0,lead:LEAD,storm:0,stars:0,combo:0,
-    index:0,color:1,double:false,last:[0,0],owner:0,pass:0,recover:0,warning:0,gates:[],
+    index:0,color:1,lanes:home.map(()=>({last:0,deck:[]})),owner:0,pass:0,recover:0,warning:0,gates:[],
     p:home.map((x,i)=>({x,y:i?459:240,vx:0,vy:0,dash:0,cool:0,joy:0,trail:[]}))}
   spawn(s,1120)
   return s
@@ -73,15 +75,28 @@ function fly(s,p,i,u,dt,fx){
   }
 }
 
+function lightStar(s,g,fx){
+  g.flash=.66;g.bonus=45
+  if(++s.stars===4){
+    s.stars=0
+    if(s.lead<LEAD){s.lead++;s.recover=1.35}
+    else g.bonus+=90
+    fx('gem',2.1,.56)
+  }else fx('pop',1.34+.28*s.stars,.61)
+  s.score+=g.bonus
+}
+
 function cross(s,g,success,fx){
   g.done=success?1:-1
   g.burst=.82
   if(success){
     s.sent++;s.combo++
     s.p[g.color].joy=.54
-    g.points=160+20*min(s.combo,6)
+    g.center=abs(gateY(g,s.t)-s.p[g.color].y)<=24
+    g.points=160+20*min(s.combo,6)+(g.center?20:0)
     s.score+=g.points
     fx('gem',1+min(s.combo,6)*.125,.89)
+    if(g.got)lightStar(s,g,fx)
     if(s.sent===GOAL){
       s.score+=s.lead*65
       s.end={win:true,title:'Sunrise over the kingdom!',detail:'All 14 gates lit up with '+s.lead+' storm '+(s.lead===1?'shield':'shields')+' left.'}
@@ -111,19 +126,14 @@ export function update(s,inputs,dt,fx){
     g.x-=scroll
     g.flash=max(0,g.flash-dt);g.burst=max(0,g.burst-dt)
     const wing=s.p[1-g.color]
-    if(!g.got&&(g.done>0||(!g.done&&s.owner===g.color))&&hypot(wing.x+15-(g.x-48),wing.y-starY(g,s.t))<57){
-      g.got=true;g.flash=.62;wing.joy=.44
-      s.score+=45
-      if(++s.stars===4){
-        s.stars=0
-        if(s.lead<LEAD){s.lead++;s.recover=1.35}
-        else s.score+=90
-        fx('gem',2.1,.56)
-      }else fx('pop',1.34+.28*s.stars,.61)
+    if(!g.got&&(g.done>0||(!g.done&&s.owner===g.color))&&hypot(wing.x+15-starX(g),wing.y-starY(g,s.t))<57){
+      g.got=true;wing.joy=.44
+      // Early catches ride with the wingmate until the carrier lights the ring.
+      if(g.done>0)lightStar(s,g,fx)
     }
     if(g.done)continue
     const p=s.p[g.color],d=g.x-p.x
-    if(s.owner===g.color&&s.pass<=.055&&d<67&&d> -66&&abs(gateY(g,s.t)-p.y)<72){
+    if(s.owner===g.color&&s.pass<=.055&&d<67&&d> -66&&abs(gateY(g,s.t)-p.y)<g.radius){
       cross(s,g,true,fx)
     }else{
       // Give a short grace period to a pass already in flight or a last-second turn.
@@ -134,7 +144,8 @@ export function update(s,inputs,dt,fx){
   }
   while(s.gates.length&&s.gates[0].x< -134)s.gates.shift()
   const last=s.gates.at(-1)
-  if(!last||last.x<885)spawn(s,last?last.x+574:1400)
+  const spacing=s.index<6?574:s.index<10?548:518
+  if(!last||last.x<885)spawn(s,last?last.x+spacing:1400)
 }
 
 // The scenery and sprites are painted on small, reusable pixel grids.
@@ -344,6 +355,16 @@ function castle(c){
 
 function landscape(c,s,t){
   c.drawImage(plate(c,'sky',640,360,sky),0,0,1280,720)
+  // The last climb catches the first sunlight above the cloud bank.
+  if(s.scroll>4080){
+    c.save()
+    c.globalAlpha=clamp((s.scroll-4080)/2900,0,1)
+    c.globalCompositeOperation='soft-light'
+    rect(c,0,0,1280,720,ramp(c,0,590,'#a621cf','#ff7737','#fff99688'))
+    c.globalCompositeOperation='screen'
+    glow(c,614,166,415,'#ffb134dd')
+    c.restore()
+  }
   const keep=plate(c,'castle',336,352,castle)
   const castles=(phase,period,scale,alt,speed)=>{
     const x0=round(phase-s.scroll*speed%period)
@@ -485,6 +506,7 @@ function dragon(c,s,i,t){
   rect(c,xx-23,yy-13,46,26,ink,8)
   label(c,name(s,i),xx,yy,15,colors[i])
   if(p.cool)rect(c,xx-18,yy+10,36*(1-p.cool/1.08),2,colors[i])
+  if(s.gates.some(g=>!g.done&&g.got&&g.color!==i))star(c,xx+36,yy,12)
 }
 function trail(c,p,i,s,t){
   const list=p.trail
@@ -522,7 +544,7 @@ function star(c,x,y,r){
   twinkle(c,x-1,y-1,r*.52,'#ffffe3')
 }
 function portal(c,s,g,t){
-  const x=g.x,y=gateY(g,t),i=g.color,col=colors[i],u=g.x-48,v=starY(g,t)
+  const x=g.x,y=gateY(g,t),i=g.color,col=colors[i],u=starX(g),v=starY(g,t)
   // A missed gate closes its bonus immediately, even if the star is still on screen.
   if(!g.got&&g.done>=0){
     glow(c,u,v,73,'#fff093eb')
@@ -532,8 +554,12 @@ function portal(c,s,g,t){
       twinkle(c,u+32*cos(a),v+33*sin(a),4+sin(k+t*6)*3,'#fffce2')
     }
   }else if(g.flash){
+    const f=1-g.flash/.66
     c.globalAlpha=min(1,g.flash*4)
-    label(c,'+45',u,v-45*(1-g.flash/.62),22,ink)
+    for(let k=0;k<9;k++){
+      const a=k*TAU/9,r=32+f*64
+      twinkle(c,u+r*cos(a),v+r*sin(a),10*(1-f),k%2?gold:'#ffffff')
+    }
     c.globalAlpha=1
   }
   if(g.done){
@@ -544,12 +570,22 @@ function portal(c,s,g,t){
       const a=k*2.4,r=48+f*(73+33*sin(k*21))
       twinkle(c,x+cos(a)*r,y+sin(a)*r*1.31,(1-f)*11,g.done<0?'#b17ae5':k%3?col:gold)
     }
-    rect(c,x-45,y-101-33*f,90,32,ink,12)
-    label(c,g.done===1?'+'+g.points:'−1',x,y-84-33*f,22,g.done===1?gold:colors[1])
     c.globalAlpha=1
     return
   }
-  const w=45+3*sin(t*3),h=86+2*sin(t*4)
+  const w=45+3*sin(t*3),h=g.radius+14+2*sin(t*4)
+  const rider=s.p[i],active=g===current(s)
+  const aligned=active&&s.owner===i&&abs(rider.y-y)<=24
+  // A short, moving lead-in gives a precise height reference, even against the castle.
+  if(active&&x>rider.x+154){
+    for(let j=0;j<5;j++){
+      const dx=69+j*22+(t*52)%22
+      if(x-dx<rider.x+113)break
+      const a=x-dx
+      rect(c,a-5,y-3,14,6,ink+'8f',3)
+      rect(c,a-4,y-2,12,4,aligned?gold:col,2)
+    }
+  }
   glow(c,x,y,131,accents[i]+'9a')
   for(const [width,tint] of [[20,ink],[16,'#ffad4e'],[12,'#fff6af'],[10,accents[i]],[6,col],[2,'#fff']]){
     c.beginPath();c.ellipse(x,y,w,h,0,0,TAU)
@@ -561,10 +597,10 @@ function portal(c,s,g,t){
     jewel(c,x+w*cos(a),y+h*sin(a),k%2?7:11,k%2?gold:col)
     twinkle(c,x+w*cos(a+t*.74),y+h*sin(a+t*.74),7+sin(t*6+k)*3,'#fff')
   }
-  const tag=y<205?y+116:y-116
+  const tag=g.y<215?y+h+30:y-h-30
   rect(c,x-27,tag-14,54,27,ink,10)
   label(c,name(s,i),x,tag,18,col)
-  for(const [lineWidth,tint] of [[15,ink],[8,col]]){
+  for(const [lineWidth,tint] of [[15,ink],[8,aligned?gold:col]]){
     c.lineWidth=lineWidth;c.strokeStyle=tint
     c.beginPath();c.moveTo(x-9,y-18);c.lineTo(x+10,y);c.lineTo(x-9,y+18);c.stroke()
   }
@@ -600,13 +636,35 @@ function status(c,s,view){
   rect(c,834,16,259,52,panel,15)
   label(c,'STORM',889,43,17,s.warning?colors[1]:'#d8ccff')
   for(let j=0;j<LEAD;j++)jewel(c,950+29*j,42,12,j<s.lead?gold:'#5c5584')
+  // Keep the shared reward readable while the dragons cross and exchange the orb.
+  const result=s.gates.findLast(g=>g.done&&(g.burst||g.flash))
+  if(result){
+    const msg=result.done<0?'−1 SHIELD':(result.center?'CENTER  +':'+')+result.points
+    const width=(result.center?160:result.done<0?136:92)+(result.bonus?98:0)
+    c.globalAlpha=min(1,max(result.burst,result.flash)*4)
+    rect(c,640-width/2,72,width,36,panel,13)
+    label(c,msg,result.bonus?591:640,90,20,result.done<0?colors[1]:gold)
+    if(result.bonus){
+      const x=640+width/2
+      line(c,x-98,80,x-98,100,'#a3b3eb7a')
+      star(c,x-76,90,11)
+      label(c,'+'+result.bonus,x-39,90,19,gold)
+    }
+    c.globalAlpha=1
+  }
   const g=current(s)
   if(!g)return
   const holder=name(s,s.owner),receiver=name(s,g.color),key=view.local&&s.owner?'Enter':'Space'
-  let msg=receiver+'   •   Fly through your gate',col=colors[g.color]
-  if(s.owner!==g.color)msg=holder+'   •   '+key+' to pass to '+receiver
-  else if(s.recover){msg='Storm pushed back!   +1';col=gold}
-  else if(s.combo>=2)msg=receiver+'   •   Fly through your gate     ×'+s.combo
+  const gap=gateY(g,s.t)-s.p[g.color].y
+  const course=abs(gap)<=24?'Lined up':abs(gap)<g.radius?'On course':gap>0?'Dive to the ring':'Climb to the ring'
+  let msg=receiver+'   •   '+course,col=colors[g.color]
+  if(s.pass){msg=name(s,1-s.owner)+'   →   '+holder;col=colors[s.owner]}
+  else if(s.owner!==g.color)msg=holder+'   •   '+key+' to pass to '+receiver
+  else if(s.recover){msg='Shield restored!   +1';col=gold}
+  else if(s.solo&&g.color===1&&!g.got){
+    const dy=starY(g,s.t)-s.p[0].y
+    msg='P1   •   '+(abs(dy)<48?'Stay level for the star':dy<0?'Climb for the star':'Dive for the star');col=gold
+  }else if(s.combo>=2)msg+='     '+s.combo+' in a row'
   c.font='800 21px Outfit, sans-serif'
   const w=c.measureText(msg).width+52
   rect(c,640-w/2,648,w,48,panel,18)
@@ -616,7 +674,12 @@ export function draw(c,s,view){
   const t=view.time??s.t
   c.save();c.imageSmoothingEnabled=false;c.lineJoin='round';c.lineCap='round'
   landscape(c,s,t)
-  for(const g of s.gates)portal(c,s,g,t)
+  const active=current(s)
+  for(const g of s.gates){
+    c.globalAlpha=g.done||g===active?1:.68
+    portal(c,s,g,t)
+    c.globalAlpha=1
+  }
   for(let i=0;i<2;i++)trail(c,s.p[i],i,s,t)
   dragon(c,s,1-s.owner,t);dragon(c,s,s.owner,t)
   orb(c,s,t);status(c,s,view)
