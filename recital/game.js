@@ -1,0 +1,289 @@
+import {walkable,waypoint} from './navigation.js'
+export {walkable,waypoint}
+import {clamp,rng} from '../lib/kit.js'
+import {files} from './files.js'
+export {draw} from './hud.js'
+export const fileCount=files.length
+
+export const meta={
+  id:'recital',title:'Open House',genre:'Adventure',color:'#e2b979',firstPerson:true,
+  goal:'Take the last inventory shift at Harrow Sound Academy. Check the records together and file your report before the ferry leaves.',
+  controls:'WASD to walk, drag or Q/E to turn. Space to use things. Hold Shift for the floor plan and your notes.',
+  tip:'Keep sound on for the old piano lock. You can also read its signal light. Use headphones at a comfortable volume.',
+  tags:'school open house horror mystery ghost co-op piano archive first person 3D',target:3150
+}
+export const rooms=['Archive','Recital Hall','Radio Booth','Green Room','Reception','Workshop']
+export const labels=['Filing cabinet','Grand piano','Radio console','Cello','Guest register','Tape machine','Front doors']
+export const cx=i=>(i%3-1)*12,cz=i=>i<3?-5:5
+export const roomAt=p=>(p.z>=0?3:0)+(p.x< -6?0:p.x<6?1:2)
+export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+export const desks=rooms.map((_,i)=>({x:cx(i),z:cz(i)-2.45,room:i,index:i})).concat({x:0,z:9.6,room:4,index:6})
+export const closets=rooms.map((_,i)=>({x:cx(i)+3.9,z:cz(i)+3.9,room:i,hide:true,index:i}))
+export const folder=s=>files[s.file]
+const per=s=>s.solo?1:2
+const shuffle=(arr,r)=>{for(let j=arr.length-1;j>0;j--){const i=Math.floor(r()*(j+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
+const person=i=>({x:i?.76:-.76,z:7.05,pitch:0,yaw:0,step:0,moving:false,hidden:false,map:false,hint:'',hintTime:0,hold:0,spot:-1})
+export const jobs=s=>[[4],s.route.slice(0,2).filter(k=>!s.collected.includes(k)),[1],s.route.slice(2),[4],[6]][s.stage]
+export const objective=s=>[
+  'Sign in at Reception',
+  'Collect the two records',
+  'Open the piano lock',
+  s.solo?'Clip the cable, then copy the last record':'Power the line and copy the last record',
+  'File your report at Reception',
+  'Meet at the front doors'
+][s.stage]
+export function create(seed,solo){
+  const rand=rng(seed),file=Math.floor(rand()*files.length)
+  const route=shuffle([0,2,3,5],rand)
+  const questions=files[file].questions.map(([q,...options])=>({q,options:shuffle(options,rand)}))
+  const code=[2+Math.floor(rand()*3),1+Math.floor(rand()*4)]
+  return {seed,file,solo,route,questions,code,score:0,t:0,clock:0,stage:0,view:'intro',
+    p:[person(0),person(1)],collected:[],old:[0,0],soundEvents:[],eventId:0,
+    dark:false,night:0,danger:0,scare:0,scareNo:0,scareSide:1,
+    shock:8+rand()*15,echo:3+rand()*4,beat:0,distress:0,damage:0,miss:0,
+    ghost:{x:0,z:-4.7,step:0,moving:false,angle:0,mode:'away',timer:11+rand()*8,target:-1},
+    question:0,choices:[0,0],signed:[false,false],message:'',messageTime:0,
+    pin:0,digit:1,playAt:0,played:0,blink:0,cable:0,copy:0,reading:-1,end:null}
+}
+function cue(s,kind,n=0,who=-1){
+  if(s.soundEvents.length>=24)s.soundEvents.shift()
+  s.soundEvents.push({id:++s.eventId,t:s.t,kind,n,who})
+}
+function tell(s,msg,seconds=3){s.message=msg;s.messageTime=seconds}
+function hint(p,msg){p.hint=msg;p.hintTime=2.6}
+function change(s,view){
+  s.view=view;s.clock=0;s.messageTime=0
+  for(const p of s.p){p.moving=false;p.hold=0;p.map=false}
+}
+export function visible(p,q){
+  if(p.z*q.z<0){
+    const x=p.x+(q.x-p.x)*p.z/(p.z-q.z)
+    if(Math.abs(x-cx(roomAt({x,z:0})))>1.56)return false
+  }
+  for(const x of [-6,6])if((p.x-x)*(q.x-x)<0){
+    const z=p.z+(q.z-p.z)*(x-p.x)/(q.x-p.x)
+    if(Math.abs(Math.abs(z)-5)>1.55)return false
+  }
+  return true
+}
+export function nearby(p){
+  const r=roomAt(p)
+  if(dist(p,closets[r])<2.6)return closets[r]
+  if(r===4&&dist(p,desks[6])<1.98)return desks[6]
+  if(dist(p,desks[r])<(r===1?3.25:2.65))return desks[r]
+  return null
+}
+export function assignment(s,site){
+  if(site.hide)return 'Hide in wardrobe'
+  if(!jobs(s).includes(site.index))return s.collected.includes(site.index)?'Read record':'Inspect'
+  if(s.stage===3)return site.index===s.route[2]?(s.solo?'Clip cable':'Hold to power line'):'Hold to copy record'
+  return ['Sign the register','Hold to collect','Open piano lock','','File report','Leave together'][s.stage]
+}
+function move(p,u,dt){
+  if(u.look){p.yaw=u.look[0];p.pitch=u.look[1]}
+  const x=p.x,z=p.z,c=Math.cos(p.yaw),sn=Math.sin(p.yaw),speed=dt*(p.map?1.65:4.05)/Math.max(1,Math.hypot(u.x,u.y))
+  const nx=x+speed*(u.x*c-u.y*sn),nz=z+speed*(u.y*c+u.x*sn)
+  if(walkable(nx,z))p.x=nx
+  if(walkable(p.x,nz))p.z=nz
+  const d=Math.hypot(p.x-x,p.z-z)
+  p.moving=d>.00001;p.step+=d*3.85
+}
+function read(s,index){
+  const old=s.collected.indexOf(index)
+  if(old<0){
+    s.collected.push(index)
+    s.score+=500
+    if(s.collected.length===2)s.stage=2
+    if(s.collected.length===3)s.stage=4
+  }
+  s.reading=s.collected.indexOf(index);change(s,'record');cue(s,'tape')
+}
+const center=id=>({x:cx(id),z:cz(id)})
+function startle(s,caught){
+  s.scare=1.65;s.scareNo++;s.scareSide=s.scareNo%2?1:-1
+  s.distress=caught?1:0
+  if(caught){s.damage++;s.score=Math.max(0,s.score-180)}
+  s.ghost.mode='away';s.ghost.timer=12+s.seed%7;s.ghost.moving=false
+  s.danger=0;s.shock=27+rng(s.seed+s.scareNo*413)()*35
+  for(const p of s.p){p.moving=false;p.hold=0;p.map=false}
+}
+function haunt(s,dt){
+  if(!s.dark)return
+  s.night+=dt
+  const g=s.ghost,people=s.p.slice(0,per(s)),rnd=rng(s.seed+1907*s.beat)
+  g.timer-=dt;s.shock-=dt;s.echo-=dt
+  if(s.echo<=0){
+    s.beat++
+    cue(s,['whisper','bang','door'][Math.floor(rnd()*3)])
+    s.echo=7+rnd()*14
+  }
+  if(g.mode==='away'){
+    s.danger=0;g.moving=false
+    if(g.timer<=0){
+      // Begin out of sight. Movement and working machinery attract attention.
+      const roomsByDistance=[0,1,2,3,4,5].sort((a,b)=>Math.min(...people.map(p=>dist(p,center(b))))-Math.min(...people.map(p=>dist(p,center(a)))))
+      const at=center(roomsByDistance[Math.floor(rnd()*2)])
+      g.x=at.x;g.z=at.z;g.timer=10+rnd()*6;g.mode='search';g.target=-1
+      s.beat++;cue(s,'door')
+    }
+  }
+  if(g.mode!=='away'){
+    let best=Infinity,id=-1
+    for(let i=0;i<people.length;i++){
+      const p=people[i],d=dist(g,p)-(p.moving?3:0)-(p.hold>0?5:0)
+      if(!p.hidden&&d<best){best=d;id=i}
+    }
+    if(id>=0&&g.mode==='search')g.target=id
+    if(id===-1&&g.mode==='search'){
+      g.mode='pass';g.timer=3.3+rnd()*2.9;g.target=g.target<0?0:g.target
+      s.beat++;s.score+=70
+    }
+    if(id>=0&&g.mode==='pass'&&!people[g.target]?.hidden){g.mode='search';g.timer=4.8}
+    const target=people[g.target]||people[0],point=waypoint(g,target)
+    const d=dist(point,g),close=Math.min(...people.map(p=>dist(p,g)))
+    s.danger=clamp(1-close/13,0,1)
+    const step=Math.min(d,(g.mode==='pass'?2:close<5?2.06:2.9)*dt)
+    g.moving=d>.9||g.mode!=='pass'&&d>.1
+    if(g.moving&&d>.001){
+      g.angle=Math.atan2(point.x-g.x,point.z-g.z)
+      g.x+=(point.x-g.x)*step/d;g.z+=(point.z-g.z)*step/d;g.step+=step*4.4
+    }
+    if(id>=0&&s.night>5&&people.some(p=>!p.hidden&&dist(p,g)<1.14&&visible(p,g)))return startle(s,true)
+    if(g.timer<=0){
+      g.mode='away';g.timer=9+rnd()*10;g.moving=false
+      s.danger=0;cue(s,'door');s.beat++
+    }
+  }
+  if(s.shock<=0&&s.scareNo<2&&people.some(p=>!p.hidden))startle(s,false)
+}
+function playNotes(s){
+  s.playAt=s.clock+.35;s.played=0;s.blink=0
+}
+function piano(s,u,dt){
+  const i=s.solo?0:s.pin,key=u[i]
+  s.blink=Math.max(0,s.blink-dt)
+  if(s.played<s.code[s.pin]&&s.clock>=s.playAt){
+    cue(s,'note',s.pin===0?1:3)
+    s.played++;s.playAt=s.clock+.62;s.blink=.24
+  }
+  if(s.clock<.32)return
+  if(u.some(k=>k.bp)){playNotes(s);return}
+  const d=key.x||key.y
+  if(d&&s.old[i]!==d){s.digit=1+(s.digit-1+4+d)%4;cue(s,'tape')}
+  if(key.ap&&s.played===s.code[s.pin]&&s.clock>s.playAt-.39){
+    if(s.digit!==s.code[s.pin]){
+      cue(s,'error');tell(s,'Wrong dial. Count the notes as they play again.',2.5)
+      s.miss++;playNotes(s);return
+    }
+    cue(s,'success');s.pin++;s.score+=250
+    if(s.pin===2){
+      s.stage=3;change(s,'walk')
+      tell(s,s.solo?'Clip the power cable, then copy the last record.':'Split up. One person powers the line. The other copies the last record.',5)
+      if(!s.scareNo)s.shock=Math.min(s.shock,1.5+rng(s.seed+17)()*5)
+    }else{s.clock=0;s.digit=1;playNotes(s);s.messageTime=0}
+  }
+}
+function report(s,u){
+  if(s.clock<.3)return
+  if(u.some(k=>k.bp)){change(s,'walk');return}
+  const entry=s.questions[s.question],answer=folder(s).questions[s.question][1]
+  for(let i=0;i<per(s);i++){
+    const d=u[i].x||u[i].y
+    if(d&&d!==s.old[i]){s.choices[i]=(s.choices[i]+d+3)%3;s.signed[i]=false;cue(s,'tape')}
+    if(u[i].ap){s.signed[i]=!s.signed[i];cue(s,'tape')}
+  }
+  if(!s.signed[0]||(!s.solo&&!s.signed[1]))return
+  s.signed=[false,false]
+  if(!s.solo&&s.choices[0]!==s.choices[1]){tell(s,'You picked different answers. Agree on one and sign again.');return}
+  if(entry.options[s.choices[0]]!==answer){s.miss++;cue(s,'error');tell(s,'Check your notes. That answer doesn’t fit.');return}
+  s.score+=400;s.question++;s.choices=[0,0];s.messageTime=0
+  cue(s,'success')
+  if(s.question===2){s.stage=5;change(s,'walk');tell(s,'Report filed. Get to the front doors together.',4);s.ghost.timer=Math.min(1.3,s.ghost.timer)}
+  else s.clock=0
+}
+function explore(s,u,dt){
+  haunt(s,dt)
+  if(s.scare)return
+  s.cable=Math.max(0,s.cable-dt)
+  let writing=false
+  for(let i=0;i<per(s);i++){
+    const p=s.p[i],key=u[i]
+    p.hintTime=Math.max(0,p.hintTime-dt);p.map=key.b
+    if(p.hidden){
+      if(key.ap){p.hidden=false;cue(s,'emerge')}
+      continue
+    }
+    move(p,key,dt)
+    const q=nearby(p)
+    if(!q||q.hide||q.index!==p.spot||!key.a)p.hold=0
+    if(!q){if(key.ap)hint(p,'Hold Shift to see the floor plan.');continue}
+    const k=q.index
+    if(q.hide){
+      if(key.ap){p.hidden=true;p.moving=false;p.hold=0;cue(s,'hide')}
+      continue
+    }
+    p.spot=k
+    if(!key.a&&!key.ap)continue
+    if(!jobs(s).includes(k)){
+      if(key.ap){
+        if(s.collected.includes(k)){read(s,k);return}
+        hint(p,k===6?'Finish the report before leaving.':'Nothing to log here yet. Hold Shift for your map.')
+      }
+      continue
+    }
+    if(s.stage===0){
+      s.stage=1;s.score+=200;cue(s,'success')
+      tell(s,'Check both marked rooms. Hold Shift to see where they are.',4)
+      return
+    }
+    if(s.stage===1){
+      p.hold+=dt
+      if(p.hold>=1.28){read(s,k);return}
+    }else if(s.stage===2||s.stage===5){
+      if(!key.ap)continue
+      if(!s.solo&&(s.p[1-i].hidden||dist(s.p[1-i],q)>4)){
+        tell(s,'Meet your partner at the '+labels[k].toLowerCase()+'.',2.7);return
+      }
+      if(k===1){change(s,'piano');playNotes(s)}
+      else{change(s,'result');s.score+=Math.max(150,800-s.miss*75-s.damage*85);cue(s,'success')}
+      return
+    }else if(s.stage===3){
+      if(k===s.route[2]){
+        p.hold=1;s.cable=s.solo?35:.52
+        if(key.ap)cue(s,'power')
+      }else{
+        writing=true
+        if(s.cable>0){p.hintTime=0;s.copy=clamp(s.copy+dt/3.6,0,1);p.hold=s.copy}
+        else if(!p.hintTime)hint(p,'Waiting for power from '+rooms[s.route[2]]+'.')
+        if(s.copy===1){read(s,k);return}
+      }
+    }else if(s.stage===4&&key.ap){change(s,'report');return}
+  }
+  if(!writing&&s.stage===3)s.copy=Math.max(0,s.copy-.07*dt)
+}
+export function update(s,input,dt){
+  if(s.end)return
+  const u=s.solo?[input[0],{}]:input
+  s.t+=dt;s.clock+=dt;s.messageTime=Math.max(0,s.messageTime-dt)
+  const go=u.some(k=>k.ap)
+  if(s.scare>0){
+    s.scare=Math.max(0,s.scare-dt)
+    if(!s.scare){
+      if(s.damage>=3)s.end={win:false,title:'Signal lost',detail:'You left three damaged reels at Harrow. Use a wardrobe when the footsteps get close.'}
+      else if(s.distress)tell(s,'Hide in a wardrobe when footsteps get close. '+(3-s.damage)+' spare reel'+(s.damage===2?'':'s')+' left.',4)
+    }
+  }else if(s.view==='intro'){
+    if(s.clock>.5&&go){change(s,'walk');cue(s,'tape')}
+  }else if(s.view==='walk')explore(s,u,dt)
+  else if(s.view==='record'){
+    if(s.clock>.46&&go){
+      change(s,'walk')
+      if(!s.dark){s.dark=true;cue(s,'power');tell(s,'The lights went out. Use a wardrobe if footsteps get close.',5)}
+    }
+  }else if(s.view==='piano')piano(s,u,dt)
+  else if(s.view==='report')report(s,u)
+  else if(s.view==='result'&&s.clock>.8&&go){
+    s.end={win:true,title:'Report filed',detail:folder(s).title+' · Three records saved. '+s.damage+' damaged reel'+(s.damage===1?'':'s')+'.'}
+  }
+  s.old=u.map(k=>k.x||k.y||0)
+}

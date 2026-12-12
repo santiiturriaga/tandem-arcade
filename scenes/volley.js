@@ -1,4 +1,5 @@
 import { TAU, mix, rng, clamp, glow, line, circle, rect, label } from '../lib/kit.js'
+import {jumpWindow,spikeMessage,volleyEffects} from '../games/volley.js'
 
 const {sin,cos,PI,abs,sqrt,hypot,min,max,floor,pow}=Math
 const tilt=.24,lift=sqrt(1-tilt*tilt),zAt=y=>(y-360)/tilt
@@ -563,6 +564,7 @@ function twinkle(c,x,y,r){
 }
 function overlay(c,s,b,t,visible,cover){
   c.save();c.lineCap='round';c.lineJoin='round'
+  volleyEffects(c,s)
   if(s.burst){
     const f=1-s.burst/.37
     for(let j=0;j<11;j++){
@@ -598,8 +600,7 @@ function overlay(c,s,b,t,visible,cover){
     }
     let msg=''
     if(s.wait)msg=!s.points[0]&&!s.points[1]?'Watch the landing ring':s.serve===0?'Your point!':'Crab point!'
-    else if(s.set>=0)msg=(s.set===1&&s.solo?'CPU':'P'+(s.set+1))+'  ·  Jump to spike!'
-    else if(s.combo)msg='Team spike!'
+    else if(s.set>=0||s.combo)msg=spikeMessage(s)
     else if(s.shot)msg='Spike!'
     else if(s.rally>2)msg=s.rally+' hit rally'
     else if(s.t<8)msg='Stand in the ring to dig'
@@ -700,7 +701,7 @@ export function createScene(T,renderer){
     ring.visible=!s.wait&&!s.side
     if(ring.visible){
       ring.position.set(clamp(s.landing,40,593),1.7,zAt(601))
-      ring.scale.setScalar(1+.062*sin(t*8));mat.color.set(s.set>=0?colors[s.set]:'#fffad0')
+      ring.scale.setScalar(1+.062*sin(t*8));mat.color.set(jumpWindow(s)?'#ffe462':s.set>=0?colors[s.set]:'#fffad0')
     }
     renderer.render(scene,camera)
     overlay(c,s,b,t,ball.visible,view.cover)

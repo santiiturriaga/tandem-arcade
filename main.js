@@ -27,7 +27,8 @@ const send=m=>room?.send(m)
 let venue=-1,caseIndex=-1,deal=null
 const partyKey=()=>new URLSearchParams(location.hash.slice(1)).get('party')
 const partyPanel=()=>room?.party
-const rules=2
+const rules=3
+const firstPerson=id=>id==='alibi'||id==='recital'
 function immersive(){
   if(!document.fullscreenElement&&document.fullscreenEnabled&&navigator.userActivation?.isActive)
     document.documentElement.requestFullscreen?.().catch(()=>{})
@@ -87,7 +88,7 @@ function openGame(id,invite=false,preserveVenue=false){
     btn('invite','Play together','Users','primary')+
       textBtn('close','Keep browsing'):
     btn('together',room?'Show invite':'Invite a friend','UserPlus','primary')+
-      row(btn('solo','Play solo','UserRound'),btn('local',id==='deepcut'?'Pass & play':id==='alibi'?'Split screen':'One keyboard','Keyboard'))
+      row(btn('solo','Play solo','UserRound'),btn('local',id==='deepcut'?'Pass & play':firstPerson(id)?'Split screen':'One keyboard','Keyboard'))
   show(`<div class="quick"><span class="eyebrow">${online?(invite?'Your friend picked this':guest()?'Player 2 · Guest':'Player 1 · Host'):m.genre+(hasScene(id)||id==='deepcut'?' 3D':'')+' &nbsp; · &nbsp; 1–2 players'}</span>
     <span class="best">${icon('Trophy')} ${best?'Best '+number(best):'Medal at '+number(m.target)}</span></div>
     ${heading(m.title)}<p class="goal">${m.goal}</p>
@@ -102,6 +103,10 @@ function openGame(id,invite=false,preserveVenue=false){
   }
 }
 function localGuide(){
+  if(selected==='recital'){
+    show(heading('Split screen')+'<p>Player 1 uses WASD, Q/E, Space and Shift. Player 2 uses the arrows, Enter and slash. Hold Shift or slash for your own map.</p><p>Meet at the piano. You can split up when the work order calls for two rooms.</p>'+btn('local-go','Start shift','Play','primary')+textBtn('back','Back'),{cover:selected})
+    return
+  }
   if(selected==='alibi'){
     show(heading('Split screen')+'<p>Explore separately, then meet at each clue. You share the same view for interviews, evidence and the casebook.</p><div class="instructions"><p><strong style="color:#67edff">Player 1 · Left</strong>WASD to walk, Q/E or mouse to turn. J jumps, Space interacts, Shift opens notes.</p><p><strong style="color:#ffbc7c">Player 2 · Right</strong>Up/down to walk, left/right to turn. K jumps, Enter interacts, slash opens notes.</p></div>'+btn('local-go','Start case','Play','primary')+textBtn('back','Back'),{cover:selected})
     return
@@ -191,6 +196,15 @@ function accept(){
 }
 function randomSeed(){
   let n=crypto.getRandomValues(new Uint32Array(1))[0]
+  if(selected==='recital'){
+    const game=games.get(selected),done=new Set(profile.reports||[])
+    for(let i=0;i<128;i++){
+      const file=game.create(n,true).file
+      if(done.size>=game.fileCount?file!==profile.lastFolder:
+        !done.has(file)&&(file!==profile.lastFolder||done.size===game.fileCount-1))break
+      n=(n+1)>>>0
+    }
+  }
   if(selected!=='alibi')return n
   const solved=new Set(profile.solved||[])
   const cases=venues.flatMap((v,i)=>v.cases.map((f,j)=>({i,j,title:f.title})))
@@ -208,12 +222,12 @@ function hostStart(id){
 }
 function receive(m){
   if(!room?.connected)return
-  if((!active||finished)&&m.game==='alibi'&&m.rules!==rules&&
+  if((!active||finished)&&games.has(m.game)&&m.rules!==rules&&
     (m.type==='invite'||(m.type==='accept'||m.type==='start')&&m.deal===deal)){
     send({type:'decline',deal:m.deal})
     request=null;invited=false;deal=null
     if(active)stopGame(false)
-    show(heading('Update needed')+'<p>You have different versions of Murder Mystery. Both players should reload the arcade and open the same party link again.</p>'+btn('close','Got it','Check','primary'))
+    show(heading('Update needed')+'<p>You have different versions of this game. Both players should reload the arcade and open the same party link again.</p>'+btn('close','Got it','Check','primary'))
     return
   }
   switch(m.type){
@@ -261,7 +275,7 @@ function startGame(id,mode,seed=randomSeed()){
   stage.getAnimations().forEach(a=>a.cancel())
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
     stage.animate([{opacity:.15,transform:'perspective(1600px) translateZ(-200px) rotateY(8deg)'},{opacity:1,transform:'none'}],{duration:410,easing:'cubic-bezier(.15,.68,.2,1)'})
-  $('#game').hidden=bonus;$('#score').hidden=bonus||id==='alibi';$('#bonus').hidden=!bonus
+  $('#game').hidden=bonus;$('#score').hidden=bonus||firstPerson(id);$('#bonus').hidden=!bonus
   $('#screen').classList.toggle('trivia',bonus)
   $('#points').textContent='0'
   $('#score span').textContent=mode==='solo'?'SCORE':'TEAM'
@@ -273,6 +287,7 @@ function startGame(id,mode,seed=randomSeed()){
     const {cast,tasks}=engine.state
     profile.previousGuests={cast,tasks}
   }
+  if(id==='recital')profile.lastFolder=engine.state.file
   noteGame(id,mode)
   if(!bonus)$('#game').focus({preventScroll:true})
 }
@@ -292,6 +307,7 @@ function finish(score,end){
     profile.lastCase=title
     profile.solved=[...new Set([...(profile.solved||[]),title])]
   }
+  if(m.id==='recital'&&end.win)profile.reports=[...new Set([...(profile.reports||[]),engine.state.file])]
   const outcome=record(m,score,end)
   fx(end.win?'win':'bell',end.win?1:.56)
   show(`<div class="kicker">${icon(end.win?'Trophy':'Star')}${safe(m.title)}</div>
@@ -299,7 +315,8 @@ function finish(score,end){
     <div class="quick"><span class="best">${icon('Trophy')} ${number(score)} points</span>
     <span>${outcome.record?'New best!':'Best '+number(outcome.best)}</span></div>
     <p class="fine">${!outcome.saved?'Browser storage unavailable. This result could not be saved.':score>=m.target?'★ Medal earned':'Medal at '+number(m.target)+' points'}</p>`+
-    btn('again',m.id==='alibi'?'Next case':'Play again','RotateCcw','primary')+btn('exit','Back to arcade','House'),{lock:true})
+    (m.id==='recital'?'<p class="fine">'+(profile.reports?.length||0)+' of '+games.get('recital').fileCount+' reports filed on this device</p>':'')+
+    btn('again',m.id==='alibi'?'Next case':m.id==='recital'?'Next shift':'Play again','RotateCcw','primary')+btn('exit','Back to arcade','House'),{lock:true})
 }
 function pause(on,tell=true){
   if(!active||finished||paused===on)return
@@ -308,10 +325,10 @@ function pause(on,tell=true){
   if(!on){hide();return}
   const m=games.get(active.id).meta
   show(heading('Paused')+`<p>${m.goal}</p><div class="instructions"><p>${m.controls}</p>
-    ${active.id==='alibi'?'<small>Click for mouse look. L releases the mouse. T/G tilts up and down. In split screen, Player 2 uses ↑ ↓ to walk, ← → to turn, Enter to interact and / for notes.</small>':active.mode==='local'&&active.id!=='deepcut'?'<small>Player 2 uses arrows, Enter and /.</small>':active.id==='deepcut'?'':helpKeys}</div>`+
+    ${firstPerson(active.id)?'<small>Click for mouse look. L releases the mouse. T/G tilts up and down. In split screen, Player 2 uses ↑ ↓ to walk, ← → to turn, Enter to interact and / for notes.</small>':active.mode==='local'&&active.id!=='deepcut'?'<small>Player 2 uses arrows, Enter and /.</small>':active.id==='deepcut'?'':helpKeys}</div>`+
     btn('resume','Resume','Play','primary')+row(btn('mute',profile.muted?'Sound off':'Sound on',profile.muted?'VolumeX':'Volume2','soundlabel secondary'),
     active.id==='deepcut'?'':btn('fps',profile.showFPS?'Hide FPS':'Show FPS','Zap'))+
-    (active.id==='alibi'?btn('graphics','Graphics · '+(profile.graphics==='performance'?'Performance':'Auto'),'SlidersHorizontal','secondary graphics'):'')+
+    (firstPerson(active.id)?btn('graphics','Graphics · '+(profile.graphics==='performance'?'Performance':'Auto'),'SlidersHorizontal','secondary graphics'):'')+
     textBtn('exit','Back to arcade'),{lock:true})
 }
 function fullscreen(){
@@ -377,14 +394,14 @@ window.addEventListener('pageshow',e=>{
   }
 })
 if(/^[A-Za-z0-9_-]{22,48}$/.test(partyKey()||'')){
-  prepare('alibi')
+  prepare(new URLSearchParams(location.hash.slice(1)).get('game')||'alibi')
   connect(null,partyKey())
 }else if(location.hash.startsWith('#room=')){
   const code=roomCode(location.hash)
   history.replaceState(null,'',location.pathname+location.search)
   joinForm(code)
 }
-if(location.hash.startsWith('#game=')){
+if(location.hash.startsWith('#game=')&&!partyKey()){
   const id=new URLSearchParams(location.hash.slice(1)).get('game')
   if(games.has(id))openGame(id)
 }

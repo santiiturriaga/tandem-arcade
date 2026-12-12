@@ -43,7 +43,8 @@ test('true sightlines through arches and collisions with scenery and apparatus',
       assert.ok(walkable(p.x,p.z,s))
       const item=nearest({...s,p:[p]},0)
       assert.ok(item&&!item.person&&item.index===i)
-      assert.ok(!nearest({...s,p:[{x,z:0,yaw:0}]},0))
+      const aisle=nearest({...s,p:[{x,z:z>18?40:0,yaw:0}]},0)
+      assert.ok(!aisle||aisle.kind==='up')
     }
     const [x,z]=s.benches[0]
     const d=stationFront(s,0)

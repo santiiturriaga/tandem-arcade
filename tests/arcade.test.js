@@ -4,7 +4,7 @@ import { readdirSync,existsSync } from 'node:fs'
 import { unpack } from '../lib/input.js'
 import { rng } from '../lib/kit.js'
 const games=readdirSync(new URL('../games/',import.meta.url)).filter(x=>x.endsWith('.js'))
-const expected=process.env.GAME_COUNT?Number(process.env.GAME_COUNT):30
+const expected=process.env.GAME_COUNT?Number(process.env.GAME_COUNT):31
 test('complete arcade',()=>assert.equal(games.length,expected))
 test('input byte preserves both edges',()=>{
   assert.deepEqual(unpack(2|4|16|32|64|128),{x:1,y:-1,a:true,b:true,ap:true,bp:true})

@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     ids=p.locator('.card-name [data-game]').evaluate_all('els=>els.map(x=>x.dataset.game)')
     print('Library', len(ids),'games',flush=True)
     print('GPU',p.evaluate("()=>{const gl=document.createElement('canvas').getContext('webgl');return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}"),flush=True)
-    assert len(ids)==len(set(ids))==32
+    assert len(ids)==len(set(ids))==34
     p.locator('[data-genre="3D"]').click()
     spatial=p.locator('.card-name [data-game]').evaluate_all('els=>els.map(x=>x.dataset.game)')
     assert 'alibi' in spatial

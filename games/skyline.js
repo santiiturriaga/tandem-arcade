@@ -1,8 +1,8 @@
 export const meta = {
   id: 'skyline', title: 'Skyline Relay', genre: 'Action', color: '#ff9977',
   goal: 'Get both runners to the helipad before you lose five hearts.',
-  controls: 'Auto-run. Left/right adjusts pace. Space jumps. Tap Space again at the peak to double jump. Shift boosts or rescues your partner.',
-  tip: 'Jump from the gold strips together for a sync bonus. Double jump across red-flag gaps.',
+  controls: 'Auto-run. Left/right adjusts pace. Tap Space to jump, then again to double jump. Shift boosts or rescues your partner.',
+  tip: 'Jump together from gold strips twice to earn a safety net. Pass through a hoop together to restore a heart.',
   target: 5800
 }
 
@@ -33,9 +33,11 @@ function runner(d) {
 }
 export function create(seed,solo) {
   return {seed,solo,t:0,score:0,p:[runner(0),runner(1)],hp:5,cam:-263,
-    saved:0,syncs:0,hurt:0, fallGuard:0}
+    saved:0,syncs:0,hurt:0,fallGuard:0,charge:0,netRoof:-1,
+    hoops:{},rings:0,notice:'',noticeUntil:0}
 }
 function message(p,str,t=.8) { p.show=str; p.flash=t }
+function announce(s,str) { s.notice=str; s.noticeUntil=s.t+1.45 }
 function takeoff(s,p,q,air,fx) {
   p.v=air ? -650 : -742
   p.air=air ? 0 : 1
@@ -51,8 +53,11 @@ function takeoff(s,p,q,air,fx) {
       q.wind=p.wind=.68
       s.syncs++
       s.score+=80
-      message(p,'SYNC +80')
-      fx('bell',1.2,.53)
+      const unlocked=s.charge===1
+      s.charge=Math.min(s.charge+1,2)
+      if(unlocked) announce(s,'SAFETY NET READY   +80')
+      else announce(s,'SYNC JUMP   +80')
+      fx('ping',1.2,.53)
     }
   }
   fx('jump',air ? 1.48 : p===s.p[0] ? 1.05 : .88,.52)
@@ -110,12 +115,36 @@ function gold(a,b,k) {
   const f=k/6
   return {x:mix(a.end-56,b.x+65,f), y:mix(a.y,b.y,f)-39-Math.sin(f*Math.PI)*(a.long ? 198 : 123)}
 }
+function hoop(a,b){
+  return {x:(a.end+b.x)/2,y:(a.y+b.y)/2-181}
+}
+function enterHoop(s,p,r,n,fx){
+  const h=hoop(r,n),i=r.i,bit=p===s.p[0]?1:2
+  if((s.hoops[i]&bit) || Math.hypot(p.x-h.x,p.y-38-h.y)>61)return
+  s.hoops[i]=(s.hoops[i]||0)|bit
+  if(s.hoops[i]===3){
+    s.rings++;s.score+=120
+    announce(s,s.hp<5?'TEAM HOOP   +1 HEART':'TEAM HOOP   +120')
+    s.hp=Math.min(5,s.hp+1)
+    fx('tune',1.6,.8)
+  }else fx('ping',.93,.5)
+}
 function move(s,p,q,u,dt,fx) {
   for(const key of ['queue','jump','wind','cooldown','wing','land','flash','grace','flip'])
     p[key]=Math.max(0,p[key]-dt)
   if(p.done) return
   const r=roof(s.seed,p.roof)
   const n=roof(s.seed,Math.min(FINISH,p.roof+1))
+  if(p.spring){
+    const f=clamp((s.t-p.spring.at)/.68,0,1)
+    p.x=mix(p.spring.x,Math.max(n.x+75,p.spring.x+132),f)
+    p.y=mix(p.spring.y,n.y,f)-Math.sin(Math.PI*f)*160
+    if(f===1){
+      p.spring=null; p.on=true; p.land=.22
+      p.roof=p.cleared=n.i; p.mask=0; p.v=0; p.air=1
+    }
+    return
+  }
   if(p.down>0) {
     p.down-=dt
     if(p.down<=0) recover(s,p,q,false,fx)
@@ -158,6 +187,14 @@ function move(s,p,q,u,dt,fx) {
         fx('pop',1.04,.37)
       }
     } else if(p.y>Math.max(n.y,r.y)+63 || p.y>601) {
+      if(r.i<FINISH && (s.charge===2 || s.netRoof===r.i)){
+        if(s.netRoof!==r.i){s.netRoof=r.i; s.charge=0}
+        p.spring={at:s.t,x:p.x,y:p.y}
+        p.v=p.queue=p.grace=p.wing=0; p.wind=.68
+        message(p,'CAUGHT!',.65)
+        fx('jump',1.69,.8)
+        return
+      }
       p.down=1.62
       p.v=0
       p.wind=p.wing=p.flip=0
@@ -166,6 +203,7 @@ function move(s,p,q,u,dt,fx) {
     }
   }
   if(r.i<FINISH && p.x>=r.end-100 && p.roof===r.i) {
+    if(r.long && !p.down) enterHoop(s,p,r,n,fx)
     for(let k=0;k<7;k++) {
       if(p.mask & (1<<k)) continue
       const g=gold(r,n,k)
@@ -200,7 +238,7 @@ export function update(s,inputs,dt,fx) {
   if(s.hp<=0) s.end={win:false,title:'Out of lifelines',detail:'You crossed '+Math.min(a.cleared,b.cleared)+' of '+FINISH+' gaps with '+s.syncs+' synced jumps.'}
   else if(a.done && b.done) {
     s.score+=150*s.hp
-    s.end={win:true,title:'Skyline cleared!',detail:s.syncs+' synced jumps, '+s.saved+' rescues and '+s.hp+' hearts left.'}
+    s.end={win:true,title:'Skyline cleared!',detail:s.syncs+' synced jumps, '+s.rings+' team hoops, '+s.saved+' rescues and '+s.hp+' hearts left.'}
   }
 }
 
@@ -626,6 +664,62 @@ function heart(c,x,y,fill) {
   c.bezierCurveTo(-20,-4,-6,-15,0,-6); c.bezierCurveTo(6,-15,20,-4,0,9)
   c.fillStyle=fill;c.fill();c.restore()
 }
+// Both renderers use the same world coordinates as the collision checks.
+export function relayGear(c,s,r,n){
+  const t=s.t
+  c.save()
+  c.lineCap='round'
+  if(r.long){
+    const {x,y}=hoop(r,n),mask=s.hoops[r.i]||0
+    const radius=56+Math.sin(t*4)*2
+    flare(c,x,y,92,mask===3?'#fffda983':'#ffa8834a')
+    for(let j=0;j<2;j++){
+      const a=j*Math.PI+Math.PI/2
+      const hit=mask&(1<<j)
+      c.beginPath();c.arc(x,y,radius,a+.08,a+Math.PI-.08)
+      c.strokeStyle='#391c40c7';c.lineWidth=10;c.stroke()
+      c.strokeStyle=hit?'#fff19b':inks[j];c.lineWidth=hit?7:4;c.stroke()
+    }
+    for(let j=0;j<8;j++){
+      const a=TAU*j/8+t
+      dot(c,x+Math.cos(a)*radius,y+Math.sin(a)*radius,2.3,'#fffaec')
+    }
+    if(mask!==3){
+      dot(c,x,y,16,'#371f40da')
+      heart(c,x,y,mask===1?inks[1]:mask===2?inks[0]:'#ff6b85')
+    }
+  }
+  if(s.charge===2 || s.netRoof===r.i){
+    const spring=s.p.find(p=>p.roof===r.i&&p.spring)?.spring
+    const bob=spring?21*Math.sin((s.t-spring.at)*15):3*Math.sin(t*4)
+    const y=Math.min(600,Math.max(n.y,r.y)+60)
+    const row=(f,dy)=>[mix(r.end,n.x,f),y+Math.sin(f*Math.PI)*(10+bob)+dy]
+    for(let j=0;j<14;j++){
+      const f=j/14,v=(j+1)/14
+      stroke(c,[...row(f,0),...row(v,14),...row(v,0),...row(f,14)],'#fff5adac',1.6)
+      stroke(c,[...row(f,0),...row(v,0)],'#fef5a6',3)
+    }
+  }
+  c.restore()
+}
+export function runnerWake(c,p,i){
+  if(p.wind){
+    for(let j=0;j<6;j++){
+      const y=p.y-32-j*5
+      const len=38+Math.sin(p.step*1.3+j)*21+j*6
+      stroke(c,[p.x-12,y,p.x-len,y+(p.v*.014)],inks[i]+(j%2?'98':'53'),2+j%3)
+    }
+  }
+  if(p.land){
+    const f=1-p.land/.22
+    c.save(); c.globalAlpha=1-f
+    for(let j=0;j<9;j++){
+      const x=p.x-60*f+Math.cos(j*4)*43*f,y=p.y-Math.sin(f*Math.PI)*(6+j*2)
+      stroke(c,[x,y,x+4,y-3],j%2?'#ffeaa7':inks[i],2.4)
+    }
+    c.restore()
+  }
+}
 function hud(c,s,view) {
   const [a,b]=s.p,n=Math.min(a.cleared,b.cleared)
   const panel='#141331dd'
@@ -634,6 +728,17 @@ function hud(c,s,view) {
   for(let j=0;j<5;j++) heart(c,165+j*25,43,j<s.hp ? '#ff7d94' : '#64405f')
   pill(c,40,60,233,4,2,'#484568')
   if(n) pill(c,40,60,233*n/FINISH,4,2,'#ffd875')
+  pill(c,309,20,158,53,16,panel)
+  label(c,s.charge===2?'NET READY':'SYNC FOR NET',388,39,15,s.charge===2?'#fff4ac':'#fff')
+  for(let j=0;j<2;j++)pill(c,325+j*65,55,61,6,3,j<s.charge?'#ffdd7c':'#635879')
+  const r=roof(s.seed,n),approaching=r.long && r.end-Math.max(a.x,b.x)<480
+  const tip=s.t<s.noticeUntil?s.notice:s.t<1.85?(view.local?'SPACE  /  ENTER   •   JUMP ON GOLD':'SPACE   •   JUMP ON GOLD'):
+    approaching?'DOUBLE JUMP   •   AIM FOR THE HOOP':null
+  if(tip){
+    const w=tip.length*10+38
+    pill(c,640-w/2,653,w,36,14,panel)
+    label(c,tip,640,671,16,'#fff3ba')
+  }
   for(let i=0;i<2;i++) {
     const p=s.p[i],q=s.p[1-i],x=i?1052:22,ai=s.solo&&i===1
     const name=ai ? 'AI' : view.local ? 'P'+(i+1) : i===view.me ? 'YOU' : 'PAL'
@@ -666,6 +771,7 @@ export function draw(c,s,view) {
   for(let j=first;j<=Math.min(last,FINISH-1);j++) {
     const r=roof(s.seed,j),n=roof(s.seed,j+1)
     if(n.x+86<s.cam||r.end>s.cam+1365) continue
+    relayGear(c,s,r,n)
     for(let k=0;k<7;k++) {
       const mask=+(a.roof>j || !!(a.roof===j && a.mask&(1<<k)))+
         2*+(b.roof>j || !!(b.roof===j && b.mask&(1<<k)))
@@ -692,6 +798,7 @@ export function draw(c,s,view) {
   tether(c,loc[0],loc[1],t,a.wind||b.wind||a.down||b.down)
   for(const i of [1,0]) {
     const p=s.p[i],q=s.p[1-i],{x,y}=loc[i]
+    runnerWake(c,p,i)
     avatar(c,p,i,x,y,t)
     if(p.down) {
       const xx=clamp(x,s.cam+112,s.cam+1168),yy=Math.min(y-108,498)

@@ -1,4 +1,5 @@
 import { TAU, clamp, mix, rng, circle, rect, line, label, glow } from '../lib/kit.js'
+import {kitchenHints} from '../games/galley.js'
 
 const { PI, sin, cos, sqrt, round, floor, abs, min, max, hypot }=Math
 const bins=[166,482,798,1114], tables=[252,640,1028]
@@ -585,12 +586,11 @@ function ticket(T,make,i,foods,faces,eyeGeo){
       b.rotation.y=id===2?-1.08:-.21
       b.position.set(x+d*39,80+o.pop*13,Z(260))
     }
-    const near=s.cats.find(p=>p.focus===i+4)
-    ring.visible=!!near&&!o.wait
-    if(near){
-      const k=o.needs.indexOf(near.hand)
-      ring.material.color.set(k>=0&&!(o.mask&(1<<k))?0xffe898:0xff627b)
-    }
+    const near=s.cats.filter(p=>p.focus===i+4)
+    ring.visible=!!(near.length||o.gold)&&!o.wait
+    const ready=near.some(p=>o.needs.some((id,k)=>id===p.hand&&!(o.mask&(1<<k))))
+    ring.material.color.set(ready?0x77ffb8:near.length?0xff627b:0xffcf3a)
+    ring.scale.x=1+(o.gold?.045*sin(t*6):0)
   }
   return {set,pose}
 }
@@ -658,6 +658,7 @@ function overlay(c,s,where){
       rect(c,x-24,y+13,p.work*48,5,col,2)
     }
   }
+  kitchenHints(c,s)
   rect(c,21,15,282,45,'#301927eb',21)
   label(c,s.served+' / 10 SERVED',109,38,19,ivory)
   line(c,210,26,210,50,'#965d5e',1.5)

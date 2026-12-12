@@ -1,3 +1,5 @@
+import {drawMechanism} from './mechanisms.js'
+import {upstairs,wingName,markers,lift,lobby,guard,shelf,instruction,books,bookTitles,hiddenFile} from './study.js'
 import {names,roles,tag,testimony,detail,exhibit,facts,evidence,nearest,ready,stations,methods,objectName} from './game.js'
 import {distance,paired,nextLead,zone} from './floor.js'
 import {dossier} from './dossier.js'
@@ -54,24 +56,26 @@ function fade(c,y,h,top,bottom){
   const g=c.createLinearGradient(0,y,0,y+h)
   g.addColorStop(0,top);g.addColorStop(1,bottom);rect(c,0,y,1280,h,g)
 }
-const done=(s,q)=>q.person?s.talk[q.index]:s.found[q.index]
-const name=(s,q)=>q.person?names[s.cast[q.index]]:stations[s.tasks[q.index]]
+const done=(s,q)=>q.kind?(q===guard||q===shelf)&&s.study.solved:q.person?s.talk[q.index]:s.found[q.index]
+const name=(s,q)=>q.label|| (q.person?names[s.cast[q.index]]:stations[s.tasks[q.index]])
 function plan(c,s,i,w,yaw){
-  const x=22,y=627,scale=5.1
+  const up=upstairs(s.p[i].z),x=22,y=627,scale=5.1
   rect(c,x,y,184,73,'#090f19c9',7)
   c.strokeStyle='#d5ba8685';c.lineWidth=1;c.strokeRect(x+6,y+6,172,61)
-  const X=a=>x+92+a*scale,Z=b=>y+36+b*scale
+  const X=a=>x+92+a*scale,Z=b=>up?y+6+(b-24)*2.7:y+36+b*scale
   for(const a of [-6,6]){
     line(c,X(a),y+6,X(a),y+20,'#d5ba8685')
     line(c,X(a),y+52,X(a),y+67,'#d5ba8685')
   }
-  for(const q of s.targets){
+  for(const q of [...s.targets,...markers(s.p[i])]){
+    if(upstairs(q.z)!==upstairs(s.p[i].z))continue
     const col=done(s,q)?'#71737b':q.person?cream:brass
     if(q.person)circle(c,X(q.x),Z(q.z),3.25,col)
     else diamond(c,X(q.x),Z(q.z),3.5,col,true)
   }
   for(const j of [1-i,i]){
     const p=s.p[j]
+    if(upstairs(p.z)!==up)continue
     c.save();c.translate(X(p.x),Z(p.z));c.rotate(j===i?yaw:p.yaw)
     c.fillStyle=j?warm:ice;c.strokeStyle=ink;c.lineWidth=1.5
     c.beginPath();c.moveTo(0,-7);c.lineTo(5,5);c.lineTo(0,3);c.lineTo(-5,5);c.closePath();c.stroke();c.fill()
@@ -92,7 +96,7 @@ function compass(c,s,p,yaw,item,w){
 }
 export function paintView(c,s,view,i,w,project){
   const {venue}=facts(s),p=s.p[i],pal=s.p[1-i],split=view.local
-  const item=nearest(s,i),guide=nextLead(s,i)
+  const item=nearest(s,i),guide=nextLead(s,i),area=upstairs(p.z)?wingName(p.x,p.z):venue.zones[zone(p.x)]
   const yaw=view.me===i&&view.eye?view.eye[0]:p.yaw
   const primary=split&&i?'Enter':'Space',secondary=split&&i?'/':'Shift'
   fade(c,0,117,'#03060caa','#03060c00')
@@ -100,13 +104,14 @@ export function paintView(c,s,view,i,w,project){
   if(split){
     const offset=i?101:0
     txt(c,'P'+(i+1),offset+24,36,20,i?warm:ice,'left',800)
-    txt(c,venue.zones[zone(p.x)],offset+66,36,20,cream)
+    txt(c,area,offset+66,36,20,cream)
   }else{
     small(c,venue.name,28,31)
-    title(c,venue.zones[zone(p.x)],28,63,27)
+    title(c,area,28,63,27)
     txt(c,s.talk.filter(Boolean).length+'/'+s.cast.length+' guests     '+s.found.filter(Boolean).length+'/'+s.found.length+' clues',1108,37,18,cream,'right')
   }
-  for(const q of s.targets){
+  for(const q of [...s.targets,...markers(s.p[i])]){
+    if(upstairs(q.z)!==upstairs(s.p[i].z))continue
     const d=distance(p,q)
     if(d>9.5)continue
     const at=project(q.x,q.person?2.01:s.tasks[q.index]===6?.92:2.05,q.z)
@@ -127,16 +132,27 @@ export function paintView(c,s,view,i,w,project){
   if((!item||done(s,item))&&!ready(s))compass(c,s,p,yaw,guide,w)
   const mx=w/2
   let prompt=''
-  if(ready(s))prompt=secondary+'    Compare clues and accuse'
+  const v=s.study
+  if(v.caught>0)prompt='The guard turned back. Try again together.'
+  else if(v.ask>0)prompt='Check the sun gallery and the ball maze first.'
+  else if(v.time>0){
+    const talking=!s.solo&&i===v.guard
+    if(talking)prompt='Keep holding '+primary+'. Tell your partner to pull the '+books[v.target].toLowerCase()+' book.'
+    else if(item===shelf)prompt=primary+'   Search the books'
+    else prompt=s.solo?'Enter the study. Find the '+books[v.target].toLowerCase()+' book.':'Go past the guard to the bookcase.'
+    pill(c,'Study open    '+Math.ceil(v.time)+'s',mx,516,v.time<6?red:ice)
+  }
+  else if(ready(s))prompt=secondary+'    Compare clues and accuse'
   else if(s.wait[i]>0)prompt='Called your partner   ·   Stay here'
   else if(!s.solo&&s.wait[1-i]>0&&!item)prompt='Your partner needs you at the marked clue'
   else if(item){
     const k=item.index
-    const verb=item.person?'Talk to '+name(s,item):s.found[k]?'Review '+name(s,item):paired(s,k)?methods[s.tasks[k]]:'Call partner to '+stations[s.tasks[k]].toLowerCase()
+    const verb=item.kind?instruction(s,item,i):item.person?'Talk to '+name(s,item):s.found[k]?'Review '+name(s,item):paired(s,k)?methods[s.tasks[k]]:'Call partner to '+stations[s.tasks[k]].toLowerCase()
     prompt=primary+'    '+verb
   }else if(s.flash>0)prompt='Get closer to a guest or gold marker'
   if(prompt)pill(c,prompt,mx,572,cream)
   plan(c,s,i,w,yaw)
+  if(p.arrival>0)rect(c,0,0,w,720,"rgba(5,9,17,"+clamp(p.arrival*2,0,1)+")")
   if(split){
     txt(c,i?'↑ ↓  Walk    ← →  Turn':'WASD  Walk    Q E  Turn',311,663,15,cream,'center')
     txt(c,primary+'  Interact    '+(i?'K':'J')+'  Jump    '+secondary+'  Book',349,686,15,brass,'center')
@@ -214,6 +230,7 @@ function reveal(c,s,file){
 }
 function puzzle(c,s,view){
   const k=s.tasks[s.index],v=s.clue,second=s.solo?'Partner':view.local?'P2   Enter':'P2   Space'
+  if(k===1||k===7){drawMechanism(c,s,view);return}
   if(k===6){
     fade(c,0,90,'#050815dc','#05081500')
     box(c,741,112,472,494,'#0c101cf5')
@@ -244,15 +261,6 @@ function puzzle(c,s,view){
     rect(c,410,529,460,10,'#434458',5)
     rect(c,410+460*(v.target-.18),529,460*.36,10,v.a>=.68?brass:'#887658',5)
     diamond(c,410+460*v.value,534,10,s.flash?red:cream,true)
-  }else if(k===1){
-    guide('P1    Use A and D to guide the blue light into the center ring.',s.solo?'Your partner aims the amber light. Hold the beams together.':'P2    Steer the amber light with left and right. Hold the beams together.')
-    for(let i=0;i<2;i++){
-      const x=302+i*362,y=526,target=i?1-v.target:v.target,value=i?v.b:v.a,col=i?warm:ice
-      rect(c,x,y-3,314,6,'#3e4051',5)
-      circle(c,x+target*314,y,23,'#141628',brass,2)
-      glow(c,x+value*314,y,31,col+'a8')
-      circle(c,x+value*314,y,7,col)
-    }
   }else if(k===3){
     guide('P1    Tune the blue frequency with A and D.',s.solo?'Hold the station when the signal turns green.':'P2    Tune amber with left and right. Hold both signals in green.')
     for(let i=0;i<2;i++){
@@ -298,7 +306,35 @@ function puzzle(c,s,view){
   meter(c,284,652,712,v.hold,brass)
   hint(c,s.flash?'Try again':'Evidence recovered    '+Math.round(v.hold*100)+'%',684)
 }
+function library(c,s,view){
+  const v=s.study,i=s.owner,see=s.solo||view.local||view.me===v.guard
+  fade(c,0,153,'#040810fe','#04081000')
+  fade(c,491,229,'#03051000','#040812f8')
+  small(c,'Private study    /    '+(s.view==='secret'?'Hidden compartment':'Bookcase'),48,46)
+  if(s.view==='secret'){
+    if(s.clock<1.34)return
+    box(c,65,330,529,297,'#080e18f7')
+    small(c,'Recovered letter',103,377)
+    title(c,'A second story',102,427,35)
+    wrap(c,hiddenFile(s),103,479,450,21,cream,true)
+    txt(c,'Space    File letter',103,584,18,brass)
+    return
+  }
+  const time=Math.ceil(v.time)
+  pill(c,time+'s   ·   '+(s.solo?'Your partner is on watch':'P'+(v.guard+1)+'   Keep holding '+(view.local&&v.guard?'Enter':'Space')),640,85,time<=6?red:ice)
+  const msg='The guard says “'+books[v.target]+'”.'
+  pill(c,see?msg:'Ask your partner which color the guard mentioned.',640,148,cream)
+  for(let j=0;j<5;j++){
+    const x=640+(j-2)*155
+    const hit=j===v.pick
+    if(hit){c.strokeStyle=ice;c.lineWidth=3;c.strokeRect(x-71,200,142,298)}
+    pill(c,(j+1)+'   '+books[j],x,536,hit?ice:cream)
+  }
+  title(c,s.flash?'Wrong book. Try another.':bookTitles[v.pick],640,594,33,s.flash?red:cream,'center')
+  hint(c,(s.solo?'':'P'+(i+1)+'     ')+(view.local&&i?'← →    Browse      Enter    Pull':'A / D    Browse      Space    Pull'),661)
+}
 export function paintOverlay(c,s,view,reduced){
+  if(s.view==='books'||s.view==='secret'){library(c,s,view);return}
   if(s.view==='walk'){
     if(view.local){
       line(c,640,0,640,720,'#09090d',5)

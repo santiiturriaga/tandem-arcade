@@ -1,5 +1,5 @@
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {roof,gold,hud,tether,harbor,shard} from '../games/skyline.js'
+import {roof,gold,hud,tether,harbor,shard,relayGear,runnerWake} from '../games/skyline.js'
 import {rng,TAU,label,rect,glow} from '../lib/kit.js'
 const {sin,cos,abs,min,max}=Math
 const tones=['#51f8ff','#ff768b']
@@ -11,6 +11,10 @@ export function createScene(T,renderer,initial){
   sky.width=1600;sky.height=900
   const dc=sky.getContext('2d');dc.scale(1.25,1.25);harbor(dc)
   const bg=new T.CanvasTexture(sky);bg.colorSpace=T.SRGBColorSpace;scene.background=bg
+  const sunset=document.createElement('canvas')
+  sunset.width=sky.width;sunset.height=sky.height
+  sunset.getContext('2d').drawImage(sky,0,0)
+  let dusk=0
   const sun=new T.DirectionalLight(0xffb276,3.4)
   sun.position.set(4,5,-6);scene.add(sun)
   const key=new T.DirectionalLight(0xc9e4ff,1.8)
@@ -141,6 +145,29 @@ export function createScene(T,renderer,initial){
   scene.add(litOrbs)
   function draw(s,view,c){
     const {t,cam}=s
+    // Shift the harbor toward blue hour as the runners cross the city.
+    const nextDusk=min(24,max(0,Math.floor(cam/970)))
+    if(nextDusk!==dusk){
+      dusk=nextDusk
+      const f=dusk/24
+      dc.save()
+      dc.drawImage(sunset,0,0,1280,720)
+      dc.globalCompositeOperation='multiply'
+      dc.globalAlpha=f*.82;dc.fillStyle='#432e96';dc.fillRect(0,0,1280,720)
+      dc.globalCompositeOperation='screen'
+      dc.fillStyle='#6071b0';dc.globalAlpha=f*.12;dc.fillRect(0,0,1280,720)
+      dc.globalAlpha=f*.87
+      const stars=rng(9876)
+      for(let j=0;j<150;j++){
+        const x=stars()*1280,y=stars()*204,r=stars()**3*1.6+.45
+        dc.fillStyle=j%3?'#faedff':'#9ae8ff'
+        dc.fillRect(x,y,r,r)
+        if(r>1.88){dc.fillRect(x-2,y+.5,6,1);dc.fillRect(x+.5,y-2,1,6)}
+      }
+      dc.restore();bg.needsUpdate=true
+      sun.intensity=3.4-f*2
+      scene.fog.color.set(0xe58c9e).lerp(new T.Color(0x5d4084),f)
+    }
     camera.position.set(cam+640,0,focal)
     distanceCity.position.x=cam-(cam*.49%2592)
     for(let i=0;i<rooms.length;i++){
@@ -169,6 +196,7 @@ export function createScene(T,renderer,initial){
     for(let j=max(0,Math.floor(cam/970)-1);j<=min(24,Math.floor(cam/970)+3);j++){
       const r=roof(s.seed,j),n=roof(s.seed,j+1)
       if(n.x+85<cam||r.end>cam+1330)continue
+      relayGear(c,s,r,n)
       for(let k=0;k<7;k++){
         const mask=+(a.roof>j||!!(a.roof===j&&a.mask&(1<<k)))+2*+(b.roof>j||!!(b.roof===j&&b.mask&(1<<k)))
         if(mask!==3){const coin=gold(r,n,k);shard(c,coin.x,coin.y,k,t,mask)}
@@ -177,12 +205,24 @@ export function createScene(T,renderer,initial){
     tether(c,pts[0],pts[1],t,a.wind||b.wind||a.down||b.down)
     s.p.forEach((p,i)=>{
       const xx=p.x, yy=pts[i].y
+      runnerWake(c,p,i)
       if(p.wind)glow(c,xx,yy-40,75,tones[i]+'55')
-      if(p.flash||p.down||s.t<2.3){
-        const name=p.down?view.local&&!i?'/ TO RESCUE':'SHIFT TO RESCUE':p.flash?p.show:s.solo&&i?'CPU':'P'+(i+1)
+      if(p.down){
+        const q=s.p[1-i],x=max(cam+100,min(cam+1180,xx))
+        const name=q.down||q.cooldown>p.down?'HOLD ON':s.solo&&!i?'RESCUE!':view.local&&!i?'/ TO RESCUE':'SHIFT TO RESCUE'
+        rect(c,x-91,yy-134,182,40,'#151228ef',9)
+        label(c,name,x,yy-118,16,tones[i])
+        rect(c,x-75,yy-103,150*p.down/1.62,4,tones[i],2)
+      }else if(p.flash||s.t<2.3){
+        const name=p.flash?p.show:s.solo&&i?'CPU':'P'+(i+1)
         const w=name.length*9+21
         rect(c,xx-w/2,yy-127,w,26,'#151228df',7)
         label(c,name,xx,yy-114,15,tones[i])
+      }else if(!p.on&&p.air&&!p.spring){
+        for(const sign of [-1,1]){
+          c.beginPath();c.moveTo(xx,yy+8);c.lineTo(xx+sign*7,yy+14)
+          c.strokeStyle=tones[i];c.lineWidth=3;c.stroke()
+        }
       }
     })
     c.restore();hud(c,s,view)

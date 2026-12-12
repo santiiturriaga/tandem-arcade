@@ -20,17 +20,16 @@ export function layout(seed,guests,count){
   const takeRoom=(_,i)=>pool.splice(pool.findIndex(p=>p[2]===i),1)[0]
   const a=Array.from({length:3},takeRoom),b=Array.from({length:3},takeRoom)
   const points=(group,length)=>shuffle(group.concat(pool.splice(0,length-3)),random).map(([x,z])=>[x,z])
-  const witnesses=points(a,guests),benches=points(b,count)
+  const witnesses=points(a,guests),benches=points(b,count-2)
+  benches.splice(-1,0,[-11,36.5],[11,36.5])
   const targets=[...witnesses,...benches].map(([x,z],i)=>({x,z,person:i<guests,index:i<guests?i:i-guests}))
   return {witnesses,benches,targets}
 }
-export const methods=['Lift the shutter','Catch the reflection','Keep watch','Isolate the signal','Crack the code','Restore the message','Measure the print']
-export const stations=['Service hatch','Silvered mirror','Private ledger','Shortwave radio','Archive safe','Cipher machine','Footprints']
+export const methods=['Lift the shutter','Catch the reflection','Keep watch','Isolate the signal','Crack the code','Restore the message','Measure the print','Tilt the maze']
+export const stations=['Service hatch','Sun gallery','Private ledger','Shortwave radio','Archive safe','Cipher machine','Footprints','Ball maze']
 export function populate(pick,count){
   // Every case gets a mix of mechanical, observation and communication tasks.
-  const types=shuffle([0,1,2],pick).slice(0,2).concat(shuffle([3,4,5],pick).slice(0,2))
-  if(count===5)types.push(shuffle([0,1,2,3,4,5].filter(k=>!types.includes(k)),pick)[0])
-  return shuffle(types,pick)
+  return [...shuffle([0,2,3,4,5],pick).slice(0,count-2),1,7]
 }
 export function puzzleSetup(s,i){
   const rnd=rng(s.seed^(271783*(i+17)))

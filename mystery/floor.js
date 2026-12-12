@@ -1,14 +1,16 @@
+import {lift,lobby,guard,shelf,upstairs,wingReady,findStop,clearWing,passage} from './study.js'
 import {clamp} from '../lib/kit.js'
 
 // Metres on a shared floor plan. Three uses Y for height and -Z for north.
-export const stationFront=(s,i)=>s.benches[i][1]<0?1:-1
+export const stationFront=(s,i)=>s.benches[i][1]<0||upstairs(s.benches[i][1])?1:-1
 export const distance=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
 export const zone=x=>x< -6?0:x>6?2:1
 const partitions=[-6,6].flatMap(x=>[-6.4,6.4].map(z=>[x,z,.35,1.6]))
 
 const radius=.29
 export function walkable(x,z,s){
-  if(Math.abs(x)>15.9||Math.abs(z)>5.55)return false
+  if(upstairs(z)){if(!clearWing(x,z,s))return false}
+  else if(Math.abs(x)>15.9||Math.abs(z)>5.55)return false
   for(const [cx,cz,w,h] of partitions){
     if(Math.abs(x-cx)<w+radius&&Math.abs(z-cz)<h+radius)return false
   }
@@ -25,13 +27,7 @@ export function move(s,p,dx,dz,dt){
   p.moving=d>.0001&&!p.height&&!p.vy
   if(p.moving)p.step+=d*3.84
 }
-export function canSee(p,q){
-  for(const x of [-6,6])if((p.x-x)*(q.x-x)<0){
-    const z=p.z+(q.z-p.z)*(x-p.x)/(q.x-p.x)
-    if(Math.abs(z)>4.7)return false
-  }
-  return true
-}
+export const canSee=passage
 export function nearest(s,i){
   const p=s.p[i]
   let best=null,cost=Infinity
@@ -44,25 +40,30 @@ export function nearest(s,i){
     const score=d-.83*dot
     if(score<cost){best=item;cost=score}
   }
-  return best
+  return best||findStop(s,p)||null
 }
 export function paired(s,index){
   return s.solo||s.p.every(p=>distance(p,s.targets[index+s.cast.length])<3.22)
 }
 export function nextLead(s,i){
-  const partner=1-i
+  const partner=1-i,p=s.p[i],up=upstairs(p.z),v=s.study
+  const travel=up?lobby:lift
+  if(v.time>0)return !up?lift:!s.solo&&i===v.guard?guard:shelf
   if(!s.solo&&s.wait[partner]>0){
     const item=nearest(s,partner)
-    if(item&&!item.person)return item
+    if(item&&!item.person&&!item.kind)return upstairs(item.z)===up?item:travel
   }
-  const p=s.p[i]
-  let best=null,d=Infinity
+  let best=null,d=Infinity,remote=false
   for(const q of s.targets){
     if(q.person?s.talk[q.index]:s.found[q.index])continue
+    if(upstairs(q.z)!==up){remote=true;continue}
     const r=distance(p,q)
     if(r<d){best=q;d=r}
   }
-  return best
+  if(best)return best
+  if(!v.solved&&up&&wingReady(s))return guard
+  if(!v.solved||remote)return travel
+  return null
 }
 export function detective(i){
   return {x:i?.65:-.65,z:4.32,yaw:0,pitch:0,step:0,moving:false,height:0,vy:0,jumpHeld:false}

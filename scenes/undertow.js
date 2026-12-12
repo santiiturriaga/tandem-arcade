@@ -1,4 +1,5 @@
 import { rng, circle, line, rect, label, glow, clamp, mix, TAU } from '../lib/kit.js'
+import { diveSignals } from '../games/undertow.js'
 
 const { sin, cos, PI, abs, atan2, hypot, max, min, sqrt } = Math
 const aqua='#60faff', rose='#ff7c94', gold='#ffdb65', ink='#031326'
@@ -830,7 +831,7 @@ export function createScene(T, renderer) {
       const lock=p.mode==='lock',rush=p.mode==='strike',d=p.d
       const vx=lock?p.tx-p.x:p.vx,vy=lock?p.ty-p.y:p.vy
       place(root,p.x,p.y,464)
-      pivot.rotation.z=atan2(-vy,abs(vx))*d
+      pivot.rotation.z=p.mode==='stun'?.16*sin(t*4):atan2(-vy,abs(vx))*d
       shark.scale.x=d
       shark.rotation.set(.1+.08*sin(t*2),-d*(.31+.09*cos(t*2)),.02*sin(t*3))
       bend.uniforms.beat.value=t*(rush?13:lock?8:4.5)+i*11
@@ -848,6 +849,7 @@ export function createScene(T, renderer) {
       bag.rotation.set(.16,d*.4,-pivot.rotation.z*.66+.16*cos(t*4))
     })
     renderer.render(scene,cam)
+    diveSignals(c,s,view)
     hud(c,s)
   }
   return {scene,draw,dispose(){waterTex.dispose()}}

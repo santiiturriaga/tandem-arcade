@@ -1,4 +1,5 @@
 import { TAU, clamp, mix, rng, circle, rect, line, label, glow } from '../lib/kit.js'
+import {fieldMessage,iceEffects} from '../games/frost.js'
 
 const {sin,cos,PI,abs,pow,sqrt,max,min,floor,exp} = Math
 const home=24, spacing=174, row=244, firstZ=-240, tilt=.5, lift=sqrt(.75)
@@ -591,6 +592,7 @@ function glimmer(c,x,y,r){
 function overlay(c,s,view,tiles){
   const t=s.t
   c.save()
+  iceEffects(c,s,i=>[640+tiles[i].x,360+tiles[i].z*tilt-tiles[i].y*lift])
   for(let i=0;i<28;i++){
     const v=tiles[i],x=v.x+640,y=v.z*tilt+360
     if(v.y<0&&s.floes[i]>1){
@@ -630,11 +632,7 @@ function overlay(c,s,view,tiles){
       rect(c,x+129,678,103,8,'#37486e',4)
       rect(c,x+129,678,103*(1-p.freeze/10),8,palette[i],4)
     }
-    let msg=''
-    if(s.exit)msg=s.stage===1?'Five safe!   Next ice field…':'Everyone is home!'
-    else if(s.sun)msg='Frozen   •   '+s.sun.toFixed(1)+'s'
-    else if(s.warn)msg='Orca!   Leave the red floe'
-    else if(t<7)msg='Hop to a chick and lead it home'
+    const msg=fieldMessage(s)
     if(msg){
       const w=34+msg.length*9
       rect(c,640-w/2,662,w,39,s.warn?'#c11f42':ink,19)

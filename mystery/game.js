@@ -1,3 +1,5 @@
+import {setupMechanism,stepMechanism} from './mechanisms.js'
+import {studyState,studyTick,useSite} from './study.js'
 import {clamp,rng} from '../lib/kit.js'
 import {venues,fileNumber} from './cases.js'
 import {layout,populate,shuffle,puzzleSetup,unlockNew} from './layout.js'
@@ -11,8 +13,8 @@ export const meta={
   id:'alibi',title:'Murder Mystery',genre:'Adventure',color:'#ffcd83',
   goal:'Measure the footprint, match the badge and prove which guest lied.',
   controls:'WASD to walk. Drag or use Q/E to look. Space interacts or jumps. J always jumps. Shift opens your casebook.',
-  tip:'Follow the compass. Press Shift during an interview to ask a follow-up. Compare shoe sizes before you vote.',
-  target:3000,tags:'ocean liner ship mariner first person 3D detective murder mystery crime mansion building manor swim club museum theater stadium observatory noir co-op'
+  tip:'Follow the compass to the private wing. Solve both tables, distract the guard and search the study. Shift asks a follow-up during interviews.',
+  target:3800,tags:'ocean liner ship mariner first person 3D detective murder mystery crime mansion building manor swim club museum theater stadium observatory noir co-op'
 }
 export const names=['Celia Hart','Omar Reed','Mei Lin','Elias Voss','Anika Shah','Santi Cruz','June Bellamy','Laurent Vale','Detective A','Detective B','Lina Rossi','Vincent Park','Safiya Cole','Ravi Mehta','Nina Blake','Henry Moss','Farah Noor','Andre Silva']
 export const roles=['Collector','Architect','Journalist','Historian','Attorney','Photographer','Composer','Promoter','Detective','Detective','Violinist','Chef','Editor','Watchmaker','Actor','Botanist','Pilot','Curator']
@@ -33,13 +35,13 @@ export function castSeed(n,venue,index,last){
   }
 }
 const traces=[
-  ['guest pin','A scrap of the killer’s pin was tucked under the rug. The edge is','The drawing room mirror caught the departing guest with a pin shaped like'],
-  ['gallery pass','A metal corner from a gallery pass lay in the victim’s hand. It is','The reflection in the glass case shows the other person’s pass. Its emblem is'],
-  ['mask clasp','A torn mask ribbon caught in the victim’s sleeve has a piece of','The dressing mirror reflects a fluttering mask ribbon. Its clasp is shaped like'],
-  ['locker token','A locker token dropped at the scene left a crescent of','The pool photographer caught the guest leaning in. Their token bears'],
-  ['VIP badge','An usher found the rim of a VIP badge beside the victim. The metal is','A replay from above the box shows a light on the badge. Its cutout resembles'],
-  ['lapel badge','The edge of a lapel badge left traces on the victim’s coat. The metal is','Light from the rotating dome lit up the visitor’s badge. The photo shows'],
-  ['cabin pin','The purser found part of a cabin pin at the scene. Its rim is','The polished porthole caught the guest’s reflection. The pin shows'],
+  ['guest pin','The broken pin under the rug is','A mirror shows the guest leaving. Their pin shows'],
+  ['gallery pass','The victim held a piece of a gallery pass. It’s','The case glass caught a reflection of the pass. Its logo is'],
+  ['mask clasp','A piece of a mask clasp caught on the victim’s sleeve. It’s','In the dressing room mirror, you can see a clasp shaped like'],
+  ['locker token','A locker token left a mark by the pool. The metal is','A photo from the pool shows the guest’s token. It has'],
+  ['VIP badge','An usher found part of a VIP badge. The metal is','The stadium replay shows a badge with a cutout shaped like'],
+  ['lapel badge','The metal on the victim’s coat comes from a badge. It’s','A photo taken under the dome shows a badge shaped like'],
+  ['cabin pin','A broken cabin pin lay by the body. It’s','A reflection in the window shows the pin. Its symbol is']
 ]
 export const objectName=s=>traces[s.venue][0]
 export const caseLead=s=>facts(s).file
@@ -74,8 +76,8 @@ const extraNotes=[
 export const reasons=s=>s.reasons.map(i=>caseLead(s).why[i])
 export function evidence(s,i){
   const {file}=facts(s),pin=s.pins[s.killer]
-  if(s.tasks[i]===6)return 'The sole left a full impression beside '+file.victim+'. The tread measures EU '+s.printSize+'. Compare the size with each guest’s shoes.'
-  if(i===0)return traces[s.venue][1]+' '+(pin%2?'brass':'silver')+'. Compare it with the metal worn by each guest.'
+  if(s.tasks[i]===6)return 'We found a shoe print next to '+file.victim+'. It’s size EU '+s.printSize+'. Compare the size with each guest’s shoes.'
+  if(i===0)return traces[s.venue][1]+' '+(pin%2?'brass':'silver')+'. Check which guests wore that metal.'
   if(i===1)return traces[s.venue][2]+' '+(pin>1?'a swallow.':'an oak leaf.')
   if(i===2)return file.evidence
   if(i===3)return file.twist
@@ -96,7 +98,7 @@ export function create(seed,solo){
   const sizes=parts.map(part=>part===other?printSize:rack[part])
   return {
     seed,solo,t:0,age:0,score:0,venue,caseNo,sizes,printSize,
-    cast,killer:parts.indexOf(0),parts,pins,reasons:shuffle([0,1,2],pick),
+    study:studyState(seed),cast,killer:parts.indexOf(0),parts,pins,reasons:shuffle([0,1,2],pick),
     ...layout(seed,count,clues),tasks:[...populate(pick,clues-1),6],
     talk:Array(count).fill(false),found:Array(clues).fill(false),pressed:Array(count).fill(false),
     focus:0,press:false,examYaw:0,examTilt:0,proof:[0,0],failure:'',
@@ -105,7 +107,7 @@ export function create(seed,solo){
     chosen:[0,0],wait:[0,0],clue:null,oldX:[0,0],flash:0
   }
 }
-export const ready=s=>s.found.every(Boolean)&&s.talk.every(Boolean)
+export const ready=s=>s.study.solved&&s.found.every(Boolean)&&s.talk.every(Boolean)
 const change=(s,view,owner=s.owner,index=s.index)=>{
   s.view=view;s.owner=owner;s.index=index;s.clock=0;s.flash=0
   if(view==='evidence'){s.examYaw=0;s.examTilt=0}
@@ -113,22 +115,25 @@ const change=(s,view,owner=s.owner,index=s.index)=>{
 }
 function play(s){change(s,'walk');s.wait=[0,0]}
 function enter(s,i,index,fx){
-  s.clue=puzzleSetup(s,index)
+  s.clue={...puzzleSetup(s,index),...setupMechanism(s,index)}
   change(s,'puzzle',i,index);fx('pop',.74)
 }
 function walk(s,inputs,dt,fx){
   s.age+=dt
+  studyTick(s,inputs,dt,fx)
   const count=s.solo?1:2
   for(let i=0;i<2;i++)takeStep(s,i,inputs[i],dt,fx)
   for(let i=0;i<count;i++){
     const u=inputs[i]
-    if(u.bp){
+    if(u.bp&&s.study.time<=0){
       s.page=0;s.chosen=[0,0];s.agree=[false,false]
       change(s,'book',i);fx('tick');return
     }
     if(!u.ap)continue
     const item=nearest(s,i)
     if(!item){jump(s.p[i],fx);continue}
+    if(item.kind){useSite(s,item,i,fx);return}
+    if(s.study.time>0)continue
     const k=item.index
     if(item.person){
       if(!s.talk[k])s.score+=150
@@ -141,7 +146,7 @@ function walk(s,inputs,dt,fx){
   for(let i=0;i<count;i++)if(s.wait[i]>0){
     s.wait[i]-=dt
     const item=nearest(s,i)
-    if(!item||item.person){s.wait[i]=0;continue}
+    if(!item||item.person||item.kind||s.study.time>0){s.wait[i]=0;continue}
     if(paired(s,item.index)){s.wait=[0,0];enter(s,i,item.index,fx);return}
   }
 }
@@ -149,8 +154,6 @@ function puzzle(s,u,dt,fx){
   const v=s.clue,one=u[0],two=u[1],k=s.tasks[s.index]
   if(s.clock<.45)return
   if(u.some(i=>i.bp)){play(s);return}
-  const x=one.x||-one.y
-  const y=two.x||-two.y
   const wave=.5+.38*Math.sin((s.clock-.5)*1.6+k)
   if(k===0){
     // One player manages the counterweight while the other locks the catch.
@@ -168,12 +171,8 @@ function puzzle(s,u,dt,fx){
       }else if(!s.solo){s.flash=.42;fx('hit',.62,.42)}
     }
     v.hold=v.n/3
-  }else if(k===1){
-    // Intersect two reflected beams. Each player steers one independently.
-    v.a=clamp(v.a+dt*x*.41,0,1)
-    v.b=s.solo?Math.min(1-v.target,v.b+dt*.36):clamp(v.b+dt*y*.41,0,1)
-    const ok=Math.abs(v.a-v.target)<.085&&Math.abs(v.b-(1-v.target))<.085
-    v.hold=clamp(v.hold+dt*(ok?.84:-.46),0,1)
+  }else if(k===1||k===7){
+    stepMechanism(s,u,dt,fx)
   }else if(k===2){
     // Scout looks out during bright passes. The searcher checks the files in darkness.
     const danger=((s.clock-.45)%3.6)>2.15
@@ -239,7 +238,7 @@ function prove(s,u,fx){
     s.attempts++
     s.failure=s.pins[s.chosen[0]]!==s.pins[s.killer]?'The physical traces don’t match that guest. Compare both the emblem and the metal.':
       s.sizes[s.chosen[0]]!==s.printSize?'The physical traces rule out that pair of shoes. Compare the footprint with the sizes in your notes.':
-      'That argument doesn’t disprove this guest’s statement. Read the last entry and compare their exact words.'
+      'That argument doesn’t disprove this guest’s statement. Check their exact words against the timeline.'
     s.focus=s.chosen[0];change(s,'wrong');fx('hit',.68)
   }
 }
@@ -256,6 +255,11 @@ export function update(s,inputs,dt,fx){
     if(s.clock>5.55||go){change(s,'brief');fx('hum',.82)}
   }else if(s.view==='walk')walk(s,u,dt,fx)
   else if(s.view==='puzzle')puzzle(s,u,dt,fx)
+  else if(s.view==='books')studyTick(s,u,dt,fx)
+  else if(s.view==='secret'){
+    studyTick(s,u,dt,fx)
+    if(s.clock>1.65&&go){play(s);fx('leaf')}
+  }
   else if(s.view==='book')book(s,u,fx)
   else if(s.view==='proof')prove(s,u,fx)
   else if(s.view==='witness'&&s.clock>.25&&u.some(k=>k.bp)){

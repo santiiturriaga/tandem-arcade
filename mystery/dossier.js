@@ -1,3 +1,4 @@
+import {upstairs,wingName} from './study.js'
 import {zone} from './floor.js'
 import {fileNumber} from './cases.js'
 // Painted once per page size. Even the paper flecks are seeded so the pages
@@ -122,7 +123,7 @@ function traces(c,s,lead,file){
     const label=[null,null,lead.object,'Verified timeline','Supporting evidence'][n]
     type(c,'0'+(n+1)+'    '+(s.found[n]?label:stations[s.tasks[n]]).toUpperCase(),675,y,14,red)
     if(s.found[n])paragraph(c,text,675,y+23,485,s.found.length>5?16:19,ink)
-    else letter(c,'Check '+facts(s).venue.zones[zone(s.benches[n][0])]+'.',675,y+23,17,gray,400)
+    else letter(c,'Check '+(upstairs(s.benches[n][1])?wingName(...s.benches[n]):facts(s).venue.zones[zone(s.benches[n][0])])+'.',675,y+23,17,gray,400)
     y+=s.found.length>5?88:116
   }
 }
@@ -131,7 +132,7 @@ function profiles(c,s){
   const i=s.focus,id=s.cast[i],known=s.talk[i]
   type(c,'FILE '+String(fileNumber(s)).padStart(2,'0')+'   /   '+venue.name.toUpperCase(),110,100,15)
   type(c,s.page===1&&!ready(s)?'ASSIGNMENT':'FINDINGS',674,100,16)
-  type(c,s.found.filter(Boolean).length+' OF '+s.found.length,1169,100,15,red,'right')
+  type(c,(s.study.solved?'STUDY ✓':'STUDY —')+'   /   '+s.found.filter(Boolean).length+' OF '+s.found.length,1169,100,15,red,'right')
   serif(c,file.title,110,164,30)
   const width=493/s.cast.length,size=Math.min(96,width-14)
   for(let j=0;j<s.cast.length;j++){

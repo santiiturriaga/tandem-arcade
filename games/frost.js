@@ -4,7 +4,7 @@ export const meta={
   id:'frost',title:'Thin Ice',genre:'Puzzle',color:'#87ddff',
   goal:'Bring ten chicks to the igloo across two ice fields before nightfall.',
   controls:'Hop with WASD. Tap Space and a direction to leap two tiles. Shift refreezes the ice and scares off the orca.',
-  tip:'Each parent can lead two chicks. Cracked floes sink behind you, so save a freeze for the trip back.',
+  tip:'Lead up to two chicks each. Deliver together to recharge both freezes. Freeze an orca targeting your partner for a rescue bonus.',
   target:1850
 }
 const {cos,sin,floor,min,max,abs}=Math
@@ -25,7 +25,8 @@ function field(s) {
     const k=open.splice(floor(rand(s)*open.length),1)[0]
     s.floes[k]=j<s.stage+2?-1:1
   }
-  s.sun=0
+  s.sun=0;s.origin=home
+  s.save=0;s.paired=0
   s.attack=-1
   s.warn=0
   s.splash=0
@@ -69,6 +70,10 @@ function arrival(s,p,i,fx) {
   }
   if(p.pos===home&&p.bag.length){
     const paired=s.who!==i&&s.t-s.last<2.4
+    if(paired){
+      s.paired=1.4
+      for(const parent of s.p)parent.freeze=0
+    }
     const points=150*p.bag.length+(paired?85:0)
     s.score+=points
     s.n+=p.bag.length
@@ -83,6 +88,12 @@ function hop(s,p,u,i,dt,fx){
   p.freeze=max(0,p.freeze-dt);p.stun=max(0,p.stun-dt)
   if(p.stun)return
   if(u.bp&&!p.freeze&&!s.sun) {
+    if(s.warn&&s.attack===s.p[1-i].pos){
+      s.save=1.35;s.score+=60
+      s.events.push({t:s.t,pos:s.attack,points:60,i:1-i})
+      fx('gem',1.58,.66)
+    }
+    s.origin=p.pos
     p.freeze=10
     s.sun=3.3
     s.warn=0;s.attack=-1;s.next=max(s.next,3.7)
@@ -140,6 +151,7 @@ export function update(s,inputs,dt,fx) {
   s.t+=dt
   if(s.end)return
   s.events=s.events.filter(e=>s.t-e.t<1.02)
+  s.paired=max(0,s.paired-dt);s.save=max(0,s.save-dt)
   if(s.exit){
     if(s.t>=s.exit){
       if(s.stage===2){
@@ -158,6 +170,7 @@ export function update(s,inputs,dt,fx) {
   }
   hop(s,s.p[0],inputs[0],0,dt,fx)
   const bot=s.solo?(s.p[1].wait?{x:0,y:0}:buddy(s,s.p[1])):inputs[1]
+  if(s.solo&&s.active&&s.warn&&s.warn<.36&&s.attack===s.p[0].pos)bot.bp=true
   hop(s,s.p[1],bot,1,dt,fx)
   if(!s.exit)orca(s,dt,fx)
   if(!s.left&&!s.exit)s.end={win:false,title:'Nightfall',detail:'You brought '+s.n+' of ten chicks home.'}
@@ -321,6 +334,44 @@ function whale(c,x,y,t,k,r) {
   }
   c.restore()
 }
+export function fieldMessage(s){
+  if(s.exit)return s.stage===1?'Five safe!   Next ice field…':'Everyone is home!'
+  if(s.warn)return 'Orca!   Hop away or freeze'
+  if(s.save)return 'Partner saved!   +60'
+  if(s.paired)return 'Home together!   Freezes recharged'
+  if(s.sun)return 'Frozen   •   '+s.sun.toFixed(1)+'s'
+  return s.t<7?'Hop to a chick and lead it home':''
+}
+export function iceEffects(c,s,xy){
+  c.save()
+  for(const [i,p] of s.p.entries()){
+    if(!p.wait&&!p.bag.length)continue
+    const [x,y]=xy(p.pos),[u,v]=xy(p.from)
+    if(p.wait){
+      const f=1-p.wait/p.span
+      c.globalAlpha=sin(f*Math.PI)*.85
+      c.beginPath();c.ellipse(x,y,54+9*f,25+5*f,0,0,TAU)
+      c.strokeStyle=colors[i];c.lineWidth=4;c.stroke()
+      for(let j=0;j<9;j++){
+        const k=max(0,f-j*.04)
+        circle(c,mix(u,x,k)+sin(j*17)*14,mix(v,y,k)-sin(k*Math.PI)*36,4-j*.35,j%2?'#ffffff':colors[i])
+      }
+    }else{
+      c.globalAlpha=.85
+      for(let j=0;j<p.bag.length;j++)circle(c,x+(j-(p.bag.length-1)/2)*14,y-119,5,'#ffde70',navy,1.8)
+    }
+  }
+  if(s.sun>2.35||s.paired){
+    const paired=!!s.paired,[x,y]=xy(paired?home:s.origin)
+    const f=paired?1-s.paired/1.4:(3.3-s.sun)/.95
+    c.globalAlpha=(1-f)**2
+    for(let j=0;j<45;j++){
+      const a=TAU*j/45,r=44+f*(paired?255:920)*(1+.08*sin(j*24))
+      star(c,x+r*cos(a),y+r*.53*sin(a),5+j%6)
+    }
+  }
+  c.restore()
+}
 function hud(c,s,view) {
   rect(c,21,16,368,47,navy,22)
   label(c,s.n+' / 10 HOME',94,40,19,'#ffe996')
@@ -336,11 +387,7 @@ function hud(c,s,view) {
     rect(c,x+128,674,111,9,'#3a5680',4)
     rect(c,x+128,674,111*(1-p.freeze/10),9,colors[i],4)
   }
-  let msg=''
-  if(s.exit)msg=s.stage===1?'Five safe!   Next ice field…':'Everyone is home!'
-  else if(s.sun)msg='Frozen   •   '+s.sun.toFixed(1)+'s'
-  else if(s.warn)msg='Orca!   Leave the red floe'
-  else if(s.t<7)msg='Hop to a chick and lead it home'
+  const msg=fieldMessage(s)
   if(msg){
     const w=34+msg.length*9
     rect(c,640-w/2,661,w,38,s.warn?'#ab234c':navy,18)
@@ -364,6 +411,7 @@ export function draw(c,s,view) {
     floe(c,s,j,x,y)
   }
   igloo(c)
+  iceEffects(c,s,i=>XY(i,t))
   for(const i of s.chicks){
     const [x,y]=XY(i,t)
     c.save();c.globalCompositeOperation='lighter'

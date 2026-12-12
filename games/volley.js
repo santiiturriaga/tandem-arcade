@@ -2,7 +2,7 @@ export const meta={
   id:'volley',title:'Sunset Volley',genre:'Sports',color:'#ff905d',
   goal:'Land the ball on the crabs’ sand. First team to seven wins.',
   controls:'Move with A/D. Dig automatically. Space jumps to spike. Hold Shift to set.',
-  tip:'Stand over the landing ring. Set to your partner, then jump as the ball drops.',
+  tip:'Hold Shift to set. Your partner can jump when the ring turns gold for a faster spike. Steer left to aim short.',
   target:950
 }
 
@@ -15,7 +15,7 @@ function actor(x){return {x,y:SAND,vx:0,vy:0,hit:0,jump:false,step:0,sand:0}}
 export function create(seed,solo) {
   return {seed,solo,t:0,score:0,points:[0,0],p:[actor(180),actor(456),actor(817),actor(1100)],
     ball:{x:1100,y:461,vx:0,vy:0,rot:0},wait:1.5,serve:3,landing:0,rally:0,best:0,
-    side:0,set:-1,catcher:0,ready:0,aim:0,last:-1,burst:0,bx:0,by:0,shot:0,combo:false}
+    side:0,set:-1,catcher:0,ready:0,aim:0,last:-1,burst:0,bx:0,by:0,shot:0,combo:false,perfect:false,aces:0}
 }
 
 // Predict the descending intercept at head height, including when a jump
@@ -25,11 +25,18 @@ function intercept(b,y=492) {
   return b.x+b.vx*Math.max(0,time)
 }
 
+// Time the jump against the descending ball at the highest reachable contact.
+export function jumpWindow(s){
+  if(s.set<0||s.wait)return false
+  const b=s.ball,until=(-b.vy+Math.sqrt(Math.max(0,b.vy*b.vy+2*G*(322-b.y))))/G
+  return until>.39&&until<.75
+}
 function send(s,x,apex,side,spike=false) {
   const b=s.ball
   let flight=Math.sqrt(Math.max(0,2*(b.y-apex)/G))+Math.sqrt(2*(FLOOR-apex)/G)
   if(spike) {
     flight=.49+Math.abs(b.x-x)/1850
+    if(s.perfect)flight*=.79
     // Angle a cross-court spike up just enough to clear the tape.
     const f=(640-b.x)/(x-b.x)
     if(f>0 && f<1) {
@@ -60,7 +67,7 @@ function toss(s) {
 function start(s,fx) {
   const b=s.ball, crab=s.serve>1
   Object.assign(b,toss(s))
-  s.rally=0;s.last=s.serve;s.set=-1;s.combo=false
+  s.rally=0;s.last=s.serve;s.set=-1;s.combo=false;s.perfect=false
   send(s,crab?(s.points[0]+s.points[1]?82+rand(s)*450:176):877+rand(s)*260,131,crab?0:1)
   s.p[s.serve].hit=.28
   fx('pop',1.04)
@@ -75,7 +82,7 @@ function move(s,i,dt,input,fx) {
     const active=!s.wait && s.catcher===i && s.t>=s.ready
     const target=active?s.aim:[180,456,817,1096][i]
     x=clamp((target-p.x)/19,-1,1)
-    jump=active&&!crab && s.ball.vy>0 && s.ball.y>197 && s.ball.y<280 && Math.abs(s.aim-p.x)<105
+    jump=active&&!crab&&s.set===i&&jumpWindow(s)&&Math.abs(s.aim-p.x)<70
   }
   const speed=crab?172+Math.min(54,s.points[0]*10):394
   p.vx+=(speed*x-p.vx)*(1-Math.exp(-20*dt))
@@ -97,7 +104,7 @@ function volley(s,i,input,fx) {
   s.burst=.37;s.bx=b.x;s.by=b.y;s.last=i;s.rally++;p.hit=.27
   s.best=Math.max(s.best,s.rally)
   const assist=s.set===i
-  s.set=-1;s.combo=false
+  s.set=-1;s.combo=false;s.perfect=false
   if(crab) {
     const x=rand(s)<.32?28+rand(s)*30:120+rand(s)*395
     send(s,x,117+rand(s)*60,0)
@@ -110,11 +117,13 @@ function volley(s,i,input,fx) {
   } else {
     const spike=p.y<SAND-46
     s.combo=spike&&assist
+    s.perfect=s.combo&&p.y<=SAND-141&&Math.abs(b.x-p.x)<=42
+    if(s.perfect)s.aces++
     const x=spike?(input?.x<-.2?922:1246):828+rand(s)*410
     send(s,x,131+rand(s)*20,1,spike)
-    s.score+=s.combo?55:spike?24:assist?20:8
+    s.score+=s.perfect?90:s.combo?55:spike?24:assist?20:8
     fx(spike?'dash':'pop',spike?1.23:1.11)
-    if(s.combo)fx('gem',1.55)
+    if(s.combo)fx('gem',s.perfect?1.94:1.55)
   }
 }
 
@@ -127,7 +136,7 @@ function point(s,fx) {
   else fx('hit',.81)
   if(s.points[side]>=7) {
     s.end={win:!side,title:side?'Crabs take the cup':'Beach champions!',
-      detail:`Final score ${s.points[0]}–${s.points[1]} with a longest rally of ${s.best} hits.`}
+      detail:`Final score ${s.points[0]}–${s.points[1]}   •   ${s.best} hits in the longest rally   •   ${s.aces} perfect spikes`}
   }
 }
 
@@ -154,7 +163,12 @@ export function update(s,inputs,dt,fx) {
     for(let i=s.side*2;i<s.side*2+2;i++) {
       const p=s.p[i],dx=Math.abs(b.x-p.x)
       if(s.set>=0 && i!==s.set)continue
-      if(i<2 ? p.y-b.y>116 || p.y-b.y<32 || dx>56 : p.y-b.y>107 || p.y-b.y<62 || dx>(s.shot?36:44)) continue
+      if(i<2){
+        if(p.y-b.y>116||p.y-b.y<32||dx>56)continue
+      }else{
+        // A perfect spike can slip past the claws. The crab must meet it head-on.
+        if(p.y-b.y>107||p.y-b.y<(s.perfect?82:62)||dx>(s.perfect?24:s.shot?36:44))continue
+      }
       if(dx<gap) {gap=dx;best=i}
     }
     if(best>=0)volley(s,best,s.solo&&best===1?null:inputs[best],fx)
@@ -405,6 +419,44 @@ function ball(c,b,z,fire) {
   }
   oval(c,-9,-10,7,3,'#ffffff9e',-.67);c.restore()
 }
+export function spikeMessage(s){
+  if(s.set>=0){
+    const who=s.set===1&&s.solo?'CPU':'P'+(s.set+1)
+    if(s.p[s.set].y<SAND)return who+'  ·  Going up!'
+    return who+(jumpWindow(s)?'  ·  Jump now!':'  ·  Get in the ring')
+  }
+  if(s.perfect)return 'Perfect team spike!   +90'
+  if(s.combo)return 'Team spike!   +55'
+  return ''
+}
+export function volleyEffects(c,s){
+  if(s.wait)return
+  const b=s.ball
+  c.save()
+  if(!s.side){
+    const x=clamp(s.landing,44,590),gold=jumpWindow(s)
+    const col=gold?'#ffe462':s.set>=0?colors[s.set]:'#fff6cd'
+    for(const sign of [-1,1])for(let j=0;j<3;j++){
+      const f=(s.t*1.65+j/3)%1
+      c.globalAlpha=Math.sin(f*PI)
+      const y=588-f*(gold?92:49)
+      star(c,x+sign*(54+f*8),y,gold?9:5,col)
+    }
+  }
+  // Trace the last fraction of the parabola without keeping a history buffer.
+  const duration=Math.min(.17,s.burst?.37-s.burst:.17)
+  for(let j=1;j<=15;j++){
+    const f=j/15,age=f*duration
+    const x=b.x-b.vx*age,y=b.y-b.vy*age+G*age*age*.5
+    if(Math.hypot(x-b.x,y-b.y)<24)continue
+    c.globalAlpha=(1-f)*(s.combo?.88:.56)
+    if(s.combo){
+      for(let k=0;k<2;k++)oval(c,x,y+Math.sin(f*TAU+s.t*17+k*PI)*13,14-f*10,9-f*6,colors[k])
+      if(s.perfect&&j%2)star(c,x,y,10*(1-f),'#fff399')
+    }else oval(c,x,y,6-f*4,6-f*4,s.set>=0?colors[s.set]:'#fff9df')
+  }
+  c.restore()
+}
 function hud(c,s) {
   box(c,23,20,270,55,'#402446ef',18)
   txt(c,'YOU',62,47,17,'#92f8ff');txt(c,s.points[0],110,47,31)
@@ -420,8 +472,7 @@ function hud(c,s) {
   }
   let message=''
   if(s.wait)message=!s.points[0]&&!s.points[1]?'Watch the landing ring':s.serve===0?'Your point!':'Crab point!'
-  else if(s.set>=0)message=(s.set===1&&s.solo?'CPU':'P'+(s.set+1))+'  ·  Jump to spike!'
-  else if(s.combo)message='Team spike!'
+  else if(s.set>=0||s.combo)message=spikeMessage(s)
   else if(s.shot)message='Spike!'
   else if(s.rally>2)message=s.rally+' hit rally'
   else if(s.t<8)message='Stand in the ring to dig'
@@ -447,7 +498,7 @@ export function draw(c,s,view) {
     const b=s.ball
     if(!s.wait && !s.side) {
       const x=clamp(s.landing,40,593),r=49+Math.sin(t*8)*4
-      const col=s.set>=0?colors[s.set]:'#fffad2'
+      const col=jumpWindow(s)?'#ffe462':s.set>=0?colors[s.set]:'#fffad2'
       oval(c,x,601,r+8,14,'#8a315990');oval(c,x,601,r,10,col)
       oval(c,x,601,r-6,6,'#a14e53')
       for(const sign of [-1,1])shape(c,col,x+sign*r,589,x+sign*(r+11),576,x+sign*(r-11),576)
@@ -461,6 +512,7 @@ export function draw(c,s,view) {
       if(i<2)bird(c,p,i,t)
       else crab(c,p,i,t)
     }
+    volleyEffects(c,s)
     if(s.burst>0) {
       const f=1-s.burst/.37
       for(let j=0;j<11;j++){
