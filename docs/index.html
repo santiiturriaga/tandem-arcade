@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tandem — Co-op arcade</title>
+<meta name="description" content="Two players, one arcade. Share a room link, use one keyboard, or go solo. No accounts, ads or installs.">
+<meta name="theme-color" content="#101019">
+<link rel="icon" href="./tandem.svg" type="image/svg+xml">
+<link rel="preload" href="./shots/alibi.webp" as="image">
+  <script type="module" crossorigin src="./files/index-CEiYFfYH.js"></script>
+  <link rel="stylesheet" crossorigin href="./files/index-CiD1-xLQ.css">
+</head>
+<body>
+<div id="home" class="cabinet boot">
+<header><div class="wrap top">
+  <a class="brand" href="./" aria-label="Tandem home"><span class="mark"></span><span>Tandem</span></a>
+  <nav aria-label="Library">
+    <button data-tab="arcade" class="selected"><i data-lucide="gamepad-2"></i>Arcade</button><button data-tab="all"><i data-lucide="disc-3"></i>All games</button>
+    <button data-tab="favorites"><i data-lucide="heart"></i>Favorites</button>
+    <button data-tab="progress"><i data-lucide="trophy"></i>Progress</button>
+  </nav>
+  <div class="toolbar">
+    <button class="icon sound" aria-label="Mute" title="Sound"></button>
+    <div id="members"></div>
+  </div>
+</div></header>
+<main class="wrap">
+  <section id="hero" aria-label="Scroll to select a game"></section>
+  <section id="library" hidden aria-label="Game library">
+    <div class="filters">
+      <h2 id="sectionTitle">All games</h2>
+      <div id="pills" role="group" aria-label="Filter by genre"></div>
+      <div class="tools">
+        <label class="search"><i data-lucide="search"></i><input type="search" autocomplete="off" placeholder="Search games" aria-label="Search games" id="search"></label>
+        <button class="icon shuffle" title="Pick a random game" aria-label="Pick a random game"><i data-lucide="shuffle"></i></button>
+      </div>
+    </div>
+    <div id="grid"></div>
+  </section>
+  <section id="progress" hidden></section>
+</main>
+<footer class="wrap"><span>Tandem &nbsp;·&nbsp; Saved on this browser</span><button id="help">How to play</button></footer>
+</div>
+<div id="stage" hidden>
+  <div id="screen">
+    <canvas id="game" width="1280" height="720" tabindex="0" aria-label="Game"></canvas>
+    <div id="bonus" hidden></div>
+    <div id="score"><span>TEAM</span> <b id="points">0</b></div>
+    <div id="hud"><button id="expand" class="icon" title="Fullscreen (F)" aria-label="Fullscreen"><i data-lucide="maximize"></i></button>
+      <button id="pause" class="icon" title="Pause (Esc)" aria-label="Pause"><i data-lucide="pause"></i></button></div>
+    <span id="fps" hidden></span>
+    <div id="touch">
+      <div class="dpad"><button data-key="KeyA">◀</button><button data-key="KeyW">▲</button><button data-key="KeyD">▶</button><button data-key="KeyS">▼</button></div>
+      <div><button data-key="ShiftLeft">B</button><button data-key="Space">A</button></div>
+    </div>
+  </div>
+</div>
+<dialog id="modal" aria-labelledby="modalTitle"><div id="sheet"></div></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

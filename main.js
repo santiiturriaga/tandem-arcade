@@ -1,0 +1,344 @@
+import {icon,initIcons} from './lib/icons.js'
+import {games,covers} from './lib/catalog.js'
+import {profile,noteGame,record,save} from './lib/profile.js'
+import {initLibrary,render} from './lib/library.js'
+import {unlock,silence,fx} from './lib/audio.js'
+import {Room,roomCode} from './lib/room.js'
+import {runArcade} from './lib/engine.js'
+import {venues} from './mystery/cases.js'
+import {loadRoom} from './mystery/scene.js'
+import {hasScene,prepare} from './lib/spatial.js'
+
+const $=s=>document.querySelector(s)
+const modal=$('#modal'),sheet=$('#sheet'),stage=$('#stage')
+const safe=x=>String(x).replace(/[<>&"']/g,s=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[s]))
+const number=n=>n.toLocaleString()
+const art=id=>`<div class="modal-cover"><img class="${id==='undertow'?'shark':''}" alt="" src="${covers(id)}"></div>`
+const btn=(cmd,label,symbol='',cls='secondary')=>`<button data-action="${cmd}" class="btn ${cls}">${symbol?icon(symbol):''}${label}</button>`
+const textBtn=(cmd,label,cls='')=>`<button data-action="${cmd}" class="text ${cls}">${label}</button>`
+const row=(...parts)=>'<div class="row">'+parts.join('')+'</div>'
+const heading=name=>`<h2 id="modalTitle">${name}</h2>`
+const closeBtn='<button data-action="close" class="icon close" aria-label="Close">'+icon('X')+'</button>'
+const helpKeys='<small>Move with WASD, arrows or a mouse drag. Click or tap A for Space, right-click or tap B for Shift.</small>'
+let selected,room,active,engine,paused=false,finished=false,locked=false,toastId,invited=false,request
+const guest=()=>room?.connected&&!room.host
+const send=m=>room?.send(m)
+let venue=-1,deal=null
+function immersive(){
+  if(!document.fullscreenElement&&document.fullscreenEnabled&&navigator.userActivation?.isActive)
+    document.documentElement.requestFullscreen?.().catch(()=>{})
+}
+function toast(message){
+  const el=$('#toast')
+  el.textContent=message;el.classList.add('on')
+  clearTimeout(toastId);toastId=setTimeout(()=>el.classList.remove('on'),3400)
+}
+function show(body,{cover='',lock=false}={}){
+  locked=lock
+  sheet.innerHTML=(lock?'':closeBtn)+(cover?art(cover):'')+'<div class="panel">'+body+'</div>'
+  if(!modal.open)modal.showModal()
+  modal.scrollTop=0
+  const focus=sheet.querySelector('input,.primary')||sheet.querySelector('button')
+  focus?.focus({preventScroll:true})
+}
+function hide(){
+  if(invited){send({type:'decline',deal});invited=false;request=null;deal=null}
+  locked=false;modal.close()
+}
+function sound(){
+  silence(profile.muted)
+  for(const b of document.querySelectorAll('.sound')){
+    b.innerHTML=icon(profile.muted?'VolumeX':'Volume2')
+    b.setAttribute('aria-label',profile.muted?'Enable sound':'Mute')
+    b.title=b.getAttribute('aria-label')
+  }
+}
+function toggleSound(){profile.muted=!profile.muted;save();sound();fx('bell')}
+function roomButtons(){
+  $('#members').innerHTML=room?
+    btn('room',room.phase==='opening'?'Connecting…':room.code,'Users','room'+(room.connected?' live':'')):
+    btn('join','<span>Join<span class="wide"> room</span></span>','LogIn')+btn('host','<span>Create<span class="wide"> room</span></span>','Plus','primary')
+}
+function openGame(id,invite=false,preserveVenue=false){
+  if(!games.has(id)||active)return
+  selected=id
+  prepare(id)
+  invited=invite
+  if(!invite&&!preserveVenue)venue=-1
+  if(id==='alibi')loadRoom(venues[Math.max(0,venue)].id)
+  const m=games.get(id).meta, best=profile.games[id]?.best
+  const online=room?.connected
+  const options=online?
+    btn(invite?'accept':'invite',invite?'Ready to play':guest()?'Suggest to host':'Play together',invite?'Check':'Users','primary')+
+      textBtn('close',invite?'Decline':'Keep browsing'):
+    btn('together',room?'Show invite':'Invite a friend','UserPlus','primary')+
+      row(btn('solo','Play solo','UserRound'),btn('local',id==='deepcut'?'Pass & play':'One keyboard','Keyboard'))
+  show(`<div class="quick"><span class="eyebrow">${online?(invite?'Your friend picked this':guest()?'Player 2 · Guest':'Player 1 · Host'):m.genre+(hasScene(id)||id==='deepcut'?' 3D':'')+' &nbsp; · &nbsp; 1–2 players'}</span>
+    <span class="best">${icon('Trophy')} ${best?'Best '+number(best):'Medal at '+number(m.target)}</span></div>
+    ${heading(m.title)}<p class="goal">${m.goal}</p>
+    <div class="instructions"><p><strong>How to play</strong>${m.controls}</p><small>${m.tip}</small></div>
+    ${id==='alibi'&&!invite?'<select aria-label="Case location" class="venue"><option value="-1">Random location · '+(profile.solved||[]).length+'/24 cases solved</option>'+venues.map((v,i)=>'<option value="'+i+'">'+v.name+' · '+v.cases.filter(f=>profile.solved?.includes(f.title)).length+'/4 solved</option>').join('')+'</select>':''}
+    ${options}`,{cover:id})
+  if($('.venue')){
+    $('.venue').value=String(venue)
+    $('.venue').onchange=e=>{venue=Number(e.target.value);if(venue>=0)loadRoom(venues[venue].id)}
+  }
+}
+function localGuide(){
+  show(heading('One keyboard')+`<p>${games.get(selected).meta.controls}</p><div class="instructions"><p><strong style="color:#67edff">Player 1</strong>WASD &nbsp;·&nbsp; Space &nbsp;·&nbsp; Left Shift</p><p><strong style="color:#ff8ba4">Player 2</strong>Arrows &nbsp;·&nbsp; Enter &nbsp;·&nbsp; /</p></div>`+btn('local-go','Start game','Play','primary')+textBtn('back','Back'),{cover:selected})
+}
+function joinForm(code=''){
+  show(heading('Join a room')+'<p>Enter the code from your friend or paste their invite link.</p><input id="roomcode" class="field" aria-label="Room code" placeholder="Room code" maxlength="220" spellcheck="false" autocapitalize="characters" autocomplete="off" value="'+safe(code)+'"><div class="fine danger" id="warning" hidden></div>'+btn('connect','Join room','ArrowRight','primary')+privacy())
+}
+function privacy(){
+  return '<p class="fine">Share only with a friend you trust. Direct connections can reveal network addresses to each other.</p>'
+}
+function roomDialog(){
+  if(!room)return
+  if(room.connected){
+    show(heading('You’re connected')+`<p><span class="dot"></span> &nbsp;Room <strong>${room.code}</strong> &nbsp;·&nbsp; You’re Player ${room.host?'1':'2'}.</p><p>Pick any game. Your friend can accept or suggest another. You’ll stay together between games.</p>`+btn('close','Browse games','Gamepad2','primary')+textBtn('leave','Leave room','danger'))
+  }else if(room.phase==='waiting'){
+    show(heading('Invite a friend')+'<p>Send the link or share this room code. Keep this tab open while your friend joins.</p>'+
+      btn('copy-code',room.code,'Copy','code')+btn('copy','Copy invite link','Link2','primary')+
+      '<div class="quick"><span class="wait">'+icon('Radio')+' Waiting for player 2…</span></div>'+privacy()+textBtn('leave','Close room','danger'))
+  }else show(heading(room.host?'Creating your room…':'Connecting…')+'<p>Setting up a direct connection for two.</p>'+textBtn('leave','Cancel'),{lock:true})
+}
+function connect(code){
+  if(room)return
+  try{
+    room=new Room(code,(kind,msg)=>{
+      if(kind==='waiting'){roomButtons();roomDialog()}
+      if(kind==='connected'){
+        roomButtons();fx('gem')
+        if(active)return
+        if(selected&&room.host)openGame(selected,false,true)
+        else roomDialog()
+      }
+      if(kind==='error'||kind==='left'){
+        invited=false;request=null
+        if(active?.mode==='online')stopGame(false)
+        if(kind==='error')room=null
+        roomButtons()
+        if(!active)show(heading(kind==='left'?'Friend disconnected':'Room unavailable')+
+          '<p>'+safe(msg)+'</p>'+(kind==='left'?btn('room','Show invite','Users','primary'):row(btn('join','Join again','LogIn'),btn('host','New room','Plus','primary')))+textBtn('close','Back to arcade'))
+      }
+    },receive)
+    roomButtons();roomDialog()
+  }catch{room=null;roomButtons();show(heading('Room unavailable')+'<p>This browser couldn’t open a direct connection. Try a browser with WebRTC enabled.</p>')}
+}
+function leave(){
+  room?.close();room=null;selected=null;invited=false;request=null
+  roomButtons();hide()
+}
+async function copyInvite(code){
+  if(!room)return
+  const value=code?room.code:room.url
+  try{
+    await navigator.clipboard.writeText(value)
+    const b=sheet.querySelector('[data-action="'+(code?'copy-code':'copy')+'"]')
+    if(b)b.innerHTML=icon('Check')+(code?room.code:'Invite link copied')
+  }catch{
+    const el=document.createElement('input');el.className='field';el.value=value;el.readOnly=true
+    sheet.querySelector('.panel').append(el);el.select()
+  }
+}
+function offer(){
+  if(!room?.connected)return
+  invited=false
+  request=selected
+  deal=crypto.getRandomValues(new Uint32Array(2)).join('-')
+  send({type:'invite',game:selected,venue,deal})
+  show(heading('Waiting for your friend')+'<p>You picked <strong>'+games.get(selected).meta.title+'</strong>. You’ll both start when they’re ready.</p>'+btn('cancel','Cancel','X'),{cover:selected,lock:true})
+}
+function accept(){
+  if(!invited||!room?.connected)return
+  invited=false
+  if(room.host)hostStart(selected)
+  else{
+    request=selected
+    send({type:'accept',game:selected,deal})
+    show(heading('Starting…')+'<p>Waiting for the host.</p>'+textBtn('cancel','Cancel'),{lock:true})
+  }
+}
+function randomSeed(){
+  let n=crypto.getRandomValues(new Uint32Array(1))[0]
+  if(selected!=='alibi')return n
+  // Prefer unsolved files at the chosen location. Only the host picks a seed.
+  const solved=profile.solved||[]
+  const pool=venues.filter((_,i)=>venue<0||i===venue).flatMap(v=>v.cases)
+  const fresh=pool.some(f=>!solved.includes(f.title))
+  for(let i=0;i<150;i++){
+    if(venue>=0)n=Math.floor((n>>>1)/6)*6+venue
+    const sample=games.get('alibi').create(n,false)
+    const file=games.get('alibi').facts(sample).file.title
+    if(fresh?!solved.includes(file):file!==profile.lastCase)break
+    n=crypto.getRandomValues(new Uint32Array(1))[0]
+  }
+  return n
+}
+function hostStart(id){
+  const seed=randomSeed()
+  send({type:'start',game:id,seed,deal})
+  startGame(id,'online',seed)
+}
+function receive(m){
+  if(!room?.connected)return
+  switch(m.type){
+    case 'invite':
+      if(typeof m.deal!=='string'||m.deal.length>24)return
+      if(active&&!finished&&guest())engine?.flush?.()
+      if(!games.has(m.game)||active&&!finished||room.host&&request){send({type:'decline',deal:m.deal});return}
+      if(active)stopGame(false)
+      deal=m.deal
+      venue=Number.isInteger(m.venue)&&venues[m.venue]?m.venue:-1
+      request=null;openGame(m.game,true);return
+    case 'accept':
+      if(room.host&&request&&m.game===request&&m.deal===deal)hostStart(request)
+      return
+    case 'start':
+      if(guest()&&m.deal===deal&&m.game===request&&games.has(request)&&Number.isInteger(m.seed))startGame(m.game,'online',m.seed>>>0)
+      return
+    case 'decline':
+      if(!deal||deal!==m.deal)return
+      if(active?.mode==='online'&&room.host){stopGame(false);toast('Your friend cancelled the game.');return}
+      if(request||invited){request=null;invited=false;hide();toast('Pick another game together.')}
+      return
+    case 'stop':
+      if(active?.mode==='online'){stopGame(false);toast('Your friend returned to the arcade.')}
+      return
+    case 'pause':
+      if(active?.mode==='online'&&!finished)pause(!!m.value,false)
+      return
+    default:
+      if(active?.mode==='online')engine?.receive(m)
+  }
+}
+function startGame(id,mode,seed=randomSeed()){
+  if(active)stopGame(false)
+  selected=id;request=null;invited=false;hide();finished=false;paused=false
+  const game=games.get(id)
+  const bonus=id==='deepcut'
+  if(id==='alibi')loadRoom(venues[seed%6].id)
+  const me=mode==='online'&&guest()?1:0
+  active={id,mode,me,seed}
+  if(mode!=='online')deal=null
+  noteGame(id,mode)
+  $('#home').inert=true
+  stage.hidden=false
+  stage.getAnimations().forEach(a=>a.cancel())
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    stage.animate([{opacity:.15,transform:'perspective(1600px) translateZ(-200px) rotateY(8deg)'},{opacity:1,transform:'none'}],{duration:410,easing:'cubic-bezier(.15,.68,.2,1)'})
+  $('#game').hidden=bonus;$('#score').hidden=bonus;$('#bonus').hidden=!bonus
+  $('#screen').classList.toggle('trivia',bonus)
+  $('#points').textContent='0'
+  $('#score span').textContent=mode==='solo'?'SCORE':'TEAM'
+  $('#fps').hidden=!profile.showFPS||bonus
+  $('#touch').hidden=bonus||mode==='local'
+  engine=(bonus?game.runTrivia:runArcade)({game,mode,seed,me,send:m=>{if(mode==='online')send(m)},finish,fx,
+    root:$('#bonus'),canvas:$('#game'),touch:$('#touch'),scoreEl:$('#points'),fpsEl:$('#fps')})
+  if(!bonus)$('#game').focus({preventScroll:true})
+}
+function stopGame(tell=true){
+  if(tell&&active?.mode==='online')send({type:'stop'})
+  engine?.destroy();engine=null;active=null;paused=false;finished=false;invited=false;selected=null;request=null;deal=null
+  stage.hidden=true;$('#home').inert=false
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+  hide();render()
+}
+function finish(score,end){
+  if(finished||!active)return
+  finished=true
+  const m=games.get(active.id).meta
+  if(m.id==='alibi'&&end.win){
+    const title=games.get(m.id).facts(engine.state).file.title
+    profile.lastCase=title
+    profile.solved=[...new Set([...(profile.solved||[]),title])]
+  }
+  const outcome=record(m,score,end)
+  fx(end.win?'win':'bell',end.win?1:.56)
+  show(`<div class="kicker">${icon(end.win?'Trophy':'Star')}${safe(m.title)}</div>
+    ${heading(safe(end.title))}<p>${safe(end.detail)}</p>
+    <div class="quick"><span class="best">${icon('Trophy')} ${number(score)} points</span>
+    <span>${outcome.record?'New best!':'Best '+number(outcome.best)}</span></div>
+    <p class="fine">${!outcome.saved?'Browser storage unavailable. This result could not be saved.':score>=m.target?'★ Medal earned':'Medal at '+number(m.target)+' points'}</p>`+
+    btn('again','Play again','RotateCcw','primary')+btn('exit','Back to arcade','House'),{lock:true})
+}
+function pause(on,tell=true){
+  if(!active||finished||paused===on)return
+  paused=on;engine?.pause(on)
+  if(active.mode==='online'&&tell)send({type:'pause',value:on})
+  if(!on){hide();return}
+  const m=games.get(active.id).meta
+  show(heading('Paused')+`<p>${m.goal}</p><div class="instructions"><p>${m.controls}</p>
+    ${active.mode==='local'&&active.id!=='deepcut'?'<small>Player 2 uses arrows, Enter and /.</small>':active.id==='deepcut'?'':helpKeys}</div>`+
+    btn('resume','Resume','Play','primary')+row(btn('mute',profile.muted?'Sound off':'Sound on',profile.muted?'VolumeX':'Volume2','soundlabel secondary'),
+    active.id==='deepcut'?'':btn('fps',profile.showFPS?'Hide FPS':'Show FPS','Zap'))+
+    textBtn('exit','Back to arcade'),{lock:true})
+}
+function fullscreen(){
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+  else document.documentElement.requestFullscreen?.().catch(()=>toast('Fullscreen is unavailable.'))
+}
+const actions={
+  host(){selected=null;connect()},join(){selected=null;joinForm()},
+  connect(){
+    const code=roomCode($('#roomcode').value)
+    if(code)connect(code)
+    else{$('#warning').hidden=false;$('#warning').textContent='Enter the seven characters of your room code.'}
+  },
+  room:roomDialog,leave,copy:()=>copyInvite(false),'copy-code':()=>copyInvite(true),close:hide,
+  together:()=>room?roomDialog():connect(),back:()=>openGame(selected,false,true),
+  solo:()=>startGame(selected,'solo'),local:()=>selected==='deepcut'?startGame(selected,'local'):localGuide(),'local-go':()=>startGame(selected,'local'),
+  invite:offer,accept,cancel(){send({type:'decline',deal});request=null;invited=false;deal=null;hide()},
+  again(){
+    const {id,mode}=active
+    if(mode==='online'){stopGame(false);selected=id;offer()}
+    else startGame(id,mode)
+  },
+  exit:()=>stopGame(),resume:()=>pause(false),
+  mute(){toggleSound();$('.soundlabel').innerHTML=icon(profile.muted?'VolumeX':'Volume2')+(profile.muted?'Sound off':'Sound on')},
+  fps(){profile.showFPS=!profile.showFPS;save();$('#fps').hidden=!profile.showFPS;sheet.querySelector('[data-action=fps]').innerHTML=icon('Zap')+(profile.showFPS?'Hide FPS':'Show FPS')}
+}
+initIcons();initLibrary(openGame);roomButtons();sound()
+// The opening cabinet already shows this game. Prepare its cast while the
+// player browses so complex paint operations stay off the first game frame.
+if(!location.hash.startsWith('#room=')&&!navigator.connection?.saveData){
+  const warm=()=>{if(!active)loadRoom('manor')}
+  if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1800})
+  else setTimeout(warm,800)
+}
+document.addEventListener('pointerdown',unlock,{passive:true})
+document.addEventListener('keydown',e=>{
+  unlock()
+  if(e.key==='Enter'&&e.target.id==='roomcode'){e.preventDefault();actions.connect();return}
+  if(!active||e.repeat)return
+  if(e.key==='Escape'&&!modal.open){e.preventDefault();pause(true)}
+  if(e.code==='KeyF'&&!e.ctrlKey&&!e.metaKey&&active.id!=='deepcut'&&!modal.open)fullscreen()
+})
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-action]')
+  if(b&&['solo','local-go','invite','accept','again'].includes(b.dataset.action))immersive()
+  if(b)actions[b.dataset.action]?.()
+})
+$('.sound').onclick=toggleSound
+$('#pause').onclick=()=>pause(true)
+$('#expand').onclick=fullscreen
+$('#help').onclick=()=>show(heading('Playing together')+
+  '<p><strong>Online</strong> &nbsp;Create a room, share the link and pick a game. Both players need to keep Tandem open.</p><p><strong>One keyboard</strong> &nbsp;Use WASD, Space and Shift for the first player. Your partner uses the arrow keys, Enter and slash.</p><p><strong>Solo</strong> &nbsp;Play on your own with a helper or a challenge tuned for one.</p><div class="instructions">'+helpKeys+'<small>Press Esc to pause or F for fullscreen. On touchscreens turn sideways for more space.</small></div><p class="fine">Progress and favorites stay on this browser. There are no accounts or ads.</p>'+btn('close','Got it','Check','primary'))
+modal.oncancel=e=>{e.preventDefault();if(paused)pause(false);else if(!locked)hide()}
+modal.onclick=e=>{if(e.target===modal&&!locked&&e.target===document.elementFromPoint(e.clientX,e.clientY))hide()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!finished)pause(true)})
+window.addEventListener('pagehide',()=>room?.close())
+window.addEventListener('pageshow',e=>{
+  if(e.persisted&&room){
+    if(active?.mode==='online')stopGame(false)
+    leave()
+    toast('Room closed while you were away. You can reconnect now.')
+  }
+})
+if(location.hash.startsWith('#room=')){
+  const code=roomCode(location.hash)
+  history.replaceState(null,'',location.pathname+location.search)
+  joinForm(code)
+}
+if(import.meta.env.DEV)window.tandem=()=>({active,paused,finished,state:engine?.state,room:room?.phase,games:[...games.keys()]})

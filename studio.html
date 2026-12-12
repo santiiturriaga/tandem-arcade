@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<title>Tandem visual studio</title>
+<style>*{box-sizing:border-box}html,body{margin:0;background:#111}#stage{position:relative;width:1280px;height:720px}canvas{width:100%;height:100%;position:absolute;top:0;left:0}</style>
+<div id="stage"><canvas id="layer"></canvas><canvas id="hud" width="1280" height="720"></canvas></div>
+<script type="module">
+import '@fontsource/outfit/latin-800.css'
+import '@fontsource/outfit/latin-600.css'
+import * as T from 'three'
+import {unpack} from './lib/input.js'
+const q=new URLSearchParams(location.search)
+const id=q.get('g')
+if(!/^[a-z]+$/.test(id))throw new Error('Supply a game id via ?g=')
+const game=await import('./games/'+id+'.js')
+const mod=await import('./scenes/'+id+'.js')
+const s=game.create(Number(q.get('seed')||327),q.has('solo'))
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('#layer'),antialias:true,alpha:false,preserveDrawingBuffer:true})
+const scale=Number(q.get('scale')||1)
+renderer.setSize(1280*scale,720*scale,false)
+const hud=document.querySelector('#hud')
+hud.width=1280*scale;hud.height=720*scale
+const c=hud.getContext('2d')
+const view={cover:false,time:0,local:!s.solo,me:0}
+const scene=mod.createScene(T,renderer,s)
+const next=(a=0,b=0)=>game.update(s,[unpack(a),unpack(b)],1/120,()=>{})
+const paint=()=>{
+ c.save();c.setTransform(scale,0,0,scale,0,0);c.clearRect(0,0,1280,720)
+ view.time=s.t;scene.draw(s,view,c);c.restore()
+}
+const tick=q.has('t')?+q.get('t'):2
+for(let n=0;n<Math.round(tick*120)&&!s.end;n++){
+ let a=0,b=0
+ if(!q.has('idle')){
+   if(id==='skyline'){a=n===161||n===226?80:0;b=n===190||n===251?82:2}
+   if(id==='bulwark'){a=(n<20?6:n<96?4:n<136?10:n<157?8:0)|(n===0||n===95?80:0);b=(n<89?4:n<141?10:n<150?8:0)|(n===0||n===88?80:0)}
+   if(id==='gold'){if(n===220)a=80;if(n===188)b=80}
+   if(id==='drift'&&n===60)a=b=160
+   if(id==='frost'){a=n<35?1:n>=68&&n<94?4:0;b=n<35?2:n>=68&&n<94?8:0}
+   if(id==='undertow'){
+     a=(n<90?2:0)|(n<170?8:0)|(n===338?80:0)
+     b=(n<132?2:n<210?1:0)|(n<114?8:0)|(n===310?80:0)
+   }
+   if(id==='starhold'){a=16|(n===892?160:0);b=16}
+ }
+ next(a,b)
+}
+await document.fonts.ready
+paint()
+window.demo={s,renderer,scene,next,paint,game,view,c}
+window.shot=()=>{
+ const target=document.createElement('canvas')
+ target.width=hud.width;target.height=hud.height
+ const ctx=target.getContext('2d')
+ ctx.drawImage(renderer.domElement,0,0)
+ ctx.drawImage(hud,0,0)
+ return target.toDataURL('image/webp',.93)
+}
+window.shotReady=true
+if(q.has('animate')){
+ let then=performance.now(),acc=0
+ const run=t=>{acc+=Math.max(0,Math.min(.1,(t-then)/1000));then=t;while(acc>=1/120&&!s.end){next();acc-=1/120};paint();requestAnimationFrame(run)}
+ requestAnimationFrame(run)
+}
+</script></html>

@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.webp binary
+*.jpg binary
+*.png binary
+*.woff binary
+*.woff2 binary
+docs/files/*.js -text
+docs/files/*.css -text
