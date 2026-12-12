@@ -2,7 +2,7 @@ export const meta={
   id:'volley',title:'Sunset Volley',genre:'Sports',color:'#ff905d',
   goal:'Land the ball on the crabs’ sand. First team to seven wins.',
   controls:'Move with A/D. Dig automatically. Space jumps to spike. Hold Shift to set.',
-  tip:'Hold Shift to set. Your partner can jump when the ring turns gold for a faster spike. Steer left to aim short.',
+  tip:'Set, then jump on gold. Spike into the marked sand for +65. Steer left for a short spike or release to aim deep.',
   target:950
 }
 
@@ -15,7 +15,8 @@ function actor(x){return {x,y:SAND,vx:0,vy:0,hit:0,jump:false,step:0,sand:0}}
 export function create(seed,solo) {
   return {seed,solo,t:0,score:0,points:[0,0],p:[actor(180),actor(456),actor(817),actor(1100)],
     ball:{x:1100,y:461,vx:0,vy:0,rot:0},wait:1.5,serve:3,landing:0,rally:0,best:0,
-    side:0,set:-1,catcher:0,ready:0,aim:0,last:-1,burst:0,bx:0,by:0,shot:0,combo:false,perfect:false,aces:0}
+    side:0,set:-1,catcher:0,ready:0,aim:0,last:-1,burst:0,bx:0,by:0,shot:0,combo:false,perfect:false,aces:0,
+    short:!!(seed&1),bullseye:false,targets:0}
 }
 
 // Predict the descending intercept at head height, including when a jump
@@ -66,6 +67,8 @@ function toss(s) {
 }
 function start(s,fx) {
   const b=s.ball, crab=s.serve>1
+  if(s.points[0]+s.points[1])s.short=!s.short
+  s.bullseye=false
   Object.assign(b,toss(s))
   s.rally=0;s.last=s.serve;s.set=-1;s.combo=false;s.perfect=false
   send(s,crab?(s.points[0]+s.points[1]?82+rand(s)*450:176):877+rand(s)*260,131,crab?0:1)
@@ -129,6 +132,10 @@ function volley(s,i,input,fx) {
 
 function point(s,fx) {
   const side=s.ball.x<640?1:0
+  if(!side&&s.shot&&Math.abs(s.ball.x-(s.short?922:1246))<58){
+    s.bullseye=true;s.targets++;s.score+=65
+    fx('gem',1.78,.78)
+  }
   s.points[side]++;s.wait=1.66;s.shot=0;s.set=-1
   s.bx=s.ball.x;s.by=FLOOR;s.burst=.37;s.ball.y=FLOOR
   s.serve=side?3:0
@@ -136,7 +143,7 @@ function point(s,fx) {
   else fx('hit',.81)
   if(s.points[side]>=7) {
     s.end={win:!side,title:side?'Crabs take the cup':'Beach champions!',
-      detail:`Final score ${s.points[0]}–${s.points[1]}   •   ${s.best} hits in the longest rally   •   ${s.aces} perfect spikes`}
+      detail:`Final score ${s.points[0]}–${s.points[1]}   •   Best rally ${s.best}   •   ${s.aces} perfect spikes   •   ${s.targets} targets`}
   }
 }
 
@@ -430,6 +437,19 @@ export function spikeMessage(s){
   return ''
 }
 export function volleyEffects(c,s){
+  if(!s.wait||s.bullseye){
+    const x=s.short?922:1246,y=605,u=Math.min(x,1197),f=s.bullseye?1-s.wait/1.66:0
+    oval(c,x,y,59,12,'#954335b3')
+    oval(c,x,y,56,10,'#ffdd56')
+    oval(c,x,y,37,7,'#df5136')
+    oval(c,x,y,18,4,'#fffcc3')
+    box(c,u-74,622,148,28,'#402446ed',14)
+    txt(c,s.bullseye?'ON TARGET  +65':s.short?'SHORT  +65':'DEEP  +65',u,636,15,'#ffed8e')
+    for(let j=0;j<9;j++){
+      const k=(s.t*.9+j*.381)%1
+      star(c,x+Math.sin(j*5)*(45+f*85),y-(s.bullseye?135:36)*k,Math.sin(PI*k)*(s.bullseye?10:5),'#fffdae')
+    }
+  }
   if(s.wait)return
   const b=s.ball
   c.save()

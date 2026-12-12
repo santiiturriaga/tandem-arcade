@@ -4,7 +4,7 @@ export const meta={
   id:'frost',title:'Thin Ice',genre:'Puzzle',color:'#87ddff',
   goal:'Bring ten chicks to the igloo across two ice fields before nightfall.',
   controls:'Hop with WASD. Tap Space and a direction to leap two tiles. Shift refreezes the ice and scares off the orca.',
-  tip:'Lead up to two chicks each. Deliver together to recharge both freezes. Freeze an orca targeting your partner for a rescue bonus.',
+  tip:'Lead up to two chicks each. Gold fish add 2s. Deliver together to recharge both freezes or freeze an orca to save your partner.',
   target:1850
 }
 const {cos,sin,floor,min,max,abs}=Math
@@ -25,6 +25,13 @@ function field(s) {
     const k=open.splice(floor(rand(s)*open.length),1)[0]
     s.floes[k]=j<s.stage+2?-1:1
   }
+  // One detour on either side. Keep the layout and the orca's RNG unchanged.
+  s.fish=[]
+  for(const side of [-1,1]){
+    const tiles=s.floes.flatMap((f,i)=>f===1&&(i%7-3)*side>0?[i]:[])
+    if(tiles.length)s.fish.push(tiles[s.seed%tiles.length])
+  }
+  s.snack=0
   s.sun=0;s.origin=home
   s.save=0;s.paired=0
   s.attack=-1
@@ -63,6 +70,12 @@ function buddy(s,p){
   return {x:abs(d)===1?d:0,y:abs(d)===7?d/7:0,ap:move.leap}
 }
 function arrival(s,p,i,fx) {
+  const fish=s.fish.indexOf(p.pos)
+  if(fish>=0){
+    s.fish.splice(fish,1);s.snack=1.5;s.left+=2;s.score+=35
+    s.events.push({t:s.t,pos:p.pos,points:35,i})
+    fx('gem',1.82,.65)
+  }
   const j=s.chicks.indexOf(p.pos)
   if(j>=0&&p.bag.length<2){
     p.bag.push(s.chicks.splice(j,1)[0])
@@ -151,7 +164,7 @@ export function update(s,inputs,dt,fx) {
   s.t+=dt
   if(s.end)return
   s.events=s.events.filter(e=>s.t-e.t<1.02)
-  s.paired=max(0,s.paired-dt);s.save=max(0,s.save-dt)
+  s.paired=max(0,s.paired-dt);s.save=max(0,s.save-dt);s.snack=max(0,s.snack-dt)
   if(s.exit){
     if(s.t>=s.exit){
       if(s.stage===2){
@@ -339,11 +352,26 @@ export function fieldMessage(s){
   if(s.warn)return 'Orca!   Hop away or freeze'
   if(s.save)return 'Partner saved!   +60'
   if(s.paired)return 'Home together!   Freezes recharged'
+  if(s.snack)return 'Golden fish!   +2s'
   if(s.sun)return 'Frozen   •   '+s.sun.toFixed(1)+'s'
   return s.t<7?'Hop to a chick and lead it home':''
 }
 export function iceEffects(c,s,xy){
   c.save()
+  for(const tile of s.fish){
+    if(!solid(s,tile))continue
+    const [x,y]=xy(tile),phase=s.t*4+tile
+    egg(c,x,y,24,8,'#15619d52')
+    at(c,x,y-26+4*sin(phase),1,.14*cos(phase))
+    if(tile%7>3)c.scale(-1,1)
+    glow(c,0,0,43,'#ffdb4688')
+    drawPath(c,'M-8 0 L-26 -11 Q-22 0 -26 11 Z','#ff9232',navy,2.5)
+    egg(c,3,0,18,11,'#ffba27',0,navy,2.5)
+    egg(c,3,4,13,5,'#fff39a')
+    circle(c,11,-2,3,navy)
+    star(c,-8,-10,6+2*sin(phase));star(c,24,6,4)
+    c.restore()
+  }
   for(const [i,p] of s.p.entries()){
     if(!p.wait&&!p.bag.length)continue
     const [x,y]=xy(p.pos),[u,v]=xy(p.from)

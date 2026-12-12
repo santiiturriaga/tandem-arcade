@@ -4,7 +4,7 @@ export const meta={
   id:'wreck',title:'Wrecking Crew',genre:'Action',color:'#ffb539',target:5600,
   goal:'Smash the bullseyes at three sites before time runs out. Each blue glass block broken costs 5 seconds.',
   controls:'A/D moves the crane. W/S raises or lowers the ball. Space powers a swing toward the center. Hold Shift to brake.',
-  tip:'Take turns hitting bullseyes within two seconds for a team bonus. Knock out lower bricks to bring targets down.'
+  tip:'Take turns hitting bullseyes within two seconds for a team bonus. Keep every glass block intact at a site for four extra seconds.'
 }
 const {abs,sin,cos,min,max,hypot,round,floor,ceil}=Math
 const hook=80,base=320,W=32,H=29,R=17
@@ -21,6 +21,7 @@ function setup(s){
   const heights=[[4,5,6,4,4,6,5,4],[5,6,4,6,6,4,6,5],[6,4,6,5,5,6,4,6]][s.site-1]
   s.balls=[0,1].map(i=>({x:i?492:148,v:0,l:145,a:0,w:0,power:0,cool:0,hits:0,lock:0}))
   s.left=0
+  s.startGlass=s.glass
   s.last=-10
   s.columns=heights.map((height,j)=>{
     const n=min(j,7-j),glass=n===2||n===3||n===1&&s.site>1
@@ -155,6 +156,9 @@ export function update(s,inputs,dt,fx){
   if(inputs[0].x||inputs[0].y||inputs[0].a||inputs[0].ap)s.active=true
   for(let i=0;i<2;i++)move(s,s.balls[i],i,s.solo&&i?assist(s,s.balls[i]):inputs[i],dt,fx)
   if(!s.left){
+    if(s.glass===s.startGlass){
+      s.clock+=4;s.score+=100
+    }
     s.score+=150
     s.rest=1.1
     fx('win',1+s.site*.08,.48)
@@ -660,7 +664,9 @@ function hud(c,s){
   }
   if(s.rest){
     rect(c,460,307,360,80,ink,10)
-    label(c,'SITE '+s.site+' CLEARED!',640,348,32,gold)
+    const clean=s.glass===s.startGlass
+    label(c,'SITE '+s.site+' CLEARED!',640,clean?334:348,32,gold)
+    if(clean)label(c,'GLASS INTACT   +100   +4s',640,368,18,'#88faff')
   }
 }
 export function draw(c,s,view){

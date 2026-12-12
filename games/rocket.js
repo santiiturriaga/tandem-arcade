@@ -3,7 +3,7 @@ export const meta={
   id:'rocket',title:'Pocket Racers',genre:'Sports',color:'#ffbc53',
   goal:'Beat the rivals’ combined time over four laps of Red Rock Circuit.',
   controls:'Auto-accelerate. Steer left or right from the driver’s seat. Hold Space through a turn to drift. Shift boosts.',
-  tip:'Follow your partner closely to charge both tanks. Steer toward the inside curb to keep your speed.',
+  tip:'Follow your partner closely to charge both tanks. Stay off the sand for a full lap to earn 20 boost and 50 points.',
   target:3800
 }
 const colors=['#5ff5ff','#ff819b','#ffe352','#9cff66']
@@ -52,7 +52,7 @@ export function at(tr,d,lane=0){
 }
 function racer(i){
   return {d:-Math.floor(i/2)*51,lane:i%2?22:-22,side:0,speed:0,turn:0,look:0,tank:i<2?48:0,
-    drift:0,boost:0,draft:0,wall:0,lap:0,finish:0,skid:[],glint:0}
+    drift:0,boost:0,draft:0,wall:0,lap:0,finish:0,skid:[],glint:0,clean:true,cleanLap:false}
 }
 export function create(seed,solo){
   return {seed,solo,t:0,score:0,go:2.6,cars:[0,1,2,3].map(racer),draft:0,
@@ -66,6 +66,7 @@ function drive(tr,p,i){
 }
 function notice(s,msg){s.shout=msg;s.banner=1.15}
 function step(s,tr,p,i,input,dt,fx){
+  p.glint=Math.max(0,p.glint-dt)
   if(p.finish)return
   const human=i<2&&(!s.solo||!i)
   const u=human?input:drive(tr,p,i)
@@ -73,7 +74,6 @@ function step(s,tr,p,i,input,dt,fx){
   p.turn=turn;p.look=at(tr,p.d+60).turn
   const drift=u.a&&steep>.21&&steer*turn>.08
   p.drift=drift?Math.min(1,p.drift+dt*4.5):Math.max(0,p.drift-dt*5)
-  p.glint=Math.max(0,p.glint-dt)
   p.boost=Math.max(0,p.boost-dt)
   const other=s.cars[1-i]
   if(i<2){
@@ -98,6 +98,7 @@ function step(s,tr,p,i,input,dt,fx){
   p.side+=dt*(slide-p.side*(drift?5.2:7.1))
   p.lane+=p.side*dt
   p.wall=Math.max(0,p.wall-dt)
+  if(onSand||Math.abs(p.lane)>41)p.clean=false
   if(Math.abs(p.lane)>49){
     p.lane=Math.sign(p.lane)*49
     p.side=-p.side*.23
@@ -114,7 +115,10 @@ function step(s,tr,p,i,input,dt,fx){
   if(p.d>=(p.lap+1)*tr.len){
     p.lap++;p.glint=1.1
     if(i<2){
-      s.score+=400
+      p.cleanLap=p.clean
+      if(p.cleanLap)p.tank=Math.min(100,p.tank+20)
+      s.score+=p.cleanLap?450:400
+      p.clean=true
       fx('bell',i===1?1.5:1.18,.68)
       notice(s,(i?'P2':'P1')+(p.lap===LAPS?'  ·  FINISHED':'  ·  LAP '+(p.lap+1)))
     }
@@ -419,7 +423,7 @@ function hud(c,s){
     label(c,s.solo&&i?'CPU':'P'+(i+1),x+33,679,19,colors[i])
     label(c,p.finish?clock(p.finish):'LAP '+Math.min(p.lap+1,LAPS)+'/4',x+106,679,17)
     for(let j=0;j<10;j++)rect(c,x+166+j*13,675,10,13,p.tank>=10*(j+1)?colors[i]:'#535467',2)
-    const text=p.finish?'FINISHED':p.boost?'BOOST':p.wall?'CURB':p.drift>.1?'DRIFT':p.draft>.5?'DRAFT':p.tank>=40?'READY':'CHARGE'
+    const text=p.glint&&p.cleanLap?'CLEAN!':p.finish?'FINISHED':p.boost?'BOOST':p.wall?'CURB':p.drift>.1?'DRIFT':p.draft>.5?'DRAFT':p.tank>=40?'READY':'CHARGE'
     label(c,text,x+342,680,15,colors[i])
     if(!p.finish&&Math.abs(p.look)>.32){
       const v=Math.sign(p.look),xx=x+419

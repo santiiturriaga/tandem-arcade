@@ -4,6 +4,7 @@ import {names,roles,tag,testimony,detail,exhibit,facts,evidence,nearest,ready,st
 import {colors,player,pairName} from './group.js'
 import {distance,paired,nextLead,zone,followUps,waitingForHelp} from './floor.js'
 import {dossier} from './dossier.js'
+import {returnsResult} from './returns.js'
 import {clamp,glow,rect,circle,line,TAU} from '../lib/kit.js'
 
 const cream='#fff1d6',brass='#fac678',ice='#70f4ef',warm='#ffb16b',ink='#0e1119',faint='#bbbfcb',red='#ff857b'
@@ -111,6 +112,11 @@ export function paintView(c,s,view,i,w,project){
     title(c,area,28,63,27)
     txt(c,s.talk.filter(Boolean).length+'/'+s.cast.length+' guests     '+s.found.filter(Boolean).length+'/'+s.found.length+' clues',1108,37,18,cream,'right')
   }
+  if(s.talk.every(Boolean)&&!followUps(s)){
+    const n=s.desk.returned
+    const msg=n===3?'✓ Lost & Found  3/3':secondary+'   Lost & Found  '+n+'/3'
+    pill(c,msg,split?511:1007,67,n===3?ice:brass)
+  }
   for(const q of [...s.targets,...markers(s.p[i])]){
     if(upstairs(q.z)!==upstairs(s.p[i].z))continue
     const d=distance(p,q)
@@ -205,7 +211,8 @@ function briefing(c,s){
   wrap(c,file.cause,136,Math.max(y+20,404),534,18,faint)
   txt(c,s.cast.length+' guests. '+s.found.length+' clues. One alibi to disprove.',136,510,19,cream)
   if(s.panels)txt(c,'Ask '+followUps(s)+' guests for details. Solve tables in pairs. Vote together.',136,542,17,ice)
-  txt(c,'Space    Start investigating',136,s.panels?579:561,19,brass,'left',800)
+  else txt(c,'Optional    Match lost items to guests in your casebook.',136,542,17,ice)
+  txt(c,'Space    Start investigating',136,579,19,brass,'left',800)
 }
 function interview(c,s){
   const solved=s.view==='solved',k=solved?s.killer:s.index
@@ -221,6 +228,7 @@ function interview(c,s){
   }else{
     const y=wrap(c,file.motive,128,565,1014,22,cream,true)
     wrap(c,file.twist,128,y+6,999,17,faint)
+    if(s.desk.returned)txt(c,returnsResult(s),128,673,17,ice)
   }
   txt(c,solved?'Space    Close the case':'Space    Continue',1150,673,17,color,'right')
 }

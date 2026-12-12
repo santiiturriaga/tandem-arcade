@@ -4,7 +4,7 @@ export const meta={
   id:'bloom',title:'Bloom Buddies',genre:'Party',color:'#a3eb75',
   goal:'Grow 22 flowers before the greenhouse closes in 60 seconds.',
   controls:'Move with WASD. Hold Space near soil to plant or water. Tap Shift to catch nearby beetles.',
-  tip:'Water each other’s sprouts for extra points. In solo, plant seeds and your buddy will water them.',
+  tip:'Grow flowers side by side for a bouquet bonus. In solo, plant seeds and your buddy will water them.',
   target:3000
 }
 const {cos,sin,hypot,abs,max,min,floor}=Math
@@ -17,7 +17,7 @@ export function create(seed,solo) {
     frogs:[0,1].map(i=>({x:i?863:331,y:i?463:399,dir:-1,step:0,walk:0,work:-1,focus:i?6:0,tongue:0,cd:0,u:0,v:0}))}
   for(let i=0;i<8;i++) {
     const ready=i===1||i===6
-    s.beds.push({x:240+266*(i%4),y:i<4?326:537,stage:ready?2:0,crop:floor(rand(s)*5),wait:0,prog:0,by:-1,duet:false})
+    s.beds.push({x:240+266*(i%4),y:i<4?326:537,stage:ready?2:0,crop:floor(rand(s)*5),wait:0,prog:0,by:-1,duet:false,paired:false})
   }
   return s
 }
@@ -99,14 +99,16 @@ function grow(s,b,dt,fx) {
   }else if(b.stage===3) {
     b.stage=4
     b.wait=3.9
-    const points=b.duet?135:100
+    const mate=s.beds.find(q=>q!==b&&q.stage===4&&!q.paired&&gap(q,b)<=266)
+    if(mate)b.paired=mate.paired=true
+    const points=(b.duet?135:100)+(mate?45:0)
     s.score+=points
     s.n++
     if(b.duet)s.team++
-    s.bursts.push({x:b.x,y:b.y-69,t:s.t,points})
+    s.bursts.push({x:b.x,y:b.y-69,t:s.t,points,bouquet:!!mate,fromX:mate?.x,fromY:mate?.y})
     fx('gem',1+b.crop*.11,.66)
   }else {
-    b.stage=0;b.by=-1;b.duet=false;b.crop=(b.crop+1+floor(rand(s)*4))%5
+    b.stage=0;b.by=-1;b.duet=false;b.paired=false;b.crop=(b.crop+1+floor(rand(s)*4))%5
   }
 }
 function pests(s,dt,fx) {
@@ -451,7 +453,12 @@ function hud(c,s,view) {
       const r=22+64*(1-(1-a)**3)
       oval(c,e.x+cos(i*4)*r,e.y+sin(i*4)*r+a*a*50,3.5,7,i%2?'#fff0b5':'#ffad79',i+a*8)
     }
-    const msg=e.points?(e.points===135?'TEAM  ':'')+'+'+e.points:'Nibbled!'
+    if(e.bouquet)for(let j=0;j<7;j++){
+      const f=clamp(a*1.8-j*.076,0,1)
+      const x=mix(e.fromX,e.x,f),y=mix(e.fromY-69,e.y,f)-54*sin(f*Math.PI)
+      oval(c,x,y,3,7,j%2?'#fff1a7':'#ff9890',j+6*f)
+    }
+    const msg=e.points?(e.bouquet?'BOUQUET  ':e.points===135?'TEAM  ':'')+'+'+e.points:'Nibbled!'
     const w=msg.length*11+22
     rect(c,e.x-w/2,e.y-64-43*a,w,29,ink,14)
     label(c,msg,e.x,e.y-49-43*a,17,e.points?'#ffef94':'#ffac9a')

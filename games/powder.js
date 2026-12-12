@@ -4,7 +4,7 @@ export const meta = {
   id:'powder',title:'Powder Rush',genre:'Sports',color:'#63c6ff',
   goal:'Outrun the avalanche through 30 downhill sections.',
   controls:'Steer left or right. Space jumps over rocks. Hold Shift in the air to spin.',
-  tip:'Match your gate color to gain ground. Spin off ramps and steer through your ring. A pair earns another 2 m.',
+  tip:'Carve through both gate centers to build a precision streak. Spin off ramps and steer through both rings for another 2 m.',
   target:5000
 }
 
@@ -29,7 +29,7 @@ function rider(i) {
 }
 export function create(seed,solo) {
   return {seed,solo,t:0,score:0,d:0,p:[rider(0),rider(1)],gap:84,duos:0,spins:0,
-    row:1,bonus:0,call:'',pair:0,turbo:0,shake:0,rings:0}
+    row:1,bonus:0,call:'',pair:0,turbo:0,shake:0,rings:0,precision:0}
 }
 function ping(p,text) { p.flash=.92; p.text=text }
 function combo(s,str,gap,points,fx) {
@@ -83,7 +83,7 @@ function steer(s,p,u,i,dt,fx) {
   }
 }
 function cross(s,m,fx) {
-  let hits=0
+  let hits=0,centers=0
   for(let i=0;i<2;i++) {
     const p=s.p[i]
     // Gates belong to one rider. Both ramps and both rocks occupy the slope.
@@ -92,7 +92,8 @@ function cross(s,m,fx) {
       if(delta<.235) {
         p.streak++;hits++
         s.score+=70;s.gap+=1
-        ping(p,'+70')
+        if(delta<.085){centers++;p.spark=s.t}
+        ping(p,delta<.085?'CENTER  +70':'+70')
         fx('gem',1.1+i*.28,.58)
       } else {
         p.streak=0;s.gap-=8
@@ -114,9 +115,11 @@ function cross(s,m,fx) {
       if(p.h>29)ping(p,'Clear!  +70')
     }
   }
+  if(!m.kind)s.precision=centers===2?Math.min(3,s.precision+1):0
   if(!m.kind && hits===2) {
     s.duos++
-    combo(s,'TWIN GATES  +70',5,70,fx)
+    const points=70+30*s.precision
+    combo(s,s.precision?'BULLSEYE ×'+s.precision+'  +'+points:'TWIN GATES  +70',5,points,fx)
   }
 }
 export function update(s,inputs,dt,fx) {
@@ -450,7 +453,17 @@ export function overlay(c,s) {
   }
   const m=row(s.seed,s.row)
   const air=s.row%4===0&&s.d<s.row-1+ringOffset&&s.p.some(p=>p.ramp)
-  const prompt=s.row>finish?'FINISH':air?'STEER INTO YOUR RING':m.kind===1?'RAMP  ·  HOLD SPIN':m.kind===2?'JUMP OR DODGE':'MATCH YOUR COLORS'
+  if(!m.kind&&!air&&m.n<=finish){
+    // Each pip shows the rider's actual offset from the upcoming gate center.
+    for(const [i,p] of s.p.entries()){
+      const x=i?877:403,y=677,delta=p.x-(i?m.right:m.left)
+      rect(c,x-74,y-13,148,26,ink,13)
+      rect(c,x-47,y-3,94,6,colors[i],3)
+      rect(c,x-17,y-7,34,14,'#ffe180',6)
+      circle(c,x+clamp(delta*200,-64,64),y,8,'white','#11294a',2)
+    }
+  }
+  const prompt=s.row>finish?'FINISH':air?'STEER INTO YOUR RING':m.kind===1?'RAMP  ·  HOLD SPIN':m.kind===2?'JUMP OR DODGE':s.precision?'CENTER STREAK  ×'+s.precision:'AIM FOR BOTH CENTERS'
   rect(c,503,658,274,39,ink,13)
   label(c,prompt,640,678,16,m.kind===1||air?'#ffdd87':'#fff')
   if(s.rings){

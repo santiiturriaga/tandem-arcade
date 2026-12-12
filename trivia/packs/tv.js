@@ -717,4 +717,131 @@ Heidi Gardner
 Marcello Hernández
 James Austin Johnson|JAJ
 `),
+  tv('Name a character from our Avatar: The Last Airbender cartoon lineup. Animals count.', `
+Aang|Avatar Aang
+Zuko|Prince Zuko|Fire Lord Zuko|Blue Spirit
+Katara
+Sokka
+Toph Beifong|Toph|Blind Bandit
+Iroh|Uncle Iroh|General Iroh|Dragon of the West
+Appa
+Momo
+Azula|Princess Azula
+Suki
+Ozai|Fire Lord Ozai|Phoenix King
+Ty Lee
+Mai
+Yue|Princess Yue
+Roku|Avatar Roku
+Kyoshi|Avatar Kyoshi
+Bumi|King Bumi
+Jet
+Zhao|Admiral Zhao|Commander Zhao
+Cabbage Merchant|Cabbage Man|Cabbage Guy
+Hakoda|Chief Hakoda
+Pakku|Master Pakku
+Hama
+Long Feng
+Joo Dee
+Koh|Koh the Face Stealer|Face Stealer
+Guru Pathik|Pathik
+Combustion Man|Sparky Sparky Boom Man
+Piandao|Master Piandao|Sokka’s Master|Swordmaster Piandao
+Jeong Jeong|Deserter
+Ursa|Princess Ursa
+Kya
+Gran Gran|Kanna
+Teo
+The Mechanist|Teo’s Dad
+Foaming Mouth Guy|Foaming at the Mouth Guy
+Smellerbee
+Longshot
+The Duke
+Pipsqueak
+Haru
+The Boulder
+Xin Fu
+Bosco|Bear Bosco
+Hei Bai
+Wan Shi Tong|Library Spirit
+Fang|Roku’s Dragon
+June
+Nyla|June’s Shirshu
+`),
+  tv('Name someone in our SpongeBob SquarePants cast of characters. Pets count.', `
+SpongeBob SquarePants|SpongeBob
+Patrick Star|Patrick
+Squidward Tentacles|Squidward
+Mr. Krabs|Eugene Krabs|Eugene H Krabs|Mister Krabs|Krabs
+Sandy Cheeks|Sandy
+Gary the Snail|Gary|Gary Wilson Jr
+Sheldon J. Plankton|Plankton|Sheldon Plankton|Sheldon
+Mrs. Puff|Miss Puff
+Pearl Krabs|Pearl
+Karen Plankton|Karen|Computer Wife
+Mermaid Man
+Barnacle Boy|Barnacle Man
+Larry the Lobster|Larry
+Flying Dutchman|Dutchman
+Squilliam Fancyson|Squilliam
+Patchy the Pirate|Patchy
+King Neptune|Neptune
+Bubble Bass
+Man Ray
+Dirty Bubble
+Fred|My Leg Guy
+DoodleBob
+Bubble Buddy
+Perch Perkins|Perch
+Potty the Parrot|Potty
+Grandma SquarePants|Grandma|SpongeBob’s Grandma
+Harold SquarePants|SpongeBob’s Dad
+Margaret SquarePants|SpongeBob’s Mom
+Flatts the Flounder|Flatts|Flats
+Old Man Jenkins|Jenkins
+The Hash-Slinging Slasher|Hash Slinging Slasher Guy
+Squilvia
+Mrs. Tentacles|Squidward’s Mom
+Spot|Plankton’s Pet
+Mystery|Mystery the Seahorse
+Kevin the Sea Cucumber|Kevin
+The Alaskan Bull Worm|Bull Worm
+`),
+  tv('Name a Brooklyn Nine-Nine character on our list, from the precinct or beyond.', `
+Jake Peralta|Jake|Peralta|Jacob Peralta
+Raymond Holt|Holt|Ray Holt|Captain Holt|Captain Raymond Holt|Captain Ray Holt
+Amy Santiago|Amy|Santiago
+Rosa Diaz|Rosa|Diaz
+Terry Jeffords|Terry|Jeffords|Sergeant Jeffords|Terrence Jeffords
+Charles Boyle|Charles|Boyle
+Gina Linetti|Gina|Linetti
+Norm Scully|Scully|Norman Scully
+Michael Hitchcock|Hitchcock
+Doug Judy|Pontiac Bandit|Doug
+Cheddar|Cheddar Holt
+Kevin Cozner|Kevin|Dr Kevin Cozner|Professor Cozner
+Adrian Pimento|Pimento|Adrian
+Madeline Wuntch|Wuntch|Deputy Chief Wuntch
+The Vulture|Keith Pembroke|Pembroke
+Trudy Judy|Trudy
+Bill Hummertrout|Bill|Bill the Boyle Lookalike
+Caleb Bankston|Caleb|Caleb the Cannibal
+Sharon Jeffords|Sharon
+Cagney Jeffords|Cagney
+Lacey Jeffords|Lacey
+Ava Jeffords|Ava
+Nikolaj Boyle|Nikolaj|Nikolai
+Genevieve Mirren-Carter|Genevieve
+Roger Peralta|Roger|Jake’s Dad
+Karen Peralta|Karen|Jake’s Mom
+Sophia Perez|Sophia
+Teddy Wells|Teddy|Teddy Ramos
+Marcus|Holt’s Nephew
+Gintars|Gintars Irbe
+Captain Kim|Julie Kim
+Captain Dozerman|Seth Dozerman|Dozerman
+CJ|Captain Stentley|Jason Stentley
+Melanie Hawkins|Hawkins|Lt Hawkins
+Laverne Holt|Judge Holt|Holt’s mother
+`),
 ]

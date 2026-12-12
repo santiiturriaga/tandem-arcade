@@ -4,7 +4,7 @@ export const meta = {
   id:'starhold', title:'Starhold', genre:'Action', color:'#b88aff',
   goal:'Protect the reactor through six waves and destroy the mothership.',
   controls:'WASD to fly. Hold Space for auto-aim. Shift links both ships with a damaging beam.',
-  tip:'Stretch the beam across the reactor to launch a shockwave. Green cells repair its shields.',
+  tip:'Link across the reactor for a shockwave. Two pilots hitting an armored ship within half a second break its armor. Green cells repair shields.',
   target:2450
 }
 
@@ -30,7 +30,7 @@ export function create(seed,solo,size=2) {
   const s={seed,solo,t:0,score:0,w:0,hull:10,hurt:0,heal:0,
     pilots:[pilot(0),pilot(1)],enemies:[],cells:[],sparks:[],link:0,
     waveTime:0,spawn:0,lane:0,n:0,pause:0,kills:0,
-    charge:0,fired:false,pulse:0,novas:0}
+    charge:0,fired:false,pulse:0,novas:0,breaks:0}
   if(!solo && size>2) {
     s.pilots=Array.from({length:size},(_,i)=>{
       const angle=PI+TAU*i/size
@@ -138,6 +138,16 @@ function fly(s,i,input,dt,fx) {
     if (p.gun<=0) {
       p.tx=e.x;p.ty=e.y;p.gun=linked(s,i) ? .14 : s.solo && i ? .35 : dist(p.vx,p.vy)>96 ? .21 : .37;p.shot=.094
       e.h--;e.flash=.07
+      if(e.k>=2&&!e.broken){
+        if(e.mark!==i&&s.t<e.until){
+          e.broken=true;e.h-=e.k===3?8:2
+          s.breaks++;s.score+=20
+          s.fracture={x:e.x,y:e.y,at:s.t,a:e.mark,b:i}
+          fx('gem',1.65,.56)
+        }else{
+          e.mark=i;e.until=s.t+.5
+        }
+      }
       fx('laser',i?1.53:1.17,.28)
     }
   } else if(dist(p.vx,p.vy)>30) p.angle=Math.atan2(p.vy,p.vx)
@@ -594,6 +604,27 @@ function text(c,str,x,y,size,color='#fff',align='center') {
 function hud(c,s,view={}) {
   const size=s.pilots.length, me=size>2?view.me:-1
   c.save()
+  for(const e of s.enemies)if(e.k>=2&&!e.broken){
+    const marked=e.until>s.t,r=e.k===3?75:32
+    for(let j=0;j<6;j++){
+      const a=j*TAU/6+s.t*.68
+      arc(c,e.x,e.y,r,marked?colors[e.mark]:'#ffc980ad',marked?4:2,a,a+.76)
+    }
+    if(marked)arc(c,e.x,e.y,r+5,'#fff3c8',2,-PI/2,-PI/2+(e.until-s.t)*2*TAU)
+  }
+  if(s.fracture&&s.t-s.fracture.at<.92){
+    const {x,y,at,a,b}=s.fracture,f=(s.t-at)/.92
+    c.save();c.globalAlpha=1-f*f
+    for(let j=0;j<12;j++){
+      const angle=j*TAU/12,r=36+89*(1-(1-f)**4)
+      const u=x+Math.cos(angle)*r,v=y+Math.sin(angle)*r
+      line(c,u,v,u+Math.cos(angle)*14,v+Math.sin(angle)*14,colors[j%2?a:b],4)
+    }
+    const xx=clamp(x,92,1188),yy=clamp(y-53-f*36,96,662)
+    c.fillStyle='#080c25dc';c.fillRect(xx-85,yy-13,170,26)
+    text(c,'ARMOR BREAK  +20',xx,yy,15,'#fff0b7')
+    c.restore()
+  }
   if(s.link && !s.fired){
     arc(c,X,Y,41,'#090c2ba3',10)
     arc(c,X,Y,41,'#d7b5ff',2)

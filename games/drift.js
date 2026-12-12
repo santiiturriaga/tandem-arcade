@@ -4,7 +4,7 @@ export const meta = {
   id: 'drift', title: 'Coral Current', genre: 'Adventure', color: '#44ead9',
   goal: 'Free five dolphin calves before the tide turns.',
   controls: 'Swim with WASD. Tap Space for a tail kick. Fill both colors with matching rings, then press Shift together to leap.',
-  tip: 'Clear two pairs of rings in sync to share a jelly shield. Leap together when both colors are full. Your solo partner follows.',
+  tip: 'Kick through a gold star for +25 and an instant kick refill. Two synced ring pairs give a jelly shield. Leap together when full.',
   target: 4000
 }
 
@@ -23,7 +23,7 @@ function gate(s,x){
   const top=!s.saved ? (n===0?342:304+rand(s)*95) : s.saved===1?388+rand(s)*49:334+rand(s)*96
   const low=!s.saved ? (n===0?524:474+rand(s)*109) : max(top+105,495+rand(s)*98)
   const y=s.flip ? [low,top] : [top,low]
-  s.gates.push({x,y,got:[false,false],pulse:[0,0]})
+  s.gates.push({x,y,got:[false,false],pulse:[0,0],star:n%2===0})
   if(s.t>12 && s.saved && n>0 && rand(s)<.21+.12*s.saved){
     s.jellies.push({x:x-183,y:357+rand(s)*180,phase:rand(s)*TAU})
   }
@@ -34,7 +34,7 @@ export function create(seed,solo){
     gates:[], jellies:[], arrivals:0, release:0, perfect:false, penalty:0,
     pairs:0,linked:0,blocked:0,
     p:[0,1].map(i=>({x:home(i),y:i?524:342,vx:0,vy:0,rings:0,kick:0,cool:0,
-      phase:0,angle:0,sting:0,lit:0,splash:0,sx:0,jumped:0,chain:0,trail:[]}))}
+      phase:0,angle:0,sting:0,lit:0,splash:0,sx:0,jumped:0,chain:0,refill:-1,trail:[]}))}
   gate(s,748);gate(s,1160)
   return s
 }
@@ -104,6 +104,10 @@ function collect(s,p,i,fx){
       g.got[i]=true;g.pulse[i]=.48;p.lit=.42;p.rings++
       p.chain=min(5,p.chain+1)
       s.score+=25+5*p.chain
+      if(g.star&&p.kick&&abs(g.y[i]-p.y)<25){
+        s.score+=25;p.cool=0;p.refill=s.t
+        fx('ping',1.83,.62)
+      }
       if(g.got[1-i]){
         s.score+=28
         if(s.t-g.first<=.78&&s.pairs<2){
@@ -547,6 +551,24 @@ function calf(c,s,t){
 export function shield(c,s){
   const [a,b]=s.p
   c.save()
+  for(const [i,p] of s.p.entries()){
+    if(p.rings<quotas[s.saved])for(const g of s.gates){
+      if(!g.star||g.got[i])continue
+      const x=g.x,y=g.y[i]
+      glow(c,x,y,26,'#ffd3319e')
+      star(c,x,y,15+sin(s.t*5)*2,'#995022')
+      star(c,x,y,12+sin(s.t*5)*2,'#ffdf4e')
+      star(c,x,y,6,'#fffcea')
+    }
+    const age=s.t-p.refill
+    if(age<.8){
+      c.save();c.globalAlpha=min(1,(.8-age)*3)
+      const y=p.y-93-age*34
+      rect(c,p.x-72,y-13,144,26,INK,13)
+      label(c,'KICK READY  +25',p.x,y,15,'#ffe76d')
+      c.restore()
+    }
+  }
   // A brief braid joins the two swimmers when their rings or jumps align.
   const leap=a.phase===2&&b.phase===2
   if(leap||s.linked){

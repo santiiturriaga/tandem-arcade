@@ -4,13 +4,15 @@ export const meta={
   id:'museum',title:'After Hours',genre:'Adventure',color:'#ffb967',
   goal:'Open both pairs of seals, steal the diamond together and escape through the red carpet.',
   controls:'Move with WASD. Hold Space together on the glowing seals. Hold Shift to cloak through danger.',
-  tip:'Wait for red beams to go dark. Save your cloak for the guards and use the statues for cover.',
+  tip:'Stand together on the two mint switches beside the lions to cut lasers for six seconds. The guards can still see you.',
   target:2440
 }
 const colors=['#5ff5ff','#ff819b']
 const {sin,cos,abs,hypot,atan2,min,max,floor}=Math
 const vault={x:640,y:355}, exit={x:640,y:620}
 const plinths=[{x:359,y:371},{x:921,y:371}]
+const switches=plinths.map((b,i)=>({x:b.x+(i?-78:78),y:b.y}))
+const occupied=(s,k)=>s.members.some(p=>distance(p,k)<38)
 const distance=(a,b)=>hypot(a.x-b.x,a.y-b.y)
 const duration=70
 const atDoor=p=>hypot((p.x-exit.x)*.68,p.y-exit.y)<57
@@ -28,7 +30,8 @@ export function create(seed,solo){
   }
   return {
     seed,solo,t:0,score:0,lives:4,phase:0,progress:0,caught:0,reveal:0,
-    members:[thief(0),thief(1)],seals,clock:roll()*TAU,bias:roll()*2.5
+    members:[thief(0),thief(1)],seals,clock:roll()*TAU,bias:roll()*2.5,
+    bypass:0,pressure:0,used:-1
   }
 }
 
@@ -50,7 +53,7 @@ function lasers(s){
   const beams=[]
   const add=(x,y,w,h,offset)=>{
     const f=(s.t+s.bias+offset)%4.8
-    beams.push({x,y,w,h,on:f<2.65,warning:f>4.04})
+    beams.push({x,y,w,h,on:!s.bypass&&f<2.65,warning:s.bypass?s.bypass<.8&&f+s.bypass<2.65:f>4.04})
   }
   for(let i=0;i<2;i++){
     const x=plinths[i].x
@@ -99,6 +102,7 @@ export function update(s,inputs,dt,fx) {
   if(s.end)return
   s.caught=max(0,s.caught-dt)
   s.reveal=max(0,s.reveal-dt)
+  s.bypass=max(0,s.bypass-dt)
   const guards=patrols(s),beams=lasers(s)
   const [a,b]=s.members
   for(let i=0;i<2;i++){
@@ -133,6 +137,14 @@ export function update(s,inputs,dt,fx) {
     }
     p.pad=s.phase<2?s.seals[s.phase].findIndex(k=>distance(k,p)<61):s.phase===2&&distance(p,vault)<77?0:-1
     p.using=!!u.a&&p.pad!==-1
+  }
+  if(!s.bypass&&s.used!==s.phase){
+    s.pressure=switches.every(k=>occupied(s,k))?min(1,s.pressure+dt/.55):0
+    if(s.pressure===1){
+      s.used=s.phase;s.bypass=6;s.pressure=0
+      for(const p of s.members){p.cloak=1;p.spent=false}
+      fx('keys',1.75,.66)
+    }
   }
   if(s.phase<3 && a.using && b.using && (s.phase===2 || a.pad!==b.pad)){
     const previous=s.progress
@@ -492,6 +504,36 @@ function seals(c,s){
     if(s.phase<3&&s.progress)rim(c,x,y,r+7,'#fff4c8',5,s.progress)
   }
 }
+function circuits(c,s){
+  const on=s.bypass>0,ready=on||s.used!==s.phase
+  if(!ready)return
+  for(const [i,k] of switches.entries()){
+    const {x,y}=k,d=i?1:-1,lit=on||occupied(s,k)
+    const color=lit?'#fff3b5':'#69ffcc'
+    glow(c,x,y,lit?78:55,color+'60')
+    line(c,x+d*25,y,x+d*54,y,'#152534',8)
+    line(c,x+d*25,y,x+d*54,y,color,2)
+    circle(c,x,y,31,'#101c2e',color,2)
+    rim(c,x,y,26,'#265556',4)
+    if(on||s.pressure)rim(c,x,y,26,color,4,on?s.bypass/6:s.pressure)
+    for(let j=0;j<4;j++){
+      const a=j*TAU/4+s.t*.84
+      star(c,x+33*cos(a),y+33*sin(a),3.5,color)
+    }
+    // Broken laser pictogram, repeated on the two ends of the circuit.
+    for(const a of [-1,1]){
+      rect(c,x+a*13-3,y-8,6,16,color,2)
+      line(c,x+a*11,y,x+a*5,y,color,2)
+    }
+    line(c,x-5,y+10,x+5,y-10,color,3)
+    if(on&&s.bypass>5.3)rim(c,x,y,31+(6-s.bypass)*95,'#a1ffdf9e',3)
+  }
+  if(on){
+    rect(c,776,20,278,46,'#09162bea',13)
+    label(c,'LASERS OFF     '+s.bypass.toFixed(1)+'s',915,40,18,'#9affe0')
+    rect(c,795,55,240*s.bypass/6,3,'#9affe0',2)
+  }
+}
 function stats(c,s,view){
   rect(c,18,17,425,53,'#090f25ee',15)
   const task=['SEALS   1 / 2','SEALS   2 / 2','DIAMOND','GET OUT'][s.phase]
@@ -524,6 +566,8 @@ function stats(c,s,view){
   const key=view.local?'Space + Enter':'Space'
   if(s.caught>2.1) {msg='Alarm!  '+s.lives+(s.lives===1?' chance left':' chances left');ink='#ff9e91'}
   else if(s.members.some(p=>p.spent&&p.threat)) {msg='Cloak recharging  •  Move out of danger';ink='#ffbc85'}
+  else if(s.bypass>5)msg='Lasers cut  •  Cloaks refilled  •  Watch the guards!'
+  else if(!s.bypass&&s.used!==s.phase&&switches.some(k=>occupied(s,k)))msg=s.pressure?'Hold still to cut the lasers':'Stand on both mint switches to cut the lasers'
   else if(s.phase===3)msg=atDoor(a)||atDoor(b)?'Wait for your partner on the carpet':'Diamond secured! Escape down the carpet.'
   else if(s.members.some(p=>p.seen>.07))msg=view.local?'Hold Shift or / to cloak!':'Hold Shift to cloak!'
   else if(a.using&&b.using&&s.phase<2&&a.pad===b.pad) msg='Take one seal each'
@@ -531,7 +575,7 @@ function stats(c,s,view){
   else if(a.using||b.using)msg=(a.using?'P1':'P2')+' ready  •  Waiting for '+(a.using?'P2':'P1')
   else if(s.phase===2)msg='Meet at the diamond and hold '+key
   else if(s.members.some(p=>p.pad>=0))msg='Hold '+key+' together on the seals'
-  else if(s.phase===0&&s.t<6)msg='Reach the two gold seals  •  Cloak past red beams'
+  else if(s.phase===0&&s.t<6)msg='Reach the gold seals  •  Stand on both mint switches to cut lasers'
   else msg=s.phase===0?'Take one gold seal each':'Find the lower pair of seals'
   const w=msg.length*9.5+44
   rect(c,640-w/2,666,w,40,'#080d24ee',15)
@@ -549,6 +593,7 @@ export function draw(c,s,view){
     beam(c,{x:151,y:555,w:977,h:0,on:true},t)
   }else{
     for(const b of lasers(s))beam(c,b,t)
+    circuits(c,s)
     seals(c,s)
   }
   pedestal(c,s,t,art)

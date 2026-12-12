@@ -4,7 +4,7 @@ export const meta={
   id:'rollmate',title:'Roll a Fat Friend',genre:'Adventure',color:'#ffad59',
   goal:'Push, steer and soar through three island courses with your round little friend.',
   controls:'W pushes, S brakes. Both steer with A/D. Space dashes as runner or hops as roller. Hold to glide. Shift swaps roles.',
-  tip:'Dash through red bumpers or hop over them. Dash and hop together to pull in nearby stars. Aim for gold hoops off the ramps.',
+  tip:'Collect the first five stars after each flag to refill your dash. Dash and hop together to attract stars. Aim for gold hoops off ramps.',
   target:6200
 }
 const {abs,min,max,sin,cos,floor}=Math
@@ -50,7 +50,7 @@ function course(s){
     add('ring',78,s.stage===0?0:side*(1.6+s.stage*.5),7.1)
     for(let k=0;k<3;k++)add('star',90+k*3,0)
   }
-  s.check=0
+  s.check=0;s.trails=[0,0,0,0]
   spawn(s)
   if(s.lanes)buildLanes(s)
 }
@@ -93,6 +93,16 @@ function collect(s,o,points,fx){
   if(o.kind==='ring'){s.rings++;note(s,'PERFECT HOOP   +150');fx('tune',1.65,.92)}
   else {s.stars++;fx('gem',[.83,.93,1.05,1.25,1.4,1.66][s.stars%6],.44)}
 }
+function trailStar(s,b,o,fx){
+  if(o.d%100>=20)return
+  // The opening five stars are tracked per lane. Retrying a leg keeps spent pickups.
+  const index=leg(o.d)
+  if(++b.trails[index]===5){
+    b.dash=0;s.score+=50
+    note(s,(s.lanes?'LANE '+(b.id+1):'FIVE STARS')+'   +50   •   DASH READY',1.15)
+    fx('tune',1.7,.62)
+  }
+}
 function collisions(s,fx,b=s){
   for(const o of b.items){
     const dz=o.d-b.distance
@@ -100,7 +110,10 @@ function collisions(s,fx,b=s){
     if(o.used||abs(dz)>reach)continue
     const dx=b.x-center(s,o.d)-offset(s,o),dy=b.y-surface(s,o.d)
     if(o.kind==='star'){
-      if(dx*dx+(dy+1.3-o.h)**2+dz*dz<(b.magnet?17:4.1))collect(s,o,20,fx)
+      if(dx*dx+(dy+1.3-o.h)**2+dz*dz<(b.magnet?17:4.1)){
+        collect(s,o,20,fx)
+        trailStar(s,b,o,fx)
+      }
     }else if(o.kind==='ring'){
       if(abs(dz)<.35&&dx*dx+(b.y+1.3-o.h)**2<(s.lanes?3.6:6.8)){
         collect(s,o,150,fx)
@@ -221,7 +234,7 @@ function buildLanes(s){
   s.items=[]
   for(const b of s.lanes){
     spawn(b)
-    b.x=b.start;b.lastHoop=-1;b.swap=0
+    b.x=b.start;b.lastHoop=-1;b.swap=0;b.trails=[0,0,0,0]
     b.items=base.map(o=>{
       const sign=b.id%2?-1:1
       let x=o.x*sign*.82,kind=o.kind
@@ -370,6 +383,16 @@ export function hud(c,s,v){
   line(c,978,36,978,62,'#62678c',2)
   circle(c,1008,49,11,null,'#ffba40',6)
   label(c,s.rings+'/'+(12*(s.lanes?.length||1)),1054,50,19)
+  if(s.distance%100<24&&s.distance<LENGTH){
+    const lane=s.lanes?.[floor((v.me??0)/2)]??s,n=lane.trails[leg(s.distance)]
+    rect(c,22,97,282,35,panel,16)
+    label(c,n===5?'REFILLED':'DASH REFILL',42,115,15,n===5?'#86fbd9':'#fff3d9','left')
+    for(let j=0;j<5;j++){
+      const x=163+j*29
+      if(j<n)star(c,x,115,10+sin(s.t*5+j))
+      else circle(c,x,115,6,null,'#acaed0',2)
+    }
+  }
   if(s.lanes)return packHud(c,s,v.me??0)
   for(let i=0;i<2;i++){
     const ai=s.solo&&i===1,runner=i===s.runner,x=i?954:22

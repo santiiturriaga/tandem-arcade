@@ -4,7 +4,7 @@ export const meta={
   id:'tempest',title:'Tempest',genre:'Survival',color:'#a89eff',
   goal:'Keep the ship afloat for 55 seconds through the kraken’s storm.',
   controls:'Both steer with WASD. Tap Space when your side lights up to repel an arm. Hold Shift to repair with a gold coin.',
-  tip:'Cyan guards the upper side and pink guards the lower side. Your solo mate guards pink while you steer and repair.',
+  tip:'Cyan guards above, pink below. Repel both arms together to sweep away debris. In solo your mate guards pink.',
   target:3150
 }
 const col=['#5ff5ff','#ff819b'], ink='#100f2d', gold='#ffdb67', white='#d9fff9'
@@ -36,6 +36,7 @@ function drift(s,dt,fx){
     if(hypot((f.x-s.x)/1.68,f.y-s.y)<(f.coin?58:52)){
       f.x=-200
       if(f.coin){s.coins=min(5,s.coins+1);s.loot++;s.score+=65;fx('gem',1.52,.62)}
+      else if(s.bonus)fx('splash',1.54,.59)
       else damage(s,fx)
     }
   }
@@ -68,7 +69,7 @@ function crew(s,p,q,u,fx) {
   fx('splash',1.19,.72)
   if(!p.arm)return
   p.arm=0;p.last=s.t;p.flash=.95;s.score+=90;s.repelled++
-  if(s.t-q.last<.72) {s.bonus=1.15;s.score+=60;fx('bell',1.32,.8)}
+  if(s.t-q.last<.72) {s.bonus=2.25;s.score+=60;fx('bell',1.32,.8)}
   else fx('gem',.85,.58)
 }
 export function update(s,inputs,dt,fx) {
@@ -307,7 +308,16 @@ function attackArt(c,s,i,view) {
     rect(c,x-36,y-14,72,28,ink,12);label(c,'+90',x,y,17,col[i])
   }
 }
-function hud(c,s,view) {
+export function hud(c,s,view) {
+  if(s.bonus){
+    c.save()
+    c.globalAlpha=min(1,s.bonus*3)
+    for(let j=0;j<3;j++){
+      const r=(s.t*1.45+j/3)%1
+      oval(c,s.x,s.y,116+45*r,39+23*r,null,j===1?gold:col[j/2],3*(1-r))
+    }
+    c.restore()
+  }
   rect(c,18,16,348,53,'#0f1031ee',16)
   label(c,'HULL',38,43,16,white,'left')
   for(let j=0;j<6;j++) rect(c,97+j*19,33,15,20,j<s.hull?s.hull>2?'#67f1bf':'#ff546d':'#3e385c',4)
@@ -326,8 +336,9 @@ function hud(c,s,view) {
   const repairing=s.heal>0
   if(repairing||s.plank||s.bonus) {
     rect(c,498,655,284,49,ink,20)
-    label(c,repairing?'PATCHING HULL':s.plank?'HULL +1':'DOUBLE REPEL   +60',640,677,18,gold)
+    label(c,repairing?'PATCHING HULL':s.plank?'HULL +1':'DEBRIS SHIELD   +60',640,677,18,gold)
     if(repairing)rect(c,524,692,s.heal/.88*232,5,white,3)
+    else if(s.bonus&&!s.plank)rect(c,524,692,s.bonus/2.25*232,4,gold,2)
   }
 }
 export function draw(c,s,view){

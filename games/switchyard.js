@@ -4,7 +4,7 @@ export const meta={
   id:'switchyard',title:'Switchyard',genre:'Puzzle',color:'#a3e378',
   goal:'Route each train to its sun or moon station and keep the crossing clear for seven rounds.',
   controls:'Tap Space to switch your track before the fork. Hold Shift to brake.',
-  tip:'When paths meet, let one engine go first. Release the brake when the warning clears.',
+  tip:'When paths meet, let one engine go first. Release as soon as the warning clears to earn the express bonus.',
   target:2050
 }
 
@@ -28,6 +28,9 @@ function dispatch(s) {
   s.speed=105+s.round*11
   s.delay=0
   s.crash=false
+  // Allow the slower train enough time to yield one full train length.
+  s.expressUntil=s.t+(finish-63+246)/s.speed
+  s.express=false
   s.trains=pair.map((dest,i)=>({
     x:63+(s.round>2?floor(roll()*78):0),route:s.round===1?1-i:s.round===2?i:floor(roll()*2),
     dest,done:0,brake:false,lastY:0,switchAt:-2
@@ -117,6 +120,10 @@ export function update(s,inputs,dt,fx){
       s.score+=105+Math.min(6,s.chain++)*8
       fx('bell',1+e.dest*.36,.7)
     } else if(!s.trains.some(other=>other!==e&&other.done<0)) fail(s,fx)
+  }
+  if(a.done===1&&b.done===1&&s.t<=s.expressUntil){
+    s.express=true;s.score+=60
+    fx('gem',1.72,.64)
   }
   if(!s.lives || a.done&&b.done)s.delay=1.17
 }
@@ -485,6 +492,12 @@ export function dashboard(c,s,view) {
   line(c,281,29,281,57,'#609985',2)
   const t=Math.max(0,Math.ceil(limit-s.t))
   label(c,floor(t/60)+':'+String(t%60).padStart(2,'0'),336,43,23,t<15?'#ff8d78':'#fffbe6')
+  if(!s.delay&&s.t<s.expressUntil){
+    const left=s.expressUntil-s.t
+    rect(c,828,21,181,43,'#112f32f5',14)
+    label(c,'EXPRESS  '+left.toFixed(1)+'s',918,41,16,'#ffdf80')
+    rect(c,845,55,147*left/(s.expressUntil-s.born),3,'#ffdf80',1.5)
+  }
   const bad=s.trains.some(e=>e.x<fork&&e.dest!==e.route)
   let msg='',col='#fff2cc'
   if(s.crash) {
@@ -499,7 +512,7 @@ export function dashboard(c,s,view) {
     c.restore()
     msg='Collision! Give one train a head start.';col='#ffb391'
   }else if(s.delay) {
-    msg=s.trains.every(e=>e.done===1)?'Both trains home!':'Match the train symbol to its station.'
+    msg=s.express?'Express service!  +60':s.trains.every(e=>e.done===1)?'Both trains home!':'Match the train symbol to its station.'
   }else if(bad) msg='Switch before the fork to match your train’s symbol'
   else if(risk(s)) {
     const mid=s.trains[0].route===s.trains[1].route

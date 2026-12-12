@@ -533,5 +533,142 @@ Star Wars: The Rise of Skywalker|Rise of Skywalker|Star Wars Episode IX The Rise
 Solo: A Star Wars Story|Solo|Star Wars Solo
 Fantastic Beasts: The Crimes of Grindelwald|Crimes of Grindelwald|Fantastic Beasts 2
 Fantastic Beasts: The Secrets of Dumbledore|Secrets of Dumbledore|Fantastic Beasts 3
-`)
+`),
+  movies('Name a feature directed by Christopher Nolan or Tim Burton through 2024. Co-directing counts.', `
+The Dark Knight|Dark Knight|Batman The Dark Knight
+Inception
+Interstellar
+Oppenheimer
+Beetlejuice|Beetlejuice 1
+Edward Scissorhands
+Batman|Batman 1989
+The Dark Knight Rises|TDKR
+Batman Begins
+Charlie and the Chocolate Factory|Charlie and the Chocolate Factory 2005
+Corpse Bride|Tim Burtons Corpse Bride
+The Prestige
+Memento
+Dunkirk
+Tenet
+Alice in Wonderland|Alice in Wonderland 2010
+Batman Returns
+Beetlejuice Beetlejuice|Beetlejuice 2
+Sweeney Todd: The Demon Barber of Fleet Street|Sweeney Todd
+Sleepy Hollow
+Big Fish
+Mars Attacks!
+Pee-wee’s Big Adventure
+Frankenweenie
+Dumbo|Dumbo 2019
+Dark Shadows
+Planet of the Apes|Planet of the Apes 2001
+Miss Peregrine’s Home for Peculiar Children|Miss Peregrines|Home for Peculiar Children
+Ed Wood
+Insomnia
+Big Eyes
+Following
+`),
+  movies('Name a character in our Lord of the Rings film trilogy lineup. The extended editions count.', `
+Frodo Baggins|Frodo|Mr Frodo
+Gandalf|Gandalf the Grey|Gandalf the Gray|Gandalf the White|Mithrandir
+Gollum|Sméagol
+Aragorn|Strider|King Elessar|Elessar
+Legolas|Legolas Greenleaf
+Samwise Gamgee|Sam|Samwise|Sam Gamgee
+Gimli
+Bilbo Baggins|Bilbo
+Sauron|Dark Lord Sauron
+Saruman|Saruman the White
+Boromir
+Peregrin Took|Pippin|Pippin Took
+Meriadoc Brandybuck|Merry|Merry Brandybuck
+Arwen|Arwen Undómiel
+Galadriel|Lady Galadriel
+Elrond|Lord Elrond
+Éowyn|Lady Eowyn
+Faramir
+Théoden|King Theoden
+Treebeard|Fangorn
+Éomer
+Witch-king of Angmar|Witch King|Lord of the Nazgul
+Denethor|Denethor II
+Gríma Wormtongue|Grima|Wormtongue
+Shelob
+Balrog|Durins Bane|Balrog of Morgoth
+Haldir|Haldir of Lórien
+Isildur
+Lurtz
+Rosie Cotton|Rosie|Rose Cotton
+Shadowfax
+Elendil
+Gothmog
+Mouth of Sauron
+Barliman Butterbur|Butterbur
+Théodred
+Hama
+Gamling
+Brego
+Bill the Pony|Bill
+King of the Dead|King of the Oathbreakers
+Uglúk
+Grishnákh
+Shagrat
+Gorbag
+Madril
+Damrod
+Irolas
+Figwit
+`),
+  movies('Name a toy on our Toy Story list from the first four films. Leave out the humans.', `
+Woody|Sheriff Woody
+Buzz Lightyear|Buzz
+Jessie|Jessie the Cowgirl
+Mr. Potato Head|Mister Potato Head|Potato Head
+Rex
+Slinky Dog|Slinky|Slink
+Hamm|Evil Dr Porkchop|Dr Porkchop
+Bo Peep|Bo|Little Bo Peep
+Forky
+Lotso|Lots-o-Huggin Bear|Lotso Huggin Bear
+Bullseye
+Aliens|Alien|Little Green Men|Little Green Man|Pizza Planet Aliens
+Mrs. Potato Head|Missus Potato Head
+Barbie
+Ken
+Emperor Zurg|Zurg|Evil Emperor Zurg
+Wheezy
+Stinky Pete|Prospector|Stinky Pete the Prospector
+Duke Caboom|Duke
+Ducky
+Bunny|Bunny the Rabbit
+Gabby Gabby|Gabby
+RC|RC Car
+Sarge|Sergeant|Army Man|Green Army Man
+Big Baby
+Babyface|Spider Baby|Spider Legs Baby
+Lenny|Binoculars
+Etch A Sketch|Etch
+Mr. Mike|Mike
+Rocky Gibraltar|Rocky
+Buttercup
+Trixie
+Mr. Pricklepants|Pricklepants
+Dolly
+Chuckles|Chuckles the Clown
+Bookworm
+Stretch
+Twitch
+Chunk
+Sparks
+Chatter Telephone|Chatter Phone
+Monkey|Cymbal Monkey
+Combat Carl
+Giggle McDimples|Giggle|Officer Giggle McDimples
+Benson
+Karen Beverly|Knifey
+Legs
+Roller Bob
+Hand-in-the-Box
+Jingle Joe
+`),
 ]

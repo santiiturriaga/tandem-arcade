@@ -1,7 +1,7 @@
 import {GroupRoom} from './lib/groupRoom.js'
 import {isCup,players} from './lib/cup.js'
 import {icon,initIcons} from './lib/icons.js'
-import {games,covers} from './lib/catalog.js'
+import {games,covers,gameId} from './lib/catalog.js'
 import {profile,noteGame,record,save} from './lib/profile.js'
 import {initLibrary,render} from './lib/library.js'
 import {unlock,silence,fx} from './lib/audio.js'
@@ -32,7 +32,7 @@ const send=m=>{
 let venue=-1,caseIndex=-1,deal=null
 const partyKey=()=>new URLSearchParams(location.hash.slice(1)).get('party')
 const partyPanel=()=>room?.party
-const rules=3
+const rules=4
 const group=()=>room instanceof GroupRoom
 const seat=()=>group()?room.me:Number(guest())
 const partySize=()=>group()?room.size:room?.connected?2:1
@@ -117,7 +117,7 @@ function openGame(id,invite=false,preserveVenue=false){
 }
 function localGuide(){
   if(selected==='recital'){
-    show(heading('Split screen')+'<p>Player 1 uses WASD, Q/E, Space and Shift. Player 2 uses the arrows, Enter and slash. Hold Shift or slash for your own map.</p><p>Meet at the piano. You can split up when the work order calls for two rooms.</p>'+btn('local-go','Start shift','Play','primary')+textBtn('back','Back'),{cover:selected})
+    show(heading('Split screen')+'<p>Player 1 uses WASD, Q/E, Space and Shift. Player 2 uses the arrows, Enter and slash. Hold Shift or slash for your own map.</p><p>Use the elevator separately and compare the rooms you inspect. Meet back at the piano.</p>'+btn('local-go','Check in','Play','primary')+textBtn('back','Back'),{cover:selected})
     return
   }
   if(selected==='alibi'){
@@ -192,7 +192,7 @@ function groupCaption(id,count){
   if(id==='rollmate')return 'One lane for each pair. Follow your controls and collect hoops together.'
   if(id==='alibi')return 'Split up to interview guests. The two closest detectives work each table. Everyone votes.'
   if(id==='deepcut')return 'Answer together. Different answers add to the team bonus.'
-  return 'Explore together. Hold Shift to see your map and notes.'
+  return 'Investigate the hotel together. Hold Shift to see your map and notes.'
 }
 function showVotes(){
   if(!votes)return
@@ -235,6 +235,14 @@ function nominate(id,proposer,idTag){
 }
 function groupMessage(m,from){
   if(m.type==='groupVotes'&&!room.host&&active&&!finished)engine?.flush?.()
+  const proposal=room.host?(m.type==='groupOffer'&&!votes||m.type==='groupReady'&&votes&&m.deal===deal):m.type==='groupVotes'
+  if(proposal&&(!active||finished)&&m.rules!==rules&&typeof m.deal==='string'){
+    send({type:'groupCancel',deal:m.deal})
+    if(active)stopGame(false)
+    clearVotes()
+    show(heading('Update needed')+'<p>Someone is using an older version. Everyone should refresh the arcade and reopen the party link.</p>'+btn('close','Got it','Check','primary'))
+    return
+  }
   if(m.type==='groupOffer'&&room.host&&(!active||finished)&&!votes&&games.has(m.game)&&typeof m.deal==='string'){
     if(active)stopGame(false)
     venue=Number.isInteger(m.venue)&&venues[m.venue]?m.venue:-1
@@ -312,7 +320,7 @@ function accept(){
   if(group()&&votes){
     votes[seat()]=true
     if(room.host)announce()
-    else{send({type:'groupReady',deal});showVotes()}
+    else{send({type:'groupReady',deal,rules});showVotes()}
     return
   }
   if(!invited||!room?.connected)return
@@ -327,11 +335,11 @@ function accept(){
 function randomSeed(){
   let n=crypto.getRandomValues(new Uint32Array(1))[0]
   if(selected==='recital'){
-    const game=games.get(selected),done=new Set(profile.reports||[])
+    const game=games.get(selected),done=new Set(profile.hotelReports||[])
     for(let i=0;i<128;i++){
       const file=game.create(n,true).file
-      if(done.size>=game.fileCount?file!==profile.lastFolder:
-        !done.has(file)&&(file!==profile.lastFolder||done.size===game.fileCount-1))break
+      if(done.size>=game.fileCount?file!==profile.lastHotelFile:
+        !done.has(file)&&(file!==profile.lastHotelFile||done.size===game.fileCount-1))break
       n=(n+1)>>>0
     }
   }
@@ -427,7 +435,7 @@ function startGame(id,mode,seed=randomSeed()){
     const {cast,tasks}=engine.state
     profile.previousGuests={cast,tasks}
   }
-  if(id==='recital')profile.lastFolder=engine.state.file
+  if(id==='recital')profile.lastHotelFile=engine.state.file
   noteGame(id,mode)
   if(!bonus)$('#game').focus({preventScroll:true})
 }
@@ -448,7 +456,7 @@ function finish(score,end){
     profile.lastCase=title
     profile.solved=[...new Set([...(profile.solved||[]),title])]
   }
-  if(m.id==='recital'&&end.win)profile.reports=[...new Set([...(profile.reports||[]),engine.state.file])]
+  if(m.id==='recital'&&end.win)profile.hotelReports=[...new Set([...(profile.hotelReports||[]),engine.state.file])]
   const outcome=record(m,score,end)
   fx(end.win?'win':'bell',end.win?1:.56)
   show(`<div class="kicker">${icon(end.win?'Trophy':'Star')}${safe(m.title)}</div>
@@ -456,8 +464,8 @@ function finish(score,end){
     <div class="quick"><span class="best">${icon('Trophy')} ${number(score)} points</span>
     <span>${outcome.record?'New best!':'Best '+number(outcome.best)}</span></div>
     <p class="fine">${!outcome.saved?'Browser storage unavailable. This result could not be saved.':score>=m.target?'★ Medal earned':'Medal at '+number(m.target)+' points'}</p>`+
-    (m.id==='recital'?'<p class="fine">'+(profile.reports?.length||0)+' of '+games.get('recital').fileCount+' reports filed on this device</p>':'')+
-    btn('again',m.id==='alibi'?'Next case':m.id==='recital'?'Next shift':'Play again','RotateCcw','primary')+btn('exit','Back to arcade','House'),{lock:true})
+    (m.id==='recital'?'<p class="fine">'+(profile.hotelReports?.length||0)+' of '+games.get('recital').fileCount+' reports filed on this device</p>':'')+
+    btn('again',m.id==='alibi'?'Next case':m.id==='recital'?'Next night':'Play again','RotateCcw','primary')+btn('exit','Back to arcade','House'),{lock:true})
 }
 function pause(on,tell=true){
   if(!active||finished||paused===on)return
@@ -542,7 +550,7 @@ window.addEventListener('pageshow',e=>{
 })
 function validParty(value){return /^[A-Za-z0-9_-]{22,48}$/.test(value||'')}
 if(validParty(partyKey())){
-  prepare(new URLSearchParams(location.hash.slice(1)).get('game')||'alibi')
+  prepare(gameId(new URLSearchParams(location.hash.slice(1)).get('game'))||'alibi')
   if(new URLSearchParams(location.hash.slice(1)).get('seats')==='8')joinGroup(partyKey())
   else connect(null,partyKey())
 }else if(location.hash.startsWith('#room=')){
@@ -551,7 +559,7 @@ if(validParty(partyKey())){
   joinForm(code)
 }
 if(location.hash.startsWith('#game=')&&!partyKey()){
-  const id=new URLSearchParams(location.hash.slice(1)).get('game')
+  const id=gameId(new URLSearchParams(location.hash.slice(1)).get('game'))
   if(games.has(id))openGame(id)
 }
 if(import.meta.env.DEV)window.tandem=()=>({active,paused,finished,state:engine?.state,camera:engine?.camera,room:room?.phase,size:partySize(),seat:seat(),games:[...games.keys()]})

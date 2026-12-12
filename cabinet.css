@@ -202,3 +202,18 @@ nav .selected:after{height:2px;bottom:13px}
 #score.cup span{color:var(--gold);font-size:.75em}
 #score.cup #points{letter-spacing:.1px}
 @media(max-width:800px){#score.cup{font-size:9px;max-width:94%}#score.cup span{display:none}}
+/* Hotel Meridian's gilt lettering follows the marquee in the 3D lobby. */
+#hero[data-art=recital] .banner:after{background:linear-gradient(90deg,#0b0908 8%,#110d0aee 25%,#1b120a8c 41%,transparent 63%),linear-gradient(0deg,#09090ab8,transparent 34%)}
+#hero[data-art=recital] h1{font:400 clamp(58px,min(7.7vw,12.7dvh),152px)/.99 Georgia,serif;letter-spacing:.015em;text-transform:uppercase;color:#ffefca;max-width:max-content;margin:.16em 0 .22em;text-shadow:0 4px 22px #100903}
+#hero[data-art=recital] h1 span{display:flex;align-items:center;justify-content:center;gap:.58em;font:400 .32em Georgia,serif;letter-spacing:.29em;color:#efbd77;margin-bottom:.18em}
+#hero[data-art=recital] h1 span:before,#hero[data-art=recital] h1 span:after{content:"";height:5px;border-block:1px solid #c58c49;flex:1}
+@media(max-width:760px) and (orientation:portrait){
+  #hero[data-art=recital] .banner:after{background:linear-gradient(0deg,#11100f 37%,#120e0bee 42%,transparent 66%)}
+  #hero[data-art=recital] h1{font-size:min(14vw,8dvh);margin:0 0 .15em}
+}
+@media(max-height:555px) and (orientation:landscape){
+  #hero[data-art=recital] h1{font-size:11.4dvh;margin:.16em 0}
+}
+@media(max-width:1020px) and (min-width:761px){
+  #hero[data-art=recital] h1{font-size:min(7.7vw,12dvh)}
+}

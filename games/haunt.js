@@ -4,7 +4,7 @@ export const meta={
   id:'haunt',title:'Static',genre:'Survival',color:'#f58e67',
   goal:'Follow the radio pings and tune both channels at five towers before the forest takes you.',
   controls:'Move with WASD. At a tower, hold Space to sweep and release in green. Tap Shift to lure the shadow away.',
-  tip:'Faster pings mean a stronger signal. Take turns throwing lures while your partner tunes.',
+  tip:'Faster pings mean a stronger signal. Lock the same tone within one second of each other to freeze the shadow.',
   target:2490
 }
 const {sin,cos,abs,min,max,hypot,floor,ceil}=Math
@@ -33,6 +33,7 @@ function transmit(s){
   s.tower={x:s.tower.x+dir*(s.done?774+floor(rand(s)*279):716),y:434+floor(rand(s)*119)}
   for(const p of s.p){
     p.lock=0;p.dial=0;p.wave=0;p.tuning=false;p.miss=0;p.band=false
+    p.tones=[-9,-9]
     p.goal=.28+.52*rand(s)
   }
   s.ping=.3
@@ -40,7 +41,7 @@ function transmit(s){
 export function create(seed,solo){
   const s={seed,solo,t:0,score:0,done:0,hp:3,p:[hiker(0),hiker(1)],tower:{x:0,y:0},
     shadow:{x:-610,y:440,state:'wait',timer:7.5,roar:1,target:0,beat:0},pulse:0,pause:0,
-    alarm:0,lures:[],losses:0,perfect:0}
+    alarm:0,lures:[],losses:0,perfect:0,freeze:0,syncs:0}
   transmit(s)
   return s
 }
@@ -85,7 +86,13 @@ function tune(s,p,u,i,dt,fx){
     p.band=zone
   }else if(p.tuning){
     if(tuned(p,s)){
-      p.lock++
+      const tone=p.lock++
+      p.tones[tone]=s.t
+      if(s.t-s.p[1-i].tones[tone]<=1){
+        s.freeze=1.85;s.syncs++
+        s.score+=25
+        fx('keys',1.28,.72)
+      }
       p.goal=p.goal>.54?.25+.23*rand(s):.59+.19*rand(s)
       s.score+=88
       fx('gem',.72+p.lock*.18+i*.28,.7)
@@ -115,6 +122,7 @@ function steer(s,p,i,u,dt,fx){
 }
 function haunt(s,dt,fx){
   const g=s.shadow
+  if(s.freeze)return
   g.timer=max(0,g.timer-dt)
   if(g.state==='wait'){
     if(g.timer<1.18&&g.timer+dt>=1.18)fx('leaf',.53,.75)
@@ -165,6 +173,7 @@ export function update(s,inputs,dt,fx) {
   if(s.end)return
   s.lures=s.lures.filter(l=>s.t-l.t<lureTime)
   s.alarm=max(0,s.alarm-dt)
+  s.freeze=max(0,s.freeze-dt)
   s.pulse=max(0,s.pulse-dt)
   if(s.pause){
     s.pause=max(0,s.pause-dt)
@@ -179,7 +188,7 @@ export function update(s,inputs,dt,fx) {
     fx('ping',1.2,.86)
     if(s.done===stations){
       s.score+=s.hp*100+floor(max(0,duration-s.t)*6)
-      s.end={win:true,title:'Signal found',detail:'Rescue heard all five towers, with '+s.perfect+' tuned on the first try.'}
+      s.end={win:true,title:'Signal found',detail:'All five towers heard. '+s.perfect+' tuned on the first try and '+s.syncs+' synchronized tones.'}
       return
     }
   }
@@ -550,6 +559,22 @@ function creature(c,g,t,art) {
   c.restore()
 }
 
+function resonance(c,s){
+  const {x,y,state}=s.shadow
+  if(state==='wait')return
+  const f=1-s.freeze/1.85
+  c.save();c.globalAlpha=min(1,s.freeze*3)
+  glow(c,x,y-155,217,'#4fdfff43')
+  for(let j=0;j<9;j++){
+    const q=(f+j/9)%1
+    c.beginPath()
+    c.ellipse(x,y-q*296,83+31*sin(q*Math.PI),11,sin(j*83)*.18,0,TAU)
+    c.lineWidth=1.8;c.strokeStyle=j%2?'#b3fbe890':'#6cb3ffac';c.stroke()
+    const a=j*17+s.t*4
+    circle(c,x+cos(a)*(83+31*sin(q*Math.PI)),y-q*296+11*sin(a),3,'#e5fff5')
+  }
+  c.restore()
+}
 function interference(c,s){
   // A brief, broken image of the antlers remains on the receiver after a hit.
   const q=clamp((s.alarm-.62)/.53,0,1)
@@ -656,8 +681,14 @@ function hud(c,s,view){
   const [a,b]=s.p
   const both=s.p.every(p=>near(p,s)||p.lock===2)
   const release=s.p.map((p,i)=>p.band&&(!s.solo||!i))
-  const middle=s.pause?'TRANSMITTED':both?'ON FREQUENCY':'RELAY  0'+(s.done+1)
+  const lead=a.lock>b.lock?a:b
+  const left=a.lock!==b.lock?max(0,1-s.t+lead.tones[min(a.lock,b.lock)]):0
+  const middle=s.pause?'TRANSMITTED':left?'SYNC NOW':both?'ON FREQUENCY':'RELAY  0'+(s.done+1)
   label(c,middle,640,644,17,s.pause?'#79ffbf':'#ffeac7')
+  if(left){
+    rect(c,544,658,192,3,'#365059',2)
+    rect(c,544,658,192*left,3,'#a0ffdd',2)
+  }
   if(s.pause||both){
     const now=release[0]&&release[1]?'Both release!':release[0]?'P1 release!':'P2 release!'
     const linked=a.lock===2||b.lock===2
@@ -687,6 +718,7 @@ function hud(c,s,view){
   let msg=''
   const lure=s.lures.at(-1)
   if(s.alarm>.17)msg='Signal lost! Stay away from the shadow.'
+  else if(s.freeze)msg='Synchronized  +25   ·   Shadow frozen  '+s.freeze.toFixed(1)+'s'
   else if(g.state==='rise'&&!s.lures.length)msg='Something is listening…'
   else if(g.state==='stalk'&&lure){
     const last=lureTime-(s.t-lure.t)<.83
@@ -696,6 +728,7 @@ function hud(c,s,view){
     else if(view.local)msg=!a.cool&&!b.cool?'Tap Shift or / to throw a lure':!a.cool?'P1  ·  Tap Shift to lure':'P2  ·  Tap / to lure'
     else msg=s.p[view.me||0].cool?'Dodge while your lure recharges':'Tap Shift to throw a lure'
   }else if(abs(a.x-b.x)>813)msg='Stay close to your partner'
+  else if(both&&!s.pause&&s.p.some(p=>p.tuning))msg='Lock tones within 1s of each other to freeze the shadow'
   else if(!s.done&&s.p.some(p=>near(p,s)))msg='Hold to sweep. Release when the needle reaches green.'
   else if(s.t<5.2)msg='Move toward the faster pings'
   if(msg){
@@ -721,6 +754,7 @@ export function draw(c,s,view){
   if(tower.x-cam>-130&&tower.x-cam<1410)mast(c,tower.x,tower.y,t,s.pause&&!art,art)
   for(let i=0;i<2;i++)torch(c,party[i],i,t,art)
   creature(c,g,t,art)
+  if(!art&&s.freeze)resonance(c,s)
   if(!art&&s.lures.length)tracer(c,s.lures.at(-1),t)
   for(const i of party[0].y>party[1].y?[1,0]:[0,1])wanderer(c,party[i],i,t,art)
   if(!art)for(let i=0;i<2;i++){
@@ -729,6 +763,14 @@ export function draw(c,s,view){
     const dx=abs(party[0].x-party[1].x),dy=abs(party[0].y-party[1].y)
     const x=p.x+side*(dy<98?max(0,57-dx)*.5:0),y=p.y-113
     const ready=p.band&&!(s.solo&&i),linked=p.lock===2
+    if(p.tuning||s.freeze||s.lures.some(l=>l.i===i)){
+      for(let j=0;j<3;j++){
+        const q=(t*1.4+j/3)%1
+        c.save();c.globalAlpha=(1-q)*.9
+        c.beginPath();c.ellipse(p.x,p.y,20+q*66,6+q*13,0,0,TAU)
+        c.lineWidth=2;c.strokeStyle=s.freeze?'#87ffd6':colors[i];c.stroke();c.restore()
+      }
+    }
     if(p.tuning&&!(dx<83&&dy<72&&party[1-i].tuning))dial(c,p,s,i,p.x,p.y-43)
     rect(c,x-25,y-13,50,26,ready?'#9affb6':'#090e19ea',6)
     label(c,playerName(s,i,view),x,y+1,14,ready?'#073122':linked?'#a5ffbc':colors[i])

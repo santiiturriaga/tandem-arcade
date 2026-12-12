@@ -4,7 +4,7 @@ export const meta={
   id:'gold',title:'Gold Rush',genre:'Action',color:'#ffbb46',
   goal:'Fill five treasure orders before sundown. Each order needs both pictured items.',
   controls:'Move with A and D. Space casts your lasso. Hold Shift to aim slowly or tap it to release a rock.',
-  tip:'Fill the other half of your partner’s order for extra cash. The big chest needs both lassos!',
+  tip:'Deliver the second item within four seconds for $80 extra. Split orders for more cash. The big chest needs both lassos!',
   target:2700
 }
 const {cos,sin,max,min,hypot,abs,floor}=Math
@@ -19,7 +19,7 @@ function scramble(s,list) {
 }
 function orders(s) {
   const bag=scramble(s,[0,1,2,3])
-  return [0,1].map(i=>({want:bag.slice(i*2,i*2+2),done:[-1,-1],flash:0}))
+  return [0,1].map(i=>({want:bag.slice(i*2,i*2+2),done:[-1,-1],flash:0,rush:0}))
 }
 export function create(seed,solo) {
   const s={seed,solo,t:0,score:0,left:50,n:0,links:0,bonus:0,haul:0,waiting:0,items:[],bursts:[],
@@ -69,11 +69,12 @@ function paid(s,p,i,fx) {
     if(o.done[0]>=0&&o.done[1]>=0){
       const combo=o.done[0]!==o.done[1]
       value+=combo?240:160
+      if(o.rush>0)value+=80
       if(combo)s.links++
       s.n++
       o.flash=1.1
       fx('bell',1.5,.76)
-    }
+    }else o.rush=4
   }
   s.score+=value
   if(value>0){
@@ -143,7 +144,10 @@ export function update(s,inputs,dt,fx) {
   if(s.end)return
   s.left=max(0,50-s.t)
   s.bursts=s.bursts.filter(b=>s.t-b.t<1)
-  for(const o of s.orders)o.flash=max(0,o.flash-dt)
+  for(const o of s.orders){
+    o.flash=max(0,o.flash-dt)
+    if(!o.flash)o.rush=o.done.every(v=>v>=0)?0:max(0,o.rush-dt)
+  }
   if(s.orders.every(o=>!o.flash&&o.done.every(v=>v>=0)))s.orders=orders(s)
   for(const b of s.items)b.gone=max(0,b.gone-dt)
   if(s.haul){
@@ -417,6 +421,12 @@ function strings(c,p,i,s) {
 function chestY(s) {
   return s.haul?Y+16+(s.items[18].y-Y-16)*s.haul/1.22:s.items[18].y
 }
+export function rushTag(c,o,x,y){
+  if(!o.rush)return
+  rect(c,x-78,y,156,29,ink,11)
+  label(c,o.flash?'EXPRESS  +$80':'RUSH  '+o.rush.toFixed(1)+'s',x,y+13,15,'#ffe679')
+  if(!o.flash)rect(c,x-62,y+23,124*o.rush/4,3,'#ffe679',2)
+}
 function signs(c,s) {
   for(let i=0;i<2;i++){
     const o=s.orders[i],x=i?859:119
@@ -436,6 +446,7 @@ function signs(c,s) {
       }
     })
     label(c,'+',x+137,52,22,ink)
+    rushTag(c,o,x+117,92)
   }
   rect(c,500,82,280,43,ink,20)
   label(c,s.n+' / 5 ORDERS',586,104,18,cream)

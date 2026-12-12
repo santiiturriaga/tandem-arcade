@@ -128,6 +128,67 @@ function traces(c,s,lead,file){
     y+=s.found.length>5?88:116
   }
 }
+function lostProperty(c,s,view){
+  const {claims,returned,errors}=s.desk,claim=claims[returned]
+  const left=s.talk.filter(t=>!t).length
+  type(c,'GUEST REGISTER    /    CHECK-IN ORDER',110,100,16)
+  type(c,'LOST & FOUND    /    OPTIONAL',674,100,16)
+  type(c,returned+' OF 3',1169,100,16,red,'right')
+  type(c,'NO.',113,157,14)
+  type(c,'GUEST',206,157,14)
+  type(c,'METAL / EMBLEM',348,157,14)
+  type(c,'SHOES',598,157,14,gray,'right')
+  for(const [i,id] of s.cast.entries()){
+    const y=206+i*65,selected=s.focus===i&&claim
+    if(selected){
+      rect(c,107,y-29,499,59,'#0b6073',4)
+      letter(c,'›',100,y,26,pens[0],800,'center')
+    }
+    const color=selected?cream:ink
+    type(c,'#'+(i+1),116,y,17,color)
+    photo(c,id,151,y-18,35,i%2?.04:-.03)
+    letter(c,names[id],206,y,17,color)
+    if(s.talk[i]){
+      letter(c,tag(s.pins[i]),348,y,17,color)
+      type(c,'EU '+s.sizes[i],598,y,16,color,'right')
+    }else type(c,'INTERVIEW NEEDED',348,y,14,selected?cream:gray)
+  }
+  serif(c,claim?'Who left this behind?':'All items returned',675,162,30)
+  // A perforated claim ticket sits over the casebook paper.
+  rect(c,678,201,487,198,'#633a1e30',5)
+  rect(c,675,196,487,198,'#fff8e0',5)
+  for(let y=207;y<392;y+=15)circle(c,710,y,2,'#9c805b')
+  c.save();c.translate(693,295);c.rotate(-Math.PI/2)
+  type(c,claim?'CLAIM    0'+(returned+1):'FILED',0,0,15,red,'center')
+  c.restore()
+  if(claim){
+    serif(c,claim.item,732,230,27,red)
+    line(c,731,258,1141,258,'#bda988')
+    const miss=s.flash?claim.clues.findIndex(note=>!note.fits.includes(s.focus)):-1
+    for(const [i,note] of claim.clues.entries()){
+      const y=288+i*40,color=miss===i?red:ink
+      type(c,'AB'[i],733,y,16,color)
+      letter(c,note.text,761,y,19,color)
+    }
+    const msg=left?'Interview '+left+' more guest'+(left===1?'':'s')+' to return items.':
+      miss>=0?'Clue '+('AB'[miss])+' rules out this guest. Try again.':'Match both clues to one guest.'
+    letter(c,msg,733,370,17,miss>=0?red:pens[0])
+  }else{
+    stamp(c,1126,240,errors?'COMPLETE':'PERFECT',pens[0])
+    serif(c,errors?'Thank you, detectives.':'Three for three!',733,280,27)
+    paragraph(c,errors?'Every item is back with its owner.':'All three returned on the first try.',733,329,393,19,gray)
+  }
+  type(c,'ITEM',675,428,14)
+  type(c,'RETURNED TO',1166,428,14,gray,'right')
+  for(const [i,item] of claims.entries()){
+    const y=465+i*44,done=i<returned
+    line(c,675,y-21,1167,y-21,'#ab916e')
+    letter(c,item.item,675,y,18,done?pens[0]:ink)
+    letter(c,done?'✓  '+names[s.cast[item.owner]]:i===returned?'Pending':'—',1166,y,18,done?pens[0]:gray,600,'right')
+  }
+  const choose=view.local?'A/D or ← →   Select      ·      Space or Enter   Return item':'← →   Select guest      ·      Space   Return item'
+  hint(c,(claim&&!left?choose+'      ·      ':'')+'↑ ↓   Case notes      ·      Shift   Close')
+}
 function profiles(c,s){
   const {file,venue}=facts(s)
   const i=s.focus,id=s.cast[i],known=s.talk[i]
@@ -161,7 +222,7 @@ function profiles(c,s){
     paragraph(c,file.cause,675,y+64,484,20)
     paragraph(c,'Compare the two matching badges with the shoe print. Check the remaining guest’s story against the timeline.',675,490,482,18,gray)
   }else traces(c,s,caseLead(s),file)
-  hint(c,'← →   Browse guests      ·      Space   '+(ready(s)?'Make an accusation':s.page?'Findings':'Case summary')+'      ·      Shift   Return')
+  hint(c,'← →   Guests      ·      ↑ ↓   Lost & Found '+s.desk.returned+'/3      ·      Space   '+(ready(s)?'Make an accusation':s.page?'Findings':'Case summary')+'      ·      Shift   Return')
 }
 function choices(c,s,view,proof){
   const who=s.chosen[0]
@@ -228,5 +289,7 @@ function choices(c,s,view,proof){
 }
 export function dossier(c,s,view){
   if(s.view==='proof'||s.page===2){choices(c,s,view,s.view==='proof');return}
-  backdrop(c);profiles(c,s)
+  backdrop(c)
+  if(s.page===3)lostProperty(c,s,view)
+  else profiles(c,s)
 }

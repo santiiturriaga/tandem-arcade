@@ -511,7 +511,7 @@ function instruments(c,s,positions){
     label(c,'KM/H',43,20,10,col)
     label(c,s.solo&&i?'CPU':'P'+(i+1),113,-4,17,col)
     label(c,p.finish?raceTime(p.finish):'LAP '+(p.lap+1)+'/4',175,-4,17,ivory)
-    const status=p.finish?'FINISHED':p.boost?'BOOST':p.wall?'CURB':p.drift>.1?'DRIFT':p.draft>.5?'DRAFT':p.tank>=40?'READY':'CHARGE'
+    const status=p.glint&&p.cleanLap?'CLEAN!':p.finish?'FINISHED':p.boost?'BOOST':p.wall?'CURB':p.drift>.1?'DRIFT':p.draft>.5?'DRAFT':p.tank>=40?'READY':'CHARGE'
     label(c,status,282,-4,15,col)
     for(let j=0;j<20;j++){
       const v=clamp((p.tank-5*j)*.2,0,1)

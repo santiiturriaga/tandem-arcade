@@ -4,7 +4,7 @@ export const meta={
   id:'dragons', title:'Cloud Riders', genre:'Adventure', color:'#76d9ff',
   goal:'Carry the sun orb through 14 matching gates before the storm catches you.',
   controls:'Fly with WASD. The orb holder taps Space to pass to the dragon whose color matches the next gate. Tap Shift to dash.',
-  tip:'Aim for the center for +20. The other dragon grabs stars. Light four stars between misses to restore a shield.',
+  tip:'The wingmate can catch a star early to widen its ring. Four stars between misses restore a shield. Aim for center for +20.',
   target:3800
 }
 
@@ -16,7 +16,8 @@ const name=(s,i)=>s.solo&&i?'CPU':'P'+(i+1)
 const gateY=(g,t)=>g.y+sin(t*1.88+g.phase)*g.wave
 const starY=(g,t)=>g.star+sin(g.phase+t*2.6)*11
 // At cruising speed the wingmate meets the star just before the carrier reaches the ring.
-const starX=g=>g.x+home[1-g.color]-home[g.color]-50
+const starX=g=>g.x+home[1-g.color]-home[g.color]-112
+const aperture=g=>g.radius+(g.opened?36:0)
 const current=s=>s.gates.find(g=>!g.done)
 const nextSpeed=s=>207+min(14,s.sent)*8
 
@@ -35,7 +36,7 @@ function spawn(s,x){
   const star=k===0?235:y>360?160+rand(s)*103:478+rand(s)*108
   const wave=k<4?0:min(anchor===359?29:47,k*4)
   s.gates.push({x,y,star,wave,phase:rand(s)*TAU,color:s.color,done:0,radius:k<6?72:k<10?65:57,
-    got:false,flash:0,burst:0,delay:0,points:0,center:false,bonus:0})
+    got:false,opened:false,flash:0,burst:0,delay:0,points:0,center:false,bonus:0})
 }
 
 export function create(seed,solo){
@@ -130,10 +131,11 @@ export function update(s,inputs,dt,fx){
       g.got=true;wing.joy=.44
       // Early catches ride with the wingmate until the carrier lights the ring.
       if(g.done>0)lightStar(s,g,fx)
+      else{g.opened=true;fx('keys',1.62,.58)}
     }
     if(g.done)continue
     const p=s.p[g.color],d=g.x-p.x
-    if(s.owner===g.color&&s.pass<=.055&&d<67&&d> -66&&abs(gateY(g,s.t)-p.y)<g.radius){
+    if(s.owner===g.color&&s.pass<=.055&&d<67&&d> -66&&abs(gateY(g,s.t)-p.y)<aperture(g)){
       cross(s,g,true,fx)
     }else{
       // Give a short grace period to a pass already in flight or a last-second turn.
@@ -545,6 +547,16 @@ function star(c,x,y,r){
 }
 function portal(c,s,g,t){
   const x=g.x,y=gateY(g,t),i=g.color,col=colors[i],u=starX(g),v=starY(g,t)
+  if(!g.done&&g===current(s)){
+    // A dotted arc ties each star to its own moving gate.
+    const wing=s.p[1-i],sx=g.opened?wing.x+41:u,sy=g.opened?wing.y-22:v
+    for(let k=0;k<15;k++){
+      const q=(k+(t*(g.opened?9:3))%1)/15
+      const a=mix(sx,x,q)+sin(q*Math.PI)*68,b=mix(sy,y,q)
+      if(g.opened)twinkle(c,a,b,5+sin(t*7+k)*2,'#fff39a')
+      else circle(c,a,b,2.9,'#ffeb81','#8e544780',1.4)
+    }
+  }
   // A missed gate closes its bonus immediately, even if the star is still on screen.
   if(!g.got&&g.done>=0){
     glow(c,u,v,73,'#fff093eb')
@@ -573,7 +585,7 @@ function portal(c,s,g,t){
     c.globalAlpha=1
     return
   }
-  const w=45+3*sin(t*3),h=g.radius+14+2*sin(t*4)
+  const w=45+3*sin(t*3),h=aperture(g)+14+2*sin(t*4)
   const rider=s.p[i],active=g===current(s)
   const aligned=active&&s.owner===i&&abs(rider.y-y)<=24
   // A short, moving lead-in gives a precise height reference, even against the castle.
@@ -587,6 +599,13 @@ function portal(c,s,g,t){
     }
   }
   glow(c,x,y,131,accents[i]+'9a')
+  if(g.opened){
+    glow(c,x,y,163,'#ffe98be0')
+    for(let j=0;j<14;j++){
+      const a=t*1.3+j*TAU/14
+      twinkle(c,x+(w+16)*cos(a),y+(h+22)*sin(a),5+3*cos(t*9+j),'#fffef0')
+    }
+  }
   for(const [width,tint] of [[20,ink],[16,'#ffad4e'],[12,'#fff6af'],[10,accents[i]],[6,col],[2,'#fff']]){
     c.beginPath();c.ellipse(x,y,w,h,0,0,TAU)
     if(width===20){c.fillStyle=accents[i]+'53';c.fill()}
@@ -656,15 +675,17 @@ function status(c,s,view){
   if(!g)return
   const holder=name(s,s.owner),receiver=name(s,g.color),key=view.local&&s.owner?'Enter':'Space'
   const gap=gateY(g,s.t)-s.p[g.color].y
-  const course=abs(gap)<=24?'Lined up':abs(gap)<g.radius?'On course':gap>0?'Dive to the ring':'Climb to the ring'
+  const course=abs(gap)<=24?'Lined up':abs(gap)<aperture(g)?'On course':gap>0?'Dive to the ring':'Climb to the ring'
   let msg=receiver+'   •   '+course,col=colors[g.color]
   if(s.pass){msg=name(s,1-s.owner)+'   →   '+holder;col=colors[s.owner]}
   else if(s.owner!==g.color)msg=holder+'   •   '+key+' to pass to '+receiver
   else if(s.recover){msg='Shield restored!   +1';col=gold}
+  else if(g.opened){msg='Star caught!   •   Wider ring   •   '+course;col=gold}
   else if(s.solo&&g.color===1&&!g.got){
     const dy=starY(g,s.t)-s.p[0].y
     msg='P1   •   '+(abs(dy)<48?'Stay level for the star':dy<0?'Climb for the star':'Dive for the star');col=gold
-  }else if(s.combo>=2)msg+='     '+s.combo+' in a row'
+  }else if(s.sent<2)msg+='     •     '+name(s,1-g.color)+'  catch the star to widen the ring'
+  else if(s.combo>=2)msg+='     '+s.combo+' in a row'
   c.font='800 21px Outfit, sans-serif'
   const w=c.measureText(msg).width+52
   rect(c,640-w/2,648,w,48,panel,18)

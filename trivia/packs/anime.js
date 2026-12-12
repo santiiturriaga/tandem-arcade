@@ -162,4 +162,42 @@ export default [
     Akinori Konoha|Konoha|Akinori; Haruki Komi|Komi|Haruki; Tatsuki Washio|Washio|Tatsuki;
     Yamato Sarukui|Sarukui|Yamato; Wataru Onaga|Onaga|Wataru; Shuichi Anahori|Anahori|Shuichi
   `),
+  topic('Name a human character in our Attack on Titan lineup. Titan shifters count.', `
+    Eren Yeager|Eren|Eren Jaeger|Eren Jäger; Levi Ackerman|Levi|Captain Levi|Rivaille; Mikasa Ackerman|Mikasa;
+    Armin Arlert|Armin|Armin Arlelt; Reiner Braun|Reiner; Erwin Smith|Erwin|Commander Erwin;
+    Hange Zoë|Hange|Hanji|Hanji Zoe; Sasha Braus|Sasha|Sasha Blouse|Potato Girl; Jean Kirstein|Jean|Jean Kirschtein;
+    Annie Leonhart|Annie|Annie Leonhardt; Zeke Yeager|Zeke|Zeke Jaeger; Historia Reiss|Historia|Krista Lenz|Christa Lenz|Krista|Christa;
+    Bertholdt Hoover|Bertholdt|Bertolt Hoover|Bertolt|Berthold; Connie Springer|Connie|Conny Springer|Conny;
+    Ymir|Freckled Ymir; Gabi Braun|Gabi; Falco Grice|Falco; Grisha Yeager|Grisha|Grisha Jaeger;
+    Pieck Finger|Pieck; Ymir Fritz|Founder Ymir; Kenny Ackerman|Kenny|Kenny the Ripper;
+    Marco Bott|Marco|Marco Bodt; Hannes; Petra Ral|Petra; Floch Forster|Floch; Porco Galliard|Porco;
+    Eren Kruger|Kruger|Owl; Carla Yeager|Carla|Carla Jaeger; Rod Reiss|Rod; Dina Fritz|Dina;
+    Yelena; Onyankopon; Niccolo|Nicolo; Dot Pixis|Pixis|Pyxis|Dot Pyxis; Keith Shadis|Shadis|Keith Sadies;
+    Marcel Galliard|Marcel; Colt Grice|Colt; Frieda Reiss|Frieda; Nile Dok|Nile|Nile Dawk;
+    Miche Zacharius|Miche|Mike Zacharias; Moblit Berner|Moblit; Rico Brzenska|Rico; Nanaba; Gelgar; Mitabi Jarnach|Mitabi
+  `),
+  topic('Name a character in our Death Note anime lineup. Shinigami count.', `
+    Light Yagami|Light|Kira|Yagami Light; L|L Lawliet|Ryuzaki|Ryuuzaki; Ryuk|Ryuuk;
+    Misa Amane|Misa|Misa Misa|Amane Misa|Second Kira; Near|Nate River|N; Mello|Mihael Keehl;
+    Rem; Soichiro Yagami|Soichiro|Chief Yagami; Touta Matsuda|Matsuda|Tota Matsuda;
+    Watari|Quillsh Wammy; Teru Mikami|Mikami|Teru; Naomi Misora|Naomi|Misora;
+    Raye Penber|Raye|Penber; Matt|Mail Jeevas; Kiyomi Takada|Takada|Kiyomi;
+    Sayu Yagami|Sayu; Shuichi Aizawa|Aizawa; Kyosuke Higuchi|Higuchi|Yotsuba Kira;
+    Sidoh|Shidoh; Gelus|Jealous; Sachiko Yagami|Sachiko; Kanzo Mogi|Mogi;
+    Hideki Ide|Ide; Hirokazu Ukita|Ukita; Lind L. Tailor|Lind Tailor;
+    Hitoshi Demegawa|Demegawa; Wedy|Weddy; Aiber; Reiji Namikawa|Namikawa; Suguru Shimura|Shimura
+  `),
+  topic('Name a character from our Hunter × Hunter roster, based on the 2011 anime.', `
+    Gon Freecss|Gon|Gon Freecs; Killua Zoldyck|Killua; Hisoka Morow|Hisoka|Hisoka Morrow;
+    Kurapika; Leorio Paradinight|Leorio; Meruem; Chrollo Lucilfer|Chrollo|Kuroro;
+    Isaac Netero|Netero|Chairman Netero; Ging Freecss|Ging|Ging Freecs; Illumi Zoldyck|Illumi|Gittarackur;
+    Kite|Kaito; Neferpitou|Pitou; Biscuit Krueger|Biscuit|Bisky|Biscuit Kruger|Biske;
+    Alluka Zoldyck|Alluka; Komugi; Feitan Portor|Feitan; Silva Zoldyck|Silva; Zeno Zoldyck|Zeno;
+    Shaiapouf|Pouf; Menthuthuyoupi|Youpi|Yupi; Knuckle Bine|Knuckle; Morel Mackernasey|Morel;
+    Wing; Zushi; Machi Komacine|Machi; Uvogin|Uvo; Shizuku Murasaki|Shizuku;
+    Shalnark; Phinks Magcub|Phinks; Pakunoda|Paku; Nobunaga Hazama|Nobunaga;
+    Kalluto Zoldyck|Kalluto; Milluki Zoldyck|Milluki; Palm Siberia|Palm; Shoot McMahon|Shoot;
+    Knov; Pariston Hill|Pariston; Cheadle Yorkshire|Cheadle; Genthru|Bomber; Hanzo; Tonpa;
+    Canary; Gotoh; Mito|Aunt Mito; Melody|Senritsu; Neon Nostrade|Neon; Izunavi|Mizuken
+  `),
 ]

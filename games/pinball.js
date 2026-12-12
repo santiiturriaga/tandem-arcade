@@ -4,7 +4,7 @@ export const meta={
   id:'pinball',title:'Double Tilt',genre:'Action',color:'#ff60e1',
   goal:'Reach 50,000 points in 75 seconds on the neon pinball table.',
   controls:'Space flips your paddle. Tap Shift to nudge the ball away from the drain.',
-  tip:'Hit both gold lanes for multiball. Let your paddle drop between shots.',
+  tip:'Hit both gold lanes for multiball. Light all four bumpers to save one ball from the drain.',
   target:50000
 }
 
@@ -24,7 +24,7 @@ function flipper(){return {a:OPEN,v:0,down:false,cool:0,held:false,bot:0}}
 export function create(seed,solo) {
   return {seed,solo,t:0,score:0,balls:[],flip:[flipper(),flipper()],posts:[0,0,0,0],
     lane:[false,false],lights:[0,0],fx:[],shake:0,wait:.76,streak:0,chain:0,best:0,
-    drains:0,jack:0,shots:0,live:0,launch:0,banner:0,news:''}
+    drains:0,lit:0,jack:0,shots:0,live:0,launch:0,banner:0,news:''}
 }
 function launch(s,fx) {
   const d=rand(s)<.5?1:-1
@@ -109,6 +109,12 @@ function bumper(s,b,index,fx) {
   b.vx+=nx*impulse;b.vy+=ny*impulse
   if(s.posts[index]>.16)return
   s.posts[index]=.26
+  const before=s.lit
+  s.lit|=1<<index
+  if(before!==15&&s.lit===15){
+    show(s,'SAVE READY')
+    fx('hum',1.54,.65)
+  }
   points(s,index===3?145:90,x+nx*r,y+ny*r,col,fx)
 }
 function physics(s,b,dt,fx) {
@@ -171,6 +177,15 @@ export function update(s,inputs,dt,fx) {
     for(let i=s.balls.length-1;i>=0;i--){
       const b=s.balls[i]
       physics(s,b,h,fx)
+      if(s.lit===15&&b.y>681&&b.vy>0){
+        // Route the saved ball to the launcher. A straight bounce can hit
+        // the underside of a raised paddle and immediately drain again.
+        s.lit=0
+        burst(s,b.x,681,gold);show(s,'BALL SAVED')
+        s.balls.splice(i,1)
+        launch(s,fx)
+        continue
+      }
       if(b.y>716 || b.x<212 || b.x>1068) {
         s.balls.splice(i,1)
         if(!s.balls.length) {
@@ -461,7 +476,20 @@ function hud(c,s) {
     label(c,msg,640,459,s.banner?21:25,s.banner?gold:multi>1?cyan:'#fff')
     if(!s.banner&&s.chain)rect(c,546,476,188*s.chain/2.24,3,pink,1.5)
   }
-  if(s.t<5)label(c,'Light both stars for multiball',640,682,19,'#ffe8a9')
+  // A lit miniature of the four bumpers shows which ones still need a hit.
+  rect(c,47,501,136,137,'#100a28c9',22)
+  for(let j=0;j<4;j++){
+    const [x,y,,hue]=posts[j],lit=s.lit&(1<<j)
+    const px=115+(x-640)*.225,py=552+(y-243)*.31
+    if(lit)glow(c,px,py,24,hue+'94')
+    circle(c,px,py,10,lit?hue:'#211735',hue,2)
+  }
+  label(c,s.lit===15?'SAVE READY':'BALL SAVE',115,618,16,s.lit===15?gold:'#dbceff')
+  if(s.lit===15){
+    glow(c,640,691,87,'#ffcd4573')
+    line(c,487,695,793,695,gold,4)
+    line(c,487,693,793,693,'#fff',2)
+  }else if(s.t<5)label(c,'Light both stars for multiball',640,682,19,'#ffe8a9')
 }
 export function draw(c,s,view) {
   const cover=view.cover,t=cover?1.92:s.t
