@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.tmp/
+playwright-report/
+*.log
+.env*
+.DS_Store
+Thumbs.db
+__pycache__/
