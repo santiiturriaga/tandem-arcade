@@ -1,6 +1,30 @@
 # Updating Tandem games
 
-Tandem ships browser snapshots from `public/ports/`. Playing or building the arcade does not require the source projects. Refresh one snapshot at a time from a trusted release. Each game runs in a same-origin frame and can access arcade storage.
+Tandem ships browser snapshots from `public/ports/`. Playing or building the arcade does not require the source projects. Only import trusted releases. Each game runs in a same-origin frame and can access arcade storage.
+
+## Optional local refresh
+
+With Python 3, Git and the game dependencies installed, create an ignored `.env.ports.local` file in the Tandem root. Its contents are JSON. Include only the games you maintain and use paths relative to Tandem or absolute paths with forward slashes.
+
+```json
+{
+  "sunward": "../exports/Sunward.html",
+  "joyshift": "../exports/Joyshift",
+  "tidefall": "../island/TIDEFALL.html",
+  "fractle": "../exports/Fractle Island.html",
+  "chimpillion": "../exports/Chimpillion.html",
+  "drivesim": true
+}
+```
+
+- `npm run ports:check` stages a fresh comparison without replacing snapshots. Exit 0 means all configured games match, 1 means differences and 2 means an import failed or no map exists. Append `-- --game fractle` to check one game.
+- `npm run ports:sync` refreshes changed snapshots immediately. `npm run dev` and `npm run build` do this automatically when the map exists. Dev also watches the configured files and waits for changes to settle. Restart dev after editing the map or adding DriveSim modules. The automatic importer checks for script and canvas markers and stops if DriveSim’s public asset list changes. Local refresh never pushes a commit or publishes the standalone projects.
+- Set `$env:TANDEM_PORTS = 'off'` in PowerShell to bypass both automatic hooks. Remove the variable to resume. Without the local map, development and builds use the bundled games and need no Python.
+- DriveSim always reads the parent simulator checkout. The automatic build stages its browser adaptation with only static asset paths already in Tandem’s Git HEAD. Review new assets manually. The standalone simulator, desktop bridge and saves stay separate.
+
+The importer checks the generated files under `.tmp/` before swapping a changed game directory. It skips unchanged content, protects local edits, and records successful imports in ignored `.tmp/ports-*.json` files. If an export is missing, incomplete or incompatible, the automatic hooks warn and keep that game’s saved copy. Check the error, finish the export and rerun the comparison. If a previous swap left a `.previous` backup, inspect it before resuming. Run `python tests/auto_ports.py` for isolated tests.
+
+No hook commits, uploads or deploys files. Check the diff and play through changed games before publishing. Existing hosted pages update after publishing a new arcade build.
 
 ## Five standalone exports
 

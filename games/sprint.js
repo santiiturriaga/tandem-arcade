@@ -4,7 +4,7 @@ export const meta={
   id:'sprint',title:'Rain Check',genre:'Action',color:'#ffe56b',
   goal:'Collect the six ducklings on the island and carry them to the shops at the top.',
   controls:'A/D waddles. W/S hops one lane. Space jumps two. Shift slows cars for both ducks.',
-  tip:'Leap onto the gold mark at the center of a barge for an instant second leap. Deliver together for a bonus.',
+  tip:'Leap onto a gold mark for another leap. Lily pads grow across both lanes so your partner can follow.',
   target:1990
 }
 // Coordinates are in logical pixels on a 640 × 360 street.
@@ -20,7 +20,7 @@ const newDuck=i=>({x:i?464:176,face:i?-1:1,row:7,from:7,air:0,span:.28,step:0,lo
   slow:0,hold:0,bag:false,total:0,stun:0,home:7})
 export function create(seed,solo) {
   const s={seed,solo,t:0,score:0,left:75,home:0,p:[newDuck(0),newDuck(1)],events:[],
-    shift:0,phase:Array(8).fill(0),pair:-9,who:-1,awake:0,kids:[]}
+    pads:[null,null],shift:0,phase:Array(8).fill(0),pair:-9,who:-1,awake:0,kids:[]}
   for(let r=1;r<7;r++)if(speed[r])s.phase[r]=pitch[r]*rand(s)
   s.phase[5]=132+rand(s)*17
   for(let j=0;j<6;j++)s.kids.push(56+104*j+floor(rand(s)*17)-8)
@@ -34,8 +34,11 @@ function center(s,x,r,time=0){
   const start=s.phase[r]+velocity(s,r)*time
   return start+Math.round((x-start)/pitch[r])*pitch[r]
 }
+function pad(s,x,r,time=0,margin=0){
+  return river(r)&&s.pads.some(p=>p&&p.until>s.t+time&&abs(p.x-x)<=33-margin)
+}
 function safe(s,x,r,time=0,margin=0){
-  if(!speed[r])return true
+  if(!speed[r]||pad(s,x,r,time,margin))return true
   const d=abs(x-center(s,x,r,time))
   return river(r)?d<=radius[r]+2-margin:d>=radius[r]+7+margin
 }
@@ -100,10 +103,12 @@ function move(s,u,i,dt,fx){
     event(s,p.x,rowY(p.row),'step',i)
     if(p.span>.3&&river(p.row)&&abs(p.x-center(s,p.x,p.row))<=14){
       p.skip=0
+      s.pads[i]={x:p.x,until:s.t+3.5}
       event(s,p.x,rowY(p.row),'heart',i,'LEAP READY')
+      fx('splash',1.75,.51)
       fx('gem',1.73,.51)
     }
-  }else if(river(p.row))p.x+=dt*velocity(s,p.row)
+  }else if(river(p.row)&&!pad(s,p.x,p.row))p.x+=dt*velocity(s,p.row)
   if(!safe(s,p.x,p.row)||p.x<17||p.x>623){reset(s,p,i,fx);return}
   if(p.row===3){
     p.home=3
@@ -131,6 +136,7 @@ export function update(s,inputs,dt,fx){
   if(s.end)return
   s.left=Math.max(0,s.left-dt)
   s.shift=Math.max(0,s.shift-dt)
+  for(let i=0;i<2;i++)if(s.pads[i]?.until<=s.t)s.pads[i]=null
   while(s.events.length&&s.t-s.events[0].t>.7)s.events.shift()
   for(let r=1;r<=6;r++)s.phase[r]+=velocity(s,r)*dt
   move(s,inputs[0],0,dt,fx)
@@ -560,6 +566,25 @@ function frame(c,s,view){
       for(let j=0;j<4;j++)box(c,x-j,y-6+j,1+j*2,1,gold)
     }
   }
+  for(const [i,p] of s.pads.entries())if(p){
+    const left=p.until-t
+    for(const r of [4,5]){
+      const y=rowY(r)+2
+      for(let j=-1;j<=1;j++){
+        const x=p.x+j*21,v=y+Math.sin(t*5+j+r)*1.5
+        box(c,x-11,v-7,23,17,night)
+        box(c,x-13,v-4,27,11,night)
+        box(c,x-10,v-6,21,13,'#168569')
+        box(c,x-12,v-3,25,8,'#38bf78')
+        box(c,x-8,v-5,17,6,'#94ed86')
+        pixelLine(c,x,v,x+j*9,v+4,'#1b805e')
+        if(j)shine(c,x,v-3,2,palette[i])
+        else{box(c,x-4,v-5,9,3,'#ff98b6');box(c,x-2,v-7,5,6,'#fff6d1');box(c,x-1,v-4,3,2,gold)}
+      }
+      box(c,p.x-33,y+10,66,3,night)
+      box(c,p.x-32,y+11,64*left/3.5,1,left<1?gold:palette[i])
+    }
+  }
   if(s.shift){
     for(const y of [105,174,280,315]){
       box(c,0,y,640,1,'#79ffcb')
@@ -609,6 +634,10 @@ function hud(c,s,view){
   label(c,Math.ceil(s.left)+'s',198,31,20,s.left<=12?'#ff7895':'#fff')
   line(c,239,18,239,42,'#5e547d',2)
   label(c,s.shift?'SLOW '+s.shift.toFixed(1):s.kids.length+' WAITING',291,31,15,s.shift?'#92ffd0':'#b8ceff')
+  if(s.pads.some(Boolean)){
+    rect(c,389,10,370,40,'#100e2be6',8)
+    label(c,'Cross on the lily pads before they sink',574,30,17,'#abffaf')
+  }
   for(const [i,p] of s.p.entries()){
     const x=801+i*153,hue=palette[i],keys=view.local&&i?['Enter','/']:['Space','Shift']
     rect(c,x,10,145,40,'#100e2bea',8)

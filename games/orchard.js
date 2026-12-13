@@ -3,8 +3,8 @@ import {TAU,clamp,rand,rng,circle,rect,line,label,glow,sky} from '../lib/kit.js'
 export const meta = {
   id:'orchard', title:'Pear Pressure', genre:'Puzzle', color:'#ffb752',
   goal:'Merge matching fruit into a giant watermelon before the basket overflows.',
-  controls:'Move with A and D. Tap Space to drop. Shift shakes the basket.',
-  tip:'The sparkle marks a matching drop. Chain three merges to refresh both shakes. Partner merges pay extra.',
+  controls:'Move with A and D. Tap Space to drop. Shift shakes the basket. W swaps with the shared shelf.',
+  tip:'Save fruit for your partner on the shelf. Each drop unlocks another swap. A sparkle marks a match.',
   target:12000
 }
 const {sin,cos,abs,min,max,hypot,floor,round}=Math
@@ -15,7 +15,7 @@ const colors=['#5ff5ff','#ff819b'], ink='#572d38'
 const nextFruit=s=>floor(rand(s)*4)
 const fruit=(x,y,n,w,age=0)=>({x,y,n,w,a:age,v:0,u:0,r:0})
 export function create(seed,solo) {
-  const s={seed,solo,t:0,score:0,fruit:[],hands:[],drops:0,best:0,warning:0,events:[],chain:0,count:0,refresh:0,shake:0,lock:0,team:0}
+  const s={seed,solo,t:0,score:0,shelf:-1,stored:false,swap:-1,fruit:[],hands:[],drops:0,best:0,warning:0,events:[],chain:0,count:0,refresh:0,shake:0,lock:0,team:0}
   // A fresh bed of fruit offers a useful first move on either side.
   let x=L+7,last=-1
   while(x<H-70) {
@@ -38,6 +38,16 @@ function drive(s,p,i,u,dt,fx) {
   p.cool=max(0,p.cool-dt)
   p.bump=max(0,p.bump-dt)
   p.queue=max(0,p.queue-dt)
+  // One shared slot. A held direction cannot take the fruit back after a drop.
+  if(u.y<0&&!p.up&&!s.stored&&!p.queue&&!p.cool){
+    const old=s.shelf
+    s.shelf=p.n
+    p.n=old<0?p.next:old
+    if(old<0)p.next=nextFruit(s)
+    s.stored=true;s.swap=s.t;s.sender=i
+    fx('keys',old<0?1.25:1.67,.63)
+  }
+  p.up=u.y<0
   p.x=clamp(p.x+u.x*352*dt,L+R[p.n],H-R[p.n])
   if(u.bp&&!p.bump) {
     p.bump=4.5
@@ -55,6 +65,7 @@ function drive(s,p,i,u,dt,fx) {
     f.v=48
     s.fruit.push(f)
     s.drops++
+    s.stored=false
     s.lock=.095
     p.n=p.next
     p.next=nextFruit(s)
@@ -455,6 +466,21 @@ export function draw(c,s,view) {
   const t=s.t
   sign(c,179,s.hands[0],0,t)
   sign(c,1101,s.hands[1],1,t)
+  const age=t-s.swap
+  wood(c,87,529,184,80)
+  rect(c,96,538,166,61,ink,13)
+  circle(c,131,568,24,'#fff1c6')
+  if(s.shelf>=0)drawFruit(c,131,568,s.shelf,21,sin(t*3)*.12)
+  else label(c,'+',131,567,25,ink)
+  label(c,'SHELF',207,556,16,'#fff1c6')
+  label(c,s.stored?'Drop first':view.local?'W / ↑ swap':'W swap',207,580,15,s.stored?'#ffbf8e':'#b5ffb0')
+  if(age<.55){
+    const u=age/.55,x=s.hands[s.sender].x
+    for(let j=0;j<11;j++){
+      const f=clamp(u-j*.024,0,1)
+      twinkle(c,x+(131-x)*f,148+420*f-129*sin(f*Math.PI),(12-j)*(1-u),j%2?'#fff6bb':colors[s.sender])
+    }
+  }
   c.translate(sin(t*91)*s.shake*18,0)
   oval(c,640,684,358,26,'#4a732b61')
   rect(c,L,lip,H-L,B-lip+8,gradient(c,lip,B,'#fffbe4ee','#ffe5ad'))

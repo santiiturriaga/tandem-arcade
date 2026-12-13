@@ -36,6 +36,30 @@ function windMap(){
   return tex
 }
 
+
+// Tileable pockets of air in the foam. The two nearest bubbles define
+// thin walls that stretch apart as a crest breaks.
+function spindrift(){
+  const n=256,k=15,random=rng(47),data=new Uint8Array(n*n)
+  const sites=Array.from({length:k*k},()=>[random(),random()])
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const u=i*k/n,v=j*k/n
+    let a=8,b=8
+    for(let y=Math.floor(v)-1;y<=Math.floor(v)+1;y++)for(let x=Math.floor(u)-1;x<=Math.floor(u)+1;x++){
+      const pt=sites[(x+k)%k+((y+k)%k)*k]
+      const r=(x+pt[0]-u)**2+(y+pt[1]-v)**2
+      if(r<a){b=a;a=r}else if(r<b)b=r
+    }
+    data[j*n+i]=255*Math.min(1,.13*random()+Math.exp(-6*(Math.sqrt(b)-Math.sqrt(a))))
+  }
+  const tex=new T.DataTexture(data,n,n,T.RedFormat)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.magFilter=T.LinearFilter
+  tex.minFilter=T.LinearMipmapLinearFilter
+  tex.generateMipmaps=tex.needsUpdate=true
+  return tex
+}
+
 const skyVertex=`
   varying vec3 ray;
   void main(){
@@ -66,20 +90,23 @@ const skyFragment=`
     float flare=pow(angle,12.);
     vec3 edge=mix(vec3(.62,.79,.90),vec3(1.,.66,.34),flare);
     vec3 color=mix(edge,vec3(.036,.177,.347),1.-exp(-h*4.5));
-    vec2 p=d.xz/(h+.085)*1.45+vec2(clock*.024,4.);
+    vec2 p=d.xz/(h+.085)*1.76+vec2(clock*.024,4.);
+    p+=.24*texture2D(wind,p*.093).rg;
     float a=clouds(p),b=clouds(p+sun.xz*.17);
     float cloud=smoothstep(.415,.635,a)*smoothstep(.003,.075,h);
     float rim=clamp((a-b)*3.+.54-(a-.54)*1.9,.0,1.);
     vec3 storm=mix(vec3(.104,.185,.273),vec3(.85,.89,.935),rim);
     storm=mix(storm,vec3(1.,.72,.47),flare*(.64-.42*cloud));
     color=mix(color,storm,cloud*.96);
-    color+=vec3(1.,.58,.22)*(.23*flare+.64*pow(angle,170.)+1.35*pow(angle,1390.))*(1.-cloud*.73);
+    color+=vec3(1.,.58,.22)*(.12*flare+.36*pow(angle,170.)+.74*pow(angle,1390.))*(1.-cloud*.73);
     color+=vec3(1.,.89,.65)*3.*(1.-smoothstep(.010,.012,length(d-sun)));
     gl_FragColor=vec4(mix(edge,color,smoothstep(-.025,.015,d.y)),1.);
     #include <colorspace_fragment>
   }`
 
 const seaVertex=`
+  uniform float gridOpacity;
+  uniform vec4 impact;
   uniform float clock;
   varying vec3 sea;
   varying vec3 waves;
@@ -97,7 +124,13 @@ const seaVertex=`
     swell(vec2(-4.3,17.34),-3.6,.006,p);
     float farSea=smoothstep(3.02,6.,max(abs(p.x),abs(p.y)));
     // The chart follows sea level to keep grazing-angle cell picks accurate.
-    sea=vec3(p.x,waves.z*mix(.078,.92,farSea)*(1.-smoothstep(10.,28.,length(p)))-.004,p.y);
+    float scale=mix(mix(.31,.085,gridOpacity),1.07,farSea);
+    float y=waves.z*scale*(1.-smoothstep(10.,28.,length(p)))-.004;
+    if(impact.w>0.){
+      float r=length(p-impact.xy)-impact.z;
+      y+=impact.w*.048*cos(r*13.)*exp(-13.*r*r);
+    }
+    sea=vec3(p.x,y,p.y);
     gl_Position=projectionMatrix*viewMatrix*vec4(sea,1.);
   }`
 const seaFragment=`
@@ -105,6 +138,9 @@ const seaFragment=`
   uniform vec3 sun;
   uniform float clock;
   uniform vec4 hulls[7];
+  uniform sampler2D bubbles;
+  uniform sampler2D coastMap;
+  uniform vec4 wreck;
   uniform float gridOpacity;
   uniform vec4 impact;
   varying vec3 sea;
@@ -123,7 +159,12 @@ const seaFragment=`
     float nearWave=1.-smoothstep(7.,26.,length(p));
     vec2 slope=waves.xy*(.08+.38*nearWave)+(vec2(a.r,a.g*1.6)*.196+b.gr*.215+c.rg*.18)*chop;
     vec3 cap=texture2D(wind,p*vec2(.81,1.87)+clock*vec2(.013,-.136)).rgb-.5;
-    slope+=cap.rg*.087;
+    vec3 fine=texture2D(wind,p*vec2(1.94,4.53)+clock*vec2(.21,-.57)+c.b*.078,-.8).rgb-.5;
+    slope+=cap.rg*.085+fine.rg*.13;
+    vec2 drift=p*vec2(.97,1.47)+.092*b.bb+.04*c.bg+.014*cap.rg;
+    float lace=texture2D(bubbles,drift+vec2(.013,-.18)*clock).r;
+    float froth=texture2D(bubbles,drift.yx*2.75+.15*b.rg+clock*.29).r;
+    float turbulence=clamp(.48+c.b*.92+cap.b*.66+fine.b*.61+.36*lace,.0,1.);
     float wash=0.;
     if(impact.w>.0){
       vec2 delta=p-impact.xy;
@@ -141,33 +182,61 @@ const seaFragment=`
     float horizon=1.-smoothstep(.0,.64,refl.y);
     vec3 sky=mix(vec3(.076,.266,.448),vec3(.51,.72,.88),horizon*horizon);
     sky=mix(sky,vec3(1.,.57,.26),pow(facing,19.)*.71);
-    float trough=clamp(.36+waves.z*3.28+a.b*.46+slope.y*.56,.0,1.);
-    vec3 below=mix(vec3(.002,.021,.060),vec3(.011,.194,.225),trough);
+    float trough=clamp(.31+waves.z*3.07+a.b*.59+slope.y*.62+fine.b*.25,.0,1.);
+    vec3 below=mix(vec3(.001,.017,.049),vec3(.008,.172,.193),trough);
     vec3 color=mix(below,sky,min(.77,fresnel*.82));
     float sunPath=pow(facing,84.)*.26+pow(facing,620.)*1.05+pow(facing,2700.)*4.;
-    color+=vec3(1.,.73,.42)*sunPath;
-    float ridge=waves.z+a.b*.032+b.b*.049+c.b*.062;
-    float foam=smoothstep(.076,.176,ridge)*smoothstep(-.095,.32,c.b+cap.b)*chop;
-    foam+=.23*smoothstep(.064,.14,ridge)*smoothstep(.13,.39,cap.g+b.g);
-    // A hull's local coordinates also drive the bow curl, stern wash and
-    // reflected dark shape. Hidden ships never enter the uniform list.
+    color+=vec3(1.,.68,.36)*min(1.17,sunPath*.84);
+    float ridge=waves.z+a.b*.054+b.b*.053+c.b*.073;
+    float foam=smoothstep(.087,.168,ridge)*smoothstep(.27,.96,turbulence+.21*lace)*chop;
+    foam+=.36*smoothstep(.072,.147,ridge)*smoothstep(.62,1.07,cap.g+b.g+lace*.47);
+    // Approximate the broken reflection from the local hull profile and
+    // view slope. Only disclosed hulls contribute to reflections or wakes.
     for(int i=0;i<7;i++){
       vec4 h=hulls[i];
       vec2 q=p-h.xy;
-      if(h.w>.001 && dot(q,q)<h.z*h.z*7.){
-        if(h.z<.0)q=vec2(q.y,-q.x);
+      if(h.w>.001 && dot(q,q)<h.z*h.z*8.5+1.){
+        vec2 eye=v.xz;
+        if(h.z<.0){q=vec2(q.y,-q.x);eye=vec2(eye.y,-eye.x);}
         float len=abs(h.z),size=h.w;
         float x=q.x/len,z=abs(q.y)/size;
-        float contour=.24*(1.-smoothstep(.42,1.05,x)*.99-.37*smoothstep(.73,1.05,-x));
-        float width=contour+.043*(a.b+b.b)+.17*max(0.,-x-.5);
-        float bow=1.-smoothstep(.024,.105,abs(z-width));
-        float stream=1.-smoothstep(.04,.34,z);
-        float taper=smoothstep(-2.36,-.75,x)*(1.-smoothstep(.92,1.12,x));
-        color*=1.-.66*(1.-smoothstep(.16,.49,z+b.b*.09))*smoothstep(-1.18,-.76,x)*(1.-smoothstep(.74,1.2,x));
-        foam+=taper*(bow*.9+stream*smoothstep(.78,1.35,-x))*smoothstep(-.34,.17,b.b+c.b+.09);
+        float beam=i==4?.187:(i==0||i==5?.203:.219);
+        float contour=beam*(1.-smoothstep(.385,1.045,x)*.99-.56*smoothstep(.77,1.03,-x));
+        float side=z-contour;
+        float fade=smoothstep(-1.08,-.92,x)*(1.-smoothstep(.9,1.04,x));
+        float shadow=(1.-smoothstep(-.04,.22,side+.09*b.b))*fade;
+        vec2 bounce=q-eye*(.16+.47*turbulence)/(.56+v.y)+slope*.48+fine.rg*.16;
+        float reflected=(1.-smoothstep(.11,.38,abs(bounce.y)/size))*(1.-smoothstep(.57,1.04,abs(bounce.x)/len));
+        color=mix(color,vec3(.011,.019,.027),max(shadow*.81,reflected*.78));
+        color+=reflected*.108*vec3(1.,.83,.53)*smoothstep(.63,.96,turbulence+.13*froth);
+        float boundary=side+.048*(b.b+c.b+fine.b)-.016;
+        float skirt=(1.-smoothstep(.006,.092,abs(boundary)))*fade;
+        float bow=1.-smoothstep(.014,.061,abs(z-.25*(1.02-x)+.058*c.b));
+        bow*=smoothstep(-.9,.73,x)*(1.-smoothstep(.91,1.09,x));
+        float fan=max(0.,-x-.55);
+        float wave=1.-smoothstep(.016,.139,abs(z-.21-.21*fan+.087*(b.b+c.b)));
+        float trail=smoothstep(.76,1.23,-x)*(1.-smoothstep(.04,.39,z+.13*b.b));
+        float taper=smoothstep(-2.54,-.93,x);
+        foam+=skirt*(.19+turbulence*.86+.16*lace)+bow*(.23+.75*turbulence);
+        foam+=(trail*1.26+wave*smoothstep(.0,.61,fan))*taper*(.22+turbulence*.68+.32*lace);
       }
     }
-    color=mix(color,vec3(.69,.91,.96),clamp(foam+wash,.0,.93));
+    if(wreck.w>0.){
+      vec2 q=p-wreck.xy;
+      float r=length(q)+.086*(b.b+2.*c.b);
+      foam+=wreck.w*(1.-smoothstep(.06,1.02,r))*(.43+turbulence+lace);
+      foam+=wreck.w*(1.-smoothstep(.02,.23,abs(r-wreck.z)))*turbulence;
+    }
+    // The shoreline field is baked from the same rock footprints as the
+    // geometry. Shoaling turquoise water breaks against the ledges in sets.
+    float shoal=texture2D(coastMap,p/80.+.5).r;
+    float setWave=sin(9.*shoal-clock*2.78+p.x*.81+p.y*.62+b.b*1.7);
+    color=mix(color,vec3(.025,.245,.231),shoal*.48);
+    foam+=smoothstep(.12,.82,shoal+.13*setWave+.16*b.b)*(.22+turbulence*.69+.17*lace);
+    foam+=smoothstep(.09,.4,shoal)*smoothstep(.48,1.,setWave)*(.11+turbulence*.66);
+    float white=clamp(foam+wash,0.,1.);
+    vec3 foamColor=mix(vec3(.34,.61,.65),vec3(.94,.99,1.),clamp(.36+.47*lace+.38*froth+fine.b*.83,.0,1.));
+    color=mix(color,foamColor,smoothstep(.0,1.,white)*.92);
     color=mix(color,vec3(.45,.64,.745),smoothstep(15.,104.,dist)*.84);
     vec2 g=p/stepSize,aa=max(fwidth(g),vec2(.0001));
     vec2 e=abs(fract(g+.5)-.5)/aa;
@@ -188,9 +257,10 @@ export function openSea(world){
   world.add(sun,new T.HemisphereLight(0xe2f2ff,0x527485,1.67))
   const uniforms={
     sun:{value:new T.Vector3(.421,.078,-1).normalize()},
-    wind:{value:windMap()},clock:{value:0},gridOpacity:{value:1},impact:{value:new T.Vector4(0,0,0,0)},
+    wind:{value:windMap()},bubbles:{value:spindrift()},wreck:{value:new T.Vector4(0,0,0,0)},clock:{value:0},gridOpacity:{value:1},impact:{value:new T.Vector4(0,0,0,0)},
     hulls:{value:range(7).map(()=>new T.Vector4(0,0,0,0))}
   }
+  world.userData.wreck=uniforms.wreck.value
   world.userData.hulls=uniforms.hulls.value
   world.userData.gridOpacity=uniforms.gridOpacity
   world.userData.impact=uniforms.impact.value
@@ -199,10 +269,11 @@ export function openSea(world){
   vault.frustumCulled=false
   vault.renderOrder=2
   const water=new T.ShaderMaterial({uniforms,vertexShader:seaVertex,fragmentShader:seaFragment})
-  const ocean=new T.PlaneGeometry(20,20,236,236).rotateX(-pi/2),pts=ocean.attributes.position
+  const ocean=new T.PlaneGeometry(20,20,214,214).rotateX(-pi/2),pts=ocean.attributes.position
   const expand=t=>t+Math.sign(t)*Math.max(0,Math.abs(t)-5.7)**3*1.55
   for(let i=0;i<pts.count;i++)pts.setXYZ(i,expand(pts.getX(i)),0,expand(pts.getZ(i)))
   mesh(world,ocean,water)
-  const shore=coast(world)
+  const shore=coast(world,uniforms.wind.value)
+  uniforms.coastMap={value:shore.coastMap}
   return {update(time){uniforms.clock.value=time;shore.update(time)}}
 }

@@ -48,10 +48,10 @@ function makeNoise(random){
 
 function sky(world,grain,time){
   world.background=new T.Color(haze)
-  world.fog=new T.FogExp2(haze,.012)
-  const sun=new T.DirectionalLight(0xffe4bd,3.24)
+  world.fog=new T.FogExp2(haze,.013)
+  const sun=new T.DirectionalLight(0xffe5c3,3.02)
   sun.position.copy(light)
-  world.add(sun,new T.HemisphereLight(0xcbe1ff,0xffad6b,1.28))
+  world.add(sun,new T.HemisphereLight(0xd1e5ff,0xf9b282,1.36))
   const mat=new T.ShaderMaterial({
     uniforms:{grain:{value:grain},time,sun:{value:light.clone().normalize()},haze:{value:new T.Color(haze)}},
     depthWrite:false,side:T.BackSide,
@@ -129,6 +129,16 @@ function surface(name,grain,code,opts={},extra={}){
       uniform sampler2D imprints;
       uniform float time;
     `+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+code)
+      .replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        // Project the relief gradient into the tangent plane. Sharing the
+        // filtered pigment samples keeps distant grains from scintillating.
+        vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+        vec3 a=cross(dy,normal),b=cross(normal,dx);
+        float det=dot(dx,a);
+        vec3 slope=(dFdx(relief)*a+dFdy(relief)*b)*sign(det)/max(1.e-9,abs(det));
+        normal=normalize(normal-slope/(1.+2.7*length(slope)));
+      `)
   }
   // Resource collection in the table renderer also handles custom maps.
   m.grain=grain
@@ -152,16 +162,21 @@ function ground(world,grain,time,imprints){
     vec4 basin=texture2D(grain,p*.028);
     float dist=length(vViewPosition);
     // Interference between two wind directions splits the ripple crests.
-    float u=dot(p,vec2(27.,16.))+11.*n.b+19.*basin.b+.84*micro.b;
-    float v=dot(p,vec2(30.,13.))+15.*n.b+13.*basin.b;
+    float u=dot(p,vec2(27.,16.))+11.*n.b+19.*basin.b+.84*micro.b+1.6*n.g;
+    float v=dot(p,vec2(30.,13.))+15.*n.b+13.*basin.b+.75*micro.b;
     float r=mix(sin(u)+.43*sin(2.*u-.65),sin(v)+.34*sin(2.*v-.3),smoothstep(.26,.74,n.a));
     float visible=(1.-smoothstep(.68,3.15,fwidth(u)))*(1.-smoothstep(6.,19.,dist));
     float shadow=texture2D(imprints,vec2(p.x,-p.y)/72.+.5).r;
     shadow=mix(shadow,1.,smoothstep(31.,36.,max(abs(p.x),abs(p.y))));
     float valley=clamp(-.12+.71*n.a+.47*basin.b+.19*micro.g,0.,1.);
-    vec3 sand=mix(vec3(.535,.208,.073),vec3(1.,.713,.376),valley);
-    sand*=1.+visible*(.109*r*(.07+1.37*n.b)+.22*(n.r-.5)+.29*(micro.r-.5));
-    sand*=.9+.12*n.b+.082*n.g;
+    vec3 sand=mix(vec3(.475,.183,.064),vec3(.98,.677,.349),valley);
+    float windward=smoothstep(.14,.69,.62*n.b+.38*basin.a);
+    float relief=visible*(.0067*r*windward+.0011*micro.r+.0024*micro.g+.0016*n.r);
+    sand*=1.+visible*(.093*r*windward+.28*(n.r-.5)+.33*(micro.r-.5));
+    sand*=.83+.18*n.b+.157*n.g;
+    float ledge=max(abs(p.x),abs(p.y));
+    sand*=mix(.58,1.,smoothstep(3.21,3.46,ledge+.055*n.g));
+    sand*=1.-.24*smoothstep(.62,.87,micro.g)*smoothstep(.44,.72,n.g);
     sand*=mix(vec3(.22,.31,.52),vec3(1.),shadow*shadow);
     float drift=texture2D(grain,p*vec2(.095,.33)+vec2(time*.048,-.008*time)).b;
     sand+=vec3(.14,.102,.072)*smoothstep(.58,.92,drift)*smoothstep(4.,7.,length(p));
@@ -341,20 +356,29 @@ export function desert(world){
   const grain=makeNoise(random)
   sky(world,grain,time)
   const weather=`
-    vec2 pos=xyz.xz+vec2(.43,1.36)*xyz.y;
     vec4 fleck=texture2D(grain,pos*.67);
     vec4 vein=texture2D(grain,pos*.26+fleck.b*.047);
     vec4 rock=texture2D(grain,pos*vec2(.091,.33)+vein.b*.05);
-    float pores=smoothstep(.66,.92,fleck.g)*smoothstep(.48,.81,vein.g);
-    diffuseColor.rgb*=.65+.24*vein.b+.18*fleck.g+.2*rock.b+.11*vein.r-.47*pores;
+    float pores=smoothstep(.62,.87,fleck.g)*smoothstep(.43,.78,vein.g);
+    diffuseColor.rgb*=.48+.31*vein.b+.24*fleck.g+.26*rock.b+.18*vein.r-.47*pores;
     float crack=abs(rock.b+.07*vein.g+.015*fleck.g-.48);
-    diffuseColor.rgb*=1.-.26*(1.-smoothstep(.002,.014,crack))*smoothstep(.38,.62,vein.a);
+    float fissure=(1.-smoothstep(.002,.014,crack))*smoothstep(.43,.73,vein.a);
+    diffuseColor.rgb*=1.-.23*fissure;
+    float relief=.0022*fleck.g+.0011*fleck.r+.0032*vein.g+.004*rock.b-.003*pores-.0013*fissure;
   `
-  const stone=surface('giza-stone',grain,weather,{vertexColors:true})
-  const plaza=surface('giza-plaza',grain,weather+`
+  const stone=surface('giza-stone',grain,'vec2 pos=xyz.xz+vec2(.43,1.36)*xyz.y;'+weather,{vertexColors:true})
+  const plaza=surface('giza-plaza',grain,`
+    vec2 block=floor(xyz.xz/.74);
+    vec2 pos=xyz.xz+vec2(.723*block.y,.437*block.x)+vec2(.43,1.36)*xyz.y;
+  `+weather+`
     float edge=max(abs(xyz.x),abs(xyz.z));
-    float drift=smoothstep(2.38,3.75,edge)*smoothstep(.33,.92,.45*rock.a+.45*vein.b+.24*fleck.g+.2*vein.r);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.562,.247),drift);
+    vec2 joint=abs(fract(xyz.xz/.74)-.5);
+    float lip=smoothstep(.412,.499,max(joint.x,joint.y))*(1.-smoothstep(2.95,2.98,edge));
+    float drift=smoothstep(2.42,3.75,edge)*smoothstep(.33,.92,.45*rock.a+.45*vein.b+.24*fleck.g+.2*vein.r);
+    drift+=lip*(.09+.38*smoothstep(.43,.86,vein.a*fleck.g+.39*vein.g));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.455,.216),drift);
+    diffuseColor.rgb*=1.-.24*lip;
+    relief-=.006*lip;
   `,{vertexColors:true})
   paving(world,plaza,random)
   const imprints=canvas(2048,2048,(c,w)=>{

@@ -4,7 +4,7 @@ export const meta={
   id:'cosmos',title:'Gravity Well',genre:'Puzzle',color:'#99a2ff',
   goal:'Dock both ships at their matching stations in six planetary systems.',
   controls:'W/S aims. A/D changes speed. Space launches. Steer in flight or tap Shift to retry.',
-  tip:'Aim for LOCK. Gold rings predict star pickups. Dock with both stars to recover a spent retry. Docking also expands your partner’s target.',
+  tip:'Aim for LOCK. Once docked, tap Space as your partner approaches to widen their target for one second. Two stars restore a retry.',
   target:4050
 }
 const {cos,sin,sqrt,abs,round,floor,min,max,hypot}=Math
@@ -34,6 +34,7 @@ function motion(wells,p,dt){
 }
 function reset(p){
   p.x=START;p.y=p.start;p.vx=0;p.vy=0;p.mode=0;p.clock=0;p.tank=1;p.gem=false
+  p.beam=0;p.used=false
   p.trail=[];p.wait=false;p.turn=0;p.thrust=0
 }
 function ignite(p){
@@ -67,8 +68,8 @@ export function create(seed,solo){
   load(s)
   return s
 }
-const reach=(s,i)=>s.p[1-i].mode===2?66:39
-function caught(s,p,i){return hypot(p.x-PORT,p.y-p.goal)<reach(s,i)}
+const reach=(s,i,delay=0)=>s.p[i].beam>delay?112:s.p[1-i].mode===2?66:39
+function caught(s,p,i,delay=0){return hypot(p.x-PORT,p.y-p.goal)<reach(s,i,delay)}
 function miss(s,p,fx){
   p.mode=3;p.clock=.72;p.misses++
   s.retries--;fx('boom',.82,.72)
@@ -139,6 +140,16 @@ export function update(s,inputs,dt,fx){
     }
     return
   }
+  // Use the state at the start of the tick for both pilots. A retry re-arms the station.
+  for(const [i,p] of s.p.entries()){
+    p.beam=max(0,p.beam-dt)
+    if(p.mode!==1||p.used||s.p[1-i].mode!==2)continue
+    const help=s.solo&&i===0?p.x>PORT-232:inputs[1-i].ap
+    if(help){
+      p.beam=1;p.used=true
+      fx('hum',1.8,.81);fx('keys',1.33,.61)
+    }
+  }
   fly(s,s.p[0],0,inputs[0],dt,fx)
   if(s.end)return
   const release=s.auto>0&&s.auto<=dt
@@ -163,7 +174,7 @@ export function preview(s,p,i){
     if(!motion(s.planets,q,STEP))break
     if(!p.gem&&!star&&hypot(q.x-p.star[0],q.y-p.star[1])<32)star=true
     if(n%6===0)points.push(round(q.x),round(q.y))
-    if(caught(s,q,i))return {points,star,lock:true,x:q.x,y:q.y}
+    if(caught(s,q,i,(n-1)*STEP))return {points,star,lock:true,x:q.x,y:q.y}
   }
   return {points,star,lock:false,x:q.x,y:q.y}
 }
@@ -516,6 +527,14 @@ function port(c,s,p,i,t){
   const color=team[i],r=reach(s,i),x=PORT,y=p.goal
   const lit=p.mode===2,wide=r>40&&!lit
   halo(c,x,y,wide?125:89,color)
+  if(p.beam&&wide){
+    for(let j=0;j<60;j++){
+      const a=j*TAU/60+t*.38,d=r-((t*143+j*13)%55)
+      line(c,x+d*cos(a),y+d*sin(a),x+(d+12)*cos(a),y+(d+12)*sin(a),j%3?color+'88':GOLD,2)
+    }
+    rect(c,x-51,y-78,102,6,'#061439')
+    rect(c,x-50,y-77,p.beam*100,4,GOLD)
+  }
   if(wide){
     for(let j=0;j<40;j++){
       const a=j/40*TAU-t*.48
@@ -652,6 +671,17 @@ function readouts(c,s,view,paths){
     if(p.mode===1)rect(c,x+27,693,372*p.tank,2,col)
   }
   const first=s.p[0].mode,second=s.p[1].mode
+  const helper=s.p.findIndex(p=>p.mode===2)
+  if(helper>=0&&s.p[1-helper].mode===1){
+    const p=s.p[1-helper]
+    const who=helper?(s.solo?'CPU':'P2'):'P1'
+    const button=view.local&&helper?'ENTER':'SPACE'
+    if(!p.used||p.beam){
+      panel(c,374,18,464,48,'#070d25ec')
+      const text=p.beam?'WIDE TARGET':helper&&s.solo?'CPU READY TO HELP':who+' PRESS '+button+' NEAR DOCK TO HELP'
+      words(c,text,606,35,2,p.beam?GOLD:team[helper],true)
+    }
+  }
   let hint
   if(s.transition)hint=s.refund?(s.sync?'SYNC +100 / ':'')+'RETRY +1':s.sync?'IN SYNC +100':'BOTH DOCKED'
   else if(flying){

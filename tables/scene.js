@@ -1,3 +1,5 @@
+import {frameBudget} from '../lib/frameBudget.js'
+import {profile} from '../lib/profile.js'
 import * as T from 'three'
 import {buildPlace} from './places.js'
 import {desert} from './desert.js'
@@ -210,7 +212,9 @@ function cameraRig(id,camera){
 }
 
 export function createScene(root,id){
-  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
+  const quality=frameBudget()
+  let fast=profile.graphics==='performance'
+  const renderer=new T.WebGLRenderer({antialias:!fast&&devicePixelRatio<1.5,alpha:false,powerPreference:'high-performance'})
   const canvas=renderer.domElement
   canvas.style.cssText='width:100%;height:100%;position:absolute;inset:0;display:block;touch-action:none'
   root.append(canvas)
@@ -231,13 +235,16 @@ export function createScene(root,id){
     renderer.shadowMap.type=T.PCFSoftShadowMap
     renderer.shadowMap.autoUpdate=false
   }
-  const hands=createHands(world,id==='reversi'?'fleet':id)
+  const hands=id==='fleet'?null:createHands(world,id==='reversi'?'fleet':id)
   const table=outside?{root:world,world,id}:furniture(world,id==='reversi'?'fleet':id)
   const game=games[id]({...table,hands})
   let width,height,lastDpr,disposed=false
   function resize(){
     const w=root.clientWidth||1,h=root.clientHeight||1
-    const dpr=Math.min(window.devicePixelRatio||1,2,Math.sqrt(3000000/(w*h)))
+    // Keep UI text at native resolution. Supersampling a Retina display
+    // can cost four times as much as drawing the board at its CSS size.
+    const pixels=fast?921600:outside?2176000:2560000
+    const dpr=Math.min(window.devicePixelRatio||1,fast?1:1.65,Math.sqrt(pixels/(w*h)))*quality.scale
     if(w===width&&h===height&&lastDpr===dpr)return
     width=w;height=h;lastDpr=dpr
     renderer.setPixelRatio(dpr)
@@ -264,13 +271,14 @@ export function createScene(root,id){
   const floor=new T.Plane(new T.Vector3(0,1,0),0)
   function draw(s,options={}){
     if(disposed)return
+    quality.sample(options.dt)
     resize()
     const o={hover:-1,drag:-1,legal:[],time:0,...options}
     if(o.reduced){o.animation=null;o.time=0}
     rig.update(s,o)
     if(o.drag>=0&&o.pointer)o.point=ray(...o.pointer).intersectPlane(floor,new T.Vector3())
-    hands.pose(0,0,0,0,0,0)
-    hands.pose(1,0,0,0,0,0)
+    hands?.pose(0,0,0,0,0,0)
+    hands?.pose(1,0,0,0,0,0)
     place.update(o.time)
     game.update(s,o)
     const key=[s.seed,s.moves,s.selected,s.last,o.hover,o.own,o.seat,!!o.animation,o.drag].join('/')
@@ -301,6 +309,12 @@ export function createScene(root,id){
     renderer.forceContextLoss()
     canvas.remove()
   }
+  function graphics(mode){
+    fast=mode==='performance'
+    quality.reset()
+    resize()
+    previousKey=null
+  }
   const {orbit,look,zoom,focus,reset,overhead}=rig
-  return {canvas,pick,orbit,look,focus,zoom,reset,overhead,draw,destroy}
+  return {canvas,pick,orbit,look,focus,zoom,reset,overhead,draw,graphics,destroy}
 }
