@@ -7,21 +7,35 @@ import {lobbyDoors} from './lobbyLayout.js'
 export function slidingDoors(house){
   const library=new T.Group(),k=atelier(library,17)
   const {box,rod,ball,matte}=k
-  const gold=0xe7b669,brass=0xaa7344,wood=0x583227,teal=0x16363e
-  box(0,1.235,0,1.099,2.455,.049,wood)
+  const gold=0xeac389,brass=0xab774c,walnut=0x683c2e,sapele=0x8a5139,inlay=0x46242b
+  // Recessed brass pulls clear the pocket on both faces. The veneer runs
+  // out from the meeting stiles like the leaves of a folding fan.
+  box(0,1.235,0,1.1,2.455,.049,0x391f21)
   for(const s of sides){
-    const depth=s*.029
-    for(const [y,h] of [[.415,.569],[1.603,1.576]]){
-      box(0,y,depth,.901,h,.019,brass)
-      box(0,y,s*.041,.852,h-.051,.012,teal)
-      for(const t of sides)box(t*.385,y,s*.048,.009,h-.126,.011,gold)
+    box(0,1.235,s*.029,1.059,2.404,.015,walnut)
+    for(const [y,h] of [[.425,.517],[1.571,1.608]]){
+      box(-.042,y,s*.039,.865,h,.011,brass)
+      box(-.042,y,s*.046,.832,h-.034,.008,0x341a20)
+      box(-.042,y,s*.051,.791,h-.078,.009,inlay)
+      for(const t of sides)box(-.042+t*.368,y,s*.058,.009,h-.124,.008,gold)
     }
-    for(const t of sides)box(t*.513,1.23,depth,.035,2.425,.026,gold)
-    for(const t of sides)for(let i=0;i<4;i++)
-      rod([t*(.083+i*.073),.915,s*.049],[t*(.317-i*.092),2.282,s*.049],.009,gold,matte,4)
-    box(.436,1.094,s*.044,.094,.404,.014,brass)
-    for(const y of [.985,1.204])ball(.436,y,s*.063,.029,.024,.035,gold,matte,7)
-    box(.436,1.093,s*.077,.023,.237,.023,gold)
+    for(const t of sides)box(t*.523,1.23,s*.039,.017,2.404,.022,gold)
+    for(const y of [.128,.726,2.412])box(0,y,s*.04,1.027,.013,.019,brass)
+    box(0,.069,s*.041,1.051,.088,.02,brass)
+    for(let j=-3;j<=3;j++){
+      const x=-.042+j*.091
+      box(x,1.575,s*.057,.088,1.425,.005,j%2?walnut:sapele)
+      for(const t of sides)rod([-.042,1.485,s*.063],[x,1.528+t*(.74-.056*Math.abs(j)),s*.063],.007,gold,matte,4)
+    }
+    for(const t of sides)for(const j of [0,1,2]){
+      rod([-.042,.267,s*.062],[-.042+t*(.091+j*.102),.602-j*.037,s*.062],.007,brass,matte,4)
+    }
+    for(const [z,w,c] of [[.066,.191,gold],[.07,.165,inlay],[.076,.066,gold]])
+      box(-.042,1.485,s*z,w,w,.006,c,matte,[0,0,PI/4])
+    box(.446,1.136,s*.043,.115,.46,.019,brass)
+    box(.446,1.136,s*.057,.086,.415,.013,0x432419)
+    for(const y of [.979,1.293])ball(.446,y,s*.071,.04,.04,.026,gold,matte,8)
+    box(.446,1.136,s*.086,.031,.329,.022,gold)
   }
   k.finish()
   const mesh=new T.InstancedMesh(library.children[0].geometry,matte,lobbyDoors.length*2)
@@ -47,7 +61,7 @@ export function slidingDoors(house){
       const goal=T.MathUtils.smoothstep(2.6-nearest,0,1.64)
       const old=open[i]
       // Stay ahead even on the frame after a teleport or network correction.
-      open[i]=nearest<.86?1:old+T.MathUtils.clamp(goal-old,-dt*1.73,dt*4.28)
+      open[i]=state?.leaves?.[i]?.open??(nearest<.86?1:old+T.MathUtils.clamp(goal-old,-dt*1.73,dt*4.28))
       if(old===open[i]&&mesh.userData.ready)return
       moved=true
       for(const side of sides){

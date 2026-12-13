@@ -95,8 +95,19 @@ function palm(mesh, skin) {
 
 // The pads of the thumb and forefinger oppose one another around the
 // origin. The other three fingers close progressively, following the palm.
-function joints(f, grip, radius, card) {
+function joints(f, grip, radius, card, resting) {
   const open = 1-grip, r = radius
+  if(resting){
+    // At rest the fingertips fall in a loose cascade, with the little
+    // finger more curled than the index and the thumb alongside the palm.
+    if(f===4)return [vec(.195,.724,1.32),vec(-.049,.629,1.036),
+      vec(-.276,.48,.782),vec(-.379,.351,.521),vec(-.356,.217,.225)]
+    const x=knuckleX[f],y=knuckleY[f],z=knuckleZ[f]
+    const spread=(f-1.5)*.048, bend=f*.062, reach=[.47,.49,.454,.382][f]
+    return [vec(x,y,z),vec(x+spread,y-.084-bend*.33,z-reach),
+      vec(x+spread*1.54,y-.283-bend*.68,z-1.63*reach+bend*.53),
+      vec(x+spread*1.66,y-.499-bend*.52,z-2*reach+bend*1.63)]
+  }
   if (f===4) return [
     vec(.195,.724,1.32), vec(-.049,.629,1.036),
     vec(-.234-.103*open,.467,.774),
@@ -171,9 +182,9 @@ function digit(mesh, root, path, f, skin, nail) {
   }
 }
 
-export function handGeometry(skin, nail, radius, grip, card) {
+export function handGeometry(skin, nail, radius, grip, card, resting=false) {
   const mesh = surface()
   const roots = palm(mesh,skin)
-  for(let f=0;f<5;f++) digit(mesh,roots[f],joints(f,grip,radius,card),f,skin,nail)
+  for(let f=0;f<5;f++) digit(mesh,roots[f],joints(f,grip,radius,card,resting),f,skin,nail)
   return mesh.geometry()
 }

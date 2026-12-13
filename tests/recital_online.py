@@ -147,11 +147,42 @@ async def vote(pages, ending=False):
     await host.keyboard.press('Space')
 
 
+async def empty_slots(pages):
+    await wait(pages, 's.p.every(p=>!p.inventory && !p.hintTime && !p.slot)')
+    # A slot tap lasts one simulation tick, often shorter than a render frame.
+    # Observe each delivered command so a lost tap cannot pass as a no-op.
+    await both(pages, lambda p: p.evaluate("""() => {
+        window.slotTaps=window.tandem().state.p.map(p=>{
+            const seen=[]
+            let held=p.toolHeld
+            Object.defineProperty(p,'toolHeld',{
+                configurable:true,enumerable:true,get(){return held},
+                set(v){held=v;if(v)seen.push(v)}
+            })
+            return seen
+        })
+    }"""))
+    for i, p in enumerate(pages):
+        await p.keyboard.press(str(i+3))
+        await wait(pages, f"slotTaps[{i}].includes('slot{i+3}') && !s.p[{i}].toolHeld")
+        await wait(pages, 's.p.every(p=>!p.inventory && !p.hintTime && !p.slot && !p.lamp && !p.moving)')
+    await both(pages, lambda p: p.evaluate("""() => {
+        for(const p of window.tandem().state.p)
+            Object.defineProperty(p,'toolHeld',{value:p.toolHeld,writable:true,configurable:true,enumerable:true})
+        delete window.slotTaps
+    }"""))
+    print('PASS idle lobby slot taps on both clients', flush=True)
+
+
 async def visit(pages):
     host, guest = pages
-    await guest.keyboard.press('Space')
+    await guest.keyboard.down('Space')
+    await wait(pages, "s.view==='intro' && s.skip>.2 && s.skip<1")
+    await wait(pages, "s.view==='walk' && s.skip===1")
+    await guest.keyboard.up('Space')
     await wait(pages, "s.view==='walk' && s.entered && s.stage===0 && s.p.every(p=>!p.arrival)")
     await capture(pages, 'entrance')
+    await empty_slots(pages)
     await both(pages, lambda p: p.keyboard.down('w'))
     await wait([host], 's.p.every(p=>p.z<4.8)')
     await both(pages, lambda p: p.keyboard.up('w'))
@@ -172,13 +203,33 @@ async def visit(pages):
     await host.keyboard.press('Space')
     await wait(pages, "s.view==='lift' && s.clock>.6 && !s.storm")
     await capture(pages, 'lift')
-    await wait(pages, "s.view==='lift' && s.storm && !s.power && s.clock>9")
+    await wait(pages, "s.view==='lift' && s.storm && s.power && s.clock>9", timeout=30000)
     await wait(pages, "s.soundEvents.some(e=>e.kind==='thunder')")
     await audio(pages)
     await capture(pages, 'storm')
-    await wait(pages, "s.view==='lift' && s.clock>10.4")
+    await wait(pages, "s.view==='lift' && !s.power && s.lift.phase==='tool' && s.lift.age>2", timeout=40000)
+    await capture(pages, 'tool')
     await guest.keyboard.press('Space')
+    await wait(pages, "s.lift.phase==='bolts' && s.lift.age>1 && !s.lift.progress && !s.lift.bolts")
+    await host.keyboard.down('Space')
+    await wait(pages, 's.lift.bolts===1')
+    await host.keyboard.up('Space')
+    await wait(pages, "s.lift.phase==='bolts' && s.lift.age>1 && !s.lift.working")
+    await guest.keyboard.down('Space')
+    await wait(pages, "s.lift.phase==='button' && s.lift.bolts===2")
+    await guest.keyboard.up('Space')
+    await wait(pages, "s.lift.phase==='button' && s.lift.age>1.5")
+    await host.keyboard.press('Space')
+    await wait(pages, "s.lift.phase==='pry' && s.lift.age>2 && !s.lift.pressure && !s.lift.open")
+    await guest.keyboard.down('Space')
+    await wait(pages, 's.lift.helpers===1 && s.lift.pressure>.15')
+    await host.keyboard.down('Space')
+    await wait(pages, 's.lift.helpers===2 && s.lift.pressure>.45')
+    await capture(pages, 'pry')
+    await wait(pages, "s.lift.phase==='exit' && s.lift.open===1")
+    await both(pages, lambda p: p.keyboard.up('Space'))
     await wait(pages, "s.view==='walk' && s.stage===11 && s.p.every(p=>!p.arrival && p.z>160 && p.z<180)")
+    print('PASS held skip, lift input gates, shared bolts, release and paired pull', flush=True)
     await both(pages, lambda p: p.keyboard.down('w'))
     await wait(pages, 's.cart>=0')
     await both(pages, lambda p: p.keyboard.up('w'))
@@ -598,8 +649,8 @@ async def main(base):
                 p.set_default_timeout(14000)
                 p.on('framenavigated', lambda frame, n=i: print(f'P{n+1} navigation', flush=True))
                 # Leave broker traffic untouched and avoid Vite hot reloads during a match.
-                await p.route_web_socket(base.replace('http','ws',1) + '**', lambda socket: None)
-                p.on('pageerror', lambda e, n=i: errors.append(f'P{n+1} {e}'))
+                await p.route_web_socket(base.replace('http','ws',1) + '?token=*', lambda socket: None)
+                p.on('pageerror', lambda e, n=i: errors.append(f'P{n+1} {e.stack or e}'))
                 p.on('console', lambda m, n=i: errors.append(f'P{n+1} {m.text[:400]}')
                      if 'continuing in 2D' in m.text or 'switched to 2D' in m.text else None)
                 p.on('websocket', lambda ws, event=heartbeat[i]: ws.on(
@@ -614,7 +665,7 @@ async def main(base):
             for p in pages:
                 print(await p.evaluate("""() => {
                     const {state:s,room,paused}=window.tandem?.()||{}
-                    return s ? [s.view,s.stage,s.clock,s.p,s.reading,s.line,s.trust,s.verdict,s.signed,s.choices,
+                    return s ? [s.view,s.stage,s.clock,s.skip,s.lift,s.p,s.reading,s.line,s.trust,s.verdict,s.signed,s.choices,
                         s.breakers,s.wiring,s.check,s.fixed,s.panels,s.pin,s.digit,s.armed,s.possession,s.loop,s.tuning,s.frequencies,
                         s.message,s.scare,s.ghost,s.kit,s.starter,s.keys,s.pool,s.kitchen,s.crypt,paused] : room
                 }"""), flush=True)

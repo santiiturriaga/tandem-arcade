@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {atelier,PI,sides} from '../mystery/world/noirKit.js'
 import {cart} from './lobbyProps.js'
-import {centerZ} from './liftLayout.js'
+import {centerZ,flight} from './liftLayout.js'
+import {candleFire} from './landingFire.js'
+import {stairwell,halfLanding} from './landingStairs.js'
 import {landingArt} from './landingArt.js'
 
 const half=PI/2,flat=[-half,0,0],front=[half,0,0]
-const gilt=0xf3bf76,bronze=0x9f6637,walnut=0x6e3c27,ebony=0x291b1c,ink=0x13292b,stone=0xc1b69a
+const gilt=0xf3bf76,bronze=0x9f6637,walnut=0x6e3c27,ebony=0x291b1c,ink=0x1b2033,stone=0xc1b69a
 const smooth=n=>n<=0?0:n>=1?1:n*n*(3-2*n)
 
 // Keep moving assemblies independent while sharing the same grain, patina,
@@ -19,18 +21,15 @@ export function assembly(k,batch,parent,draw){
 }
 
 function candle(k,x,z,yaw){
-  const {at,box,cyl,ball,halo,gold,wood,basic,pool,rod}=k
+  const {at,box,cyl,gold,wood,rod}=k
   at(x,0,z,yaw,()=>{
     box(0,1.49,.044,.146,.41,.05,bronze,gold)
     rod([0,1.36,.055],[0,1.43,.193],.027,gilt,gold)
     cyl(0,1.47,.19,.073,.071,bronze,gold,10,.123)
     cyl(0,1.585,.19,.051,.21,0xffe4b0,wood)
     cyl(0,1.704,.19,.007,.04,0x151213)
-    ball(0,1.758,.19,.027,.084,.026,0xffbf54,basic,8,[0,0,.11])
-    ball(0,1.741,.207,.018,.048,.018,0xfffeed,basic,7)
-    halo(0,1.77,.212,1.24,1.56,0xff8c2f,.69)
-    halo(0,1.76,.214,.49,.74,0xffde8c,.84)
-    pool(0,1.73,.26,1.85,0xff8a30,5.5)
+    cyl(0,1.692,.19,.037,.006,0xffcd84,k.matte,9)
+    k.flame(0,1.714,.19)
   })
 }
 function wall(k,x,z,yaw,length){
@@ -89,121 +88,104 @@ function portal(k,z){
   box(0,3.291,z,4,.337,.38,ebony,wood)
   for(const y of [3.103,3.177,3.365])box(0,y,z,4,.031,.401,gilt,gold)
 }
-function stairs(k){
-  const {at,box,cyl,ball,rod,marble,wood,gold,basic,print,halo,pool}=k
-  portal(k,-5.79)
-  box(0,1.84,-10.56,4.22,7.43,.2,0x384b4d,marble)
-  box(0,5.501,-8.28,4.22,.12,4.71,0x5b4c3f,wood)
-  box(0,4.44,-6.07,4.2,2.06,.136,ink)
-  box(0,2.862,-5.78,1.73,.413,.1,bronze,gold)
-  print(0,2.86,-5.718,1.69,.359,0,338,512,82)
-  at(0,2.86,-5.844,PI,()=>print(0,0,0,1.69,.359,0,0,512,92))
-  for(const s of sides){
-    const x=s*1.018
-    box(s*2.051,1.84,-8.25,.131,7.4,4.54,0x586969,marble)
-    for(let j=0;j<10;j++){
-      const z=-6-(j+.5)*.34,y=(s===1?j+1:-j)*.17
-      box(x,y-.105,z,1.935,.21,.34,stone,marble)
-      box(x,y-.004,z,1.168,.031,.341,ink,wood)
-      box(x,y-.019,z+s*.166,1.93,.039,.038,bronze,gold)
-      for(const t of sides)box(x+t*.53,y+.015,z,.023,.012,.341,gilt,gold)
-    }
-    box(x,1.7*s-.105,-9.938,1.962,.21,1.08,stone,marble)
-    box(x,1.7*s-1.025,-10.421,1.948,1.694,.12,ink,wood)
-    for(const rail of [.069,1.872]){
-      const u=s*rail
-      for(let j=0;j<=10;j++){
-        const z=-6-j*.34,y=s*j*.17
-        cyl(u,y+.409,z,.024,.971,bronze,gold,7)
-        if(j%2===0)cyl(u,y+.68,z,.047,.059,gilt,gold,8)
-        if(j===0||j===10){
-          cyl(u,y+.416,z,.067,.996,walnut,wood,8)
-          ball(u,y+.963,z,.093,.093,.093,gilt,gold,8)
-        }
-      }
-      for(const h of [.237,.895])rod([u,h,-6],[u,h+s*1.7,-9.4],h<.3?.022:.048,gilt,gold,9)
-    }
-    // Both destinations are legible well before the stair divides.
-    const y=s*1.7+1.56
-    box(x,y,-10.39,1.43,.61,.09,bronze,gold)
-    print(x,y,-10.331,1.35,.528,s<0?0:256,92,256,86)
-    box(x,2.54,-5.81,1.255,.432,.089,ink,wood)
-    print(x,2.54,-5.759,1.2,.39,s<0?0:256,92,256,86)
-    at(x,2.54,-5.861,PI,()=>print(0,0,0,1.2,.39,0,420,512,88))
-    for(const t of sides){
-      const u=x+t*.745
-      box(u,y,-10.32,.058,.831,.041,0xffd38d,basic)
-      halo(u,y,-10.289,.57,1.232,0xffb751,.34)
-      pool(u,y,-10.24,2.29,0xffc876,4.1)
-    }
-    for(const z of [-6.51,-8.63]){
-      const h=(-z-6)*s*.5+.34
-      box(s*1.962,h,z,.064,.121,.283,0xffc989,basic)
-      halo(s*1.913,h,z,.85,.41,0xffc671,.36)
-      pool(s*1.79,h,z,1.37,0xff981a,5)
-    }
-    at(1.971*s,1.89,-6.38,-s*half,()=>print(0,0,0,.52,.52,768,0,256,252))
-  }
-  // Riser between the two flights, following the climbing handrail.
-  for(let i=0;i<10;i++)box(0,-.085,-6.17-i*.34,.119,.34*(i+1),.34,ink,marble)
-  box(0,-.085,-9.942,.118,3.4,1.093,ink,marble)
-}
 function gallery(k){
-  const {at,box,plane,rod,marble,wood,gold,carpet,print,halo,basic,pool}=k
+  const {at,box,plane,rod,marble,wood,gold,carpet,print,halo,pool}=k
   box(0,-.081,1.2,4,.162,14.4,stone,marble)
-  box(3.51,-.081,1.31,3.02,.162,10.29,stone,marble)
   plane(0,.009,1.2,2.037,14.386,0xffffff,carpet,flat,1,7,8,56)
-  plane(3.566,.009,1.31,1.665,10.274,0xffffff,carpet,flat,1,6,6,42)
   for(const s of sides){
     for(const u of [1.044,1.161,1.685])box(s*u,.004,1.2,u===1.161?.089:.024,.013,14.4,ink,marble)
-    for(let j=-4;j<8;j++)box(s*1.42,.004,j*1.38,.394,.013,.394,ink,marble,[0,PI*.25,0])
+    for(let j=-4;j<6;j++)box(s*1.42,.004,j*1.38,.394,.013,.394,ink,marble,[0,PI*.25,0])
+    wall(k,2*s,-4.918,-s*half,2.164)
+    candle(k,2*s,-4.18,-s*half)
+    candle(k,2*s,6.868,-s*half)
   }
-  box(0,3.517,1.2,4.1,.135,14.4,0x937658,marble)
-  box(3.51,3.517,1.31,3.02,.135,10.29,0x775839,marble)
-  for(const x of [-1.14,1.14,2.77,4.43])box(x,3.412,x>2?1.31:1.2,.078,.082,x>2?10.29:14.4,bronze,gold)
-  wall(k,-2,1.2,half,14.4)
+  box(0,3.517,1.2,4.1,.135,14.4,0x74563d,marble)
+  for(const x of [-1.14,1.14])box(x,3.412,1.2,.078,.082,14.4,bronze,gold)
+  wall(k,-2,3.645,half,9.51)
   wall(k,2,7.43,-half,1.94)
-  wall(k,2,-4.918,-half,2.164)
-  wall(k,2,1.45,-half,5.126)
-  wall(k,2.11,1.45,half,5.126)
-  for(const z of [-1.11,4.01])box(2.055,1.72,z,.207,3.44,.16,ink,marble)
-  wall(k,5,1.31,-half,10.29)
-  wall(k,3.5,-3.835,0,3)
-  wall(k,3.5,6.455,PI,3)
-  for(const z of [-3.79,3.93,6.49])portal(k,z)
-  for(const [i,[x,z]] of [[-2,5.22],[-2,.35],[-2,-4.827],[2,-4.85],[5,-.077],[5,3.56]].entries())
+  wall(k,2,1.45,-half,5.12)
+  for(const z of [-3.79,3.93,6.49,-5.79])portal(k,z)
+  for(const [i,[x,z]] of [[-2,5.22],[-2,.05],[-2,-5.05],[2,-5.05]].entries())
     door(k,x,z,x<0?half:-half,i)
-  frame(k,-2,-2.02,half);frame(k,2,1.697,-half);frame(k,2.11,1.23,half)
-  for(const [x,z] of [[-2,6.84],[-2,3.301],[-2,-.956],[-2,-3.102],[2,-4.064],[2,3.116],[2,.312],[2,6.866],[5,5.358],[5,1.758],[5,-2.55]])
+  frame(k,2,1.697,-half)
+  for(const [x,z] of [[-2,3.41],[-2,-.92],[2,3.116],[2,.312]])
     candle(k,x,z,x===-2?half:-half)
   box(0,2.877,3.93,2.521,.451,.091,bronze,gold)
   print(0,2.876,3.983,2.48,.405,0,0,512,92)
   at(0,2.876,3.877,PI,()=>print(0,0,0,2.48,.405,0,420,512,88))
-  for(const [x,z,a] of [[3.53,-3.77,0],[3.53,6.383,PI]]){
-    at(x,1.917,z,a,()=>{
-      box(0,0,0,1.082,1.082,.081,bronze,gold)
-      print(0,0,.049,1.023,1.023,768,0,256,252)
+  for(const [x,z] of [[2,5.23],[2,-2.47],[-2,-2.47]]){
+    const d=z>0?2.45:2.728
+    box(x,3.083,z,.274,.719,d,ink,wood)
+    box(x,2.727,z,.38,.053,d,gilt,gold)
+    box(x,2.665,z,.301,.065,d-.44,0xffd79c,k.lamps)
+    halo(x,2.643,z,2.17,1.074,0xffa452,.048)
+    pool(x,2.49,z,2.67,0xffb666,2.4)
+    if(z<0)at(x,2.995,z,x>0?half:-half,()=>{
+      box(0,0,.154,1.51,.417,.064,bronze,gold)
+      print(0,0,.193,1.463,.364,768,x>0?252:451,256,x>0?109:60)
     })
   }
-  at(5,2.289,5.277,-half,()=>print(0,0,.054,1.177,.421,768,252,256,109))
-  at(2,1.603,3.6,-half,()=>print(0,0,.07,.512,.512,768,0,256,252))
-  for(const z of [5.31,-2.47]){
-    // Stepped header over each opening with a line of luminous opal glass.
-    box(2,3.083,z,.274,.719,z>0?2.43:2.69,ink,wood)
-    box(2,2.727,z,.38,.053,2.64,gilt,gold)
-    box(2,2.665,z,.301,.065,2.127,0xffd79c,basic)
-    halo(2,2.643,z,2.17,1.074,0xffa452,.133)
-    pool(2,2.49,z,2.67,0xffb666,3.3)
-  }
-  for(const [x,z] of [[0,5.323],[0,.4],[0,-4.772],[3.544,1.355]]){
+  for(const z of [5.323,.4,-4.772]){
     for(const [r,h,y,col] of [[.385,.083,3.402,bronze],[.085,.267,3.255,gilt],[.34,.065,3.109,bronze],[.315,.104,3.025,stone],[.271,.058,2.951,gilt],[.202,.067,2.889,stone]])
-      k.cyl(x,y,z,r,h,col,col===stone?k.lamps:gold,16)
+      k.cyl(0,y,z,r,h,col,col===stone?k.lamps:gold,16)
     for(let j=0;j<8;j++){
       const a=j*PI*.25
-      rod([x+.326*Math.sin(a),3.113,z+.326*Math.cos(a)],[x+.226*Math.sin(a),2.856,z+.226*Math.cos(a)],.013,gilt,gold,5)
+      rod([.326*Math.sin(a),3.113,z+.326*Math.cos(a)],[.226*Math.sin(a),2.856,z+.226*Math.cos(a)],.013,gilt,gold,5)
     }
   }
-  stairs(k)
+  stairwell(k)
+}
+
+function wings(k){
+  const {at,box,plane,carpet,print,marble,gold,wood}=k
+  // Two long runs and one return, with the carpet turning at the end.
+  for(const [x,z,w,d] of [[9,5.235,14,2.45],[9,-2.475,14,2.73],[14.5,1.45,3,5.12],[-7,-2.475,10,2.73]]){
+    box(x,-.081,z,w,.162,d,stone,marble)
+    box(x,3.517,z,w,.135,d,0x74563d,marble)
+    const side=w>d
+    at(x,0,z,side?half:0,()=>{
+      const length=side?w:d
+      plane(0,.01,0,1.53,length,0xffffff,carpet,flat,1,Math.round(length/1.58),5,Math.ceil(length*4))
+      for(const t of sides){
+        box(t*.862,.004,0,.061,.01,length,ink,marble)
+        box(t*.772,3.412,0,.051,.073,length,bronze,gold)
+      }
+    })
+  }
+  wall(k,9,6.46,PI,14);wall(k,9,-3.84,0,14)
+  wall(k,16,1.31,-half,10.3);wall(k,13,1.45,half,5.12)
+  wall(k,7.5,4.01,0,11);wall(k,7.5,-1.11,PI,11)
+  wall(k,-7,-3.84,0,10);wall(k,-7,-1.11,PI,10)
+  wall(k,-12,-2.475,half,2.73)
+  for(const [x,z,yaw] of [[-12,-2.475,half],[13,1.45,half],[16,1.45,-half],
+    [-7,-3.84,0],[-5,-1.11,PI],[5,-1.11,PI],[10,-1.11,PI],[5,4.01,0],[10,4.01,0]])
+    frame(k,x,z,yaw)
+  door(k,7.6,6.46,PI,4);door(k,7.6,-3.84,0,5)
+  for(const [z,yaw] of [[6.46,PI],[-3.84,0],[4.01,0],[-1.11,PI]]){
+    for(const x of (z===6.46||z===-3.84?[3.7,6.32,8.88,12.04,15.55]:[2.69,7.5,12.38]))
+      candle(k,x,z,yaw)
+    if(z<0)for(const x of [-3.6,-8.22,-11.3])candle(k,x,z,yaw)
+  }
+  for(const z of [-1.49,4.27])candle(k,16,z,-half)
+  for(const z of [.065,2.848])candle(k,13,z,half)
+  for(const [x,z,yaw] of [[16,5.158,-half],[14.54,-3.84,0]]){
+    at(x,1.84,z,yaw,()=>{
+      box(0,0,.043,1.54,.478,.08,bronze,gold)
+      print(0,0,.09,1.488,.428,768,451,256,60)
+    })
+  }
+  // Paired fluted pilasters break up the long runs without narrowing them.
+  for(const x of [4.38,10.99,-6.17])for(const z of x<0?[-2.475]:[5.235,-2.475]){
+    const d=z>0?2.45:2.73
+    box(x,3.27,z,.26,.38,d,ebony,wood)
+    box(x,3.07,z,.29,.035,d,gilt,gold)
+    for(const s of sides){
+      const u=z+s*(d/2-.068)
+      box(x,1.53,u,.206,3.06,.134,walnut,wood)
+      for(const dx of [-.081,0,.081])box(x+dx,1.66,u-s*.075,.015,2.609,.023,bronze,gold)
+      for(const y of [.22,2.966])box(x,y,u,.279,.144,.194,bronze,gold)
+    }
+  }
 }
 
 function trolley(k,batch,root){
@@ -245,8 +227,8 @@ function trolley(k,batch,root){
 
 function jammedStair(k){
   const {box,at,rod,wood,gold,print}=k
-  at(1.024,1.704,-10.17,0,()=>{
-    box(0,1.799,0,1.956,3.756,.21,0x26353b,k.marble)
+  at(1.024,flight.rise,-10.53,0,()=>{
+    box(0,1.799,0,1.956,3.756,.21,0x222435,k.marble)
     box(0,1.345,.13,1.673,2.69,.131,ebony,wood)
     box(0,1.269,.181,1.434,2.533,.069,0x643b28,wood)
     for(const s of sides){
@@ -273,15 +255,15 @@ function serviceDoor(k){
     box(0,1.357,.079,2.489,2.714,.116,ebony,wood)
     for(const s of sides){
       const x=.505*s
-      box(x,1.188,.149,1.003,2.374,.087,0x295052,wood)
+      box(x,1.188,.149,1.003,2.374,.087,0x3b3541,wood)
       box(x,1.142,.2,.891,2.174,.023,ink,wood)
-      box(x,.59,.22,.846,.918,.023,0x375459,wood)
+      box(x,.59,.22,.846,.918,.023,0x35405a,wood)
       box(1.093*s,1.224,.19,.123,2.448,.132,bronze,gold)
       box(.159*s,1.092,.234,.112,.527,.032,bronze,gold)
       rod([.159*s,.937,.291],[.159*s,1.244,.291],.023,gilt,gold)
       for(const y of [.937,1.244])rod([.159*s,y,.209],[.159*s,y,.297],.019,gilt,gold)
       ring(x,1.697,.24,.284,.037,gilt,gold)
-      cyl(x,1.697,.233,.269,.034,0x50818e,k.marble,28,.269,front)
+      cyl(x,1.697,.233,.269,.034,0x59698c,k.marble,28,.269,front)
       for(let i=-2;i<=2;i++)box(x+i*.097,1.697,.253,.018,.53-.039*i*i,.022,bronze,gold)
     }
     box(0,2.562,.205,2.567,.493,.119,bronze,gold)
@@ -299,54 +281,117 @@ function elevator(k,x,z,yaw,status){
       k.ball(s*.556,2.455,.181,.053,.053,.043,0xffffff,status,9)
     }
     print(0,2.462,.154,.662,.23,768,361,256,90)
+    at(1.254,1.347,.163,0,()=>{
+      box(0,0,0,.281,.613,.062,ebony,wood)
+      box(0,0,.035,.254,.584,.038,bronze,gold)
+      box(0,0,.058,.211,.524,.016,gilt,gold)
+      for(const d of sides){
+        for(const t of sides)k.ball(.086*t,.239*d,.069,.011,.011,.007,ebony,gold,6)
+        k.cyl(0,.119*d,.073,.081,.021,ebony,wood,20,.081,front)
+        k.cyl(0,.119*d,.092,.066,.029,bronze,gold,20,.066,front)
+        k.cyl(0,.119*d,.113,.053,.015,0xf8da9c,k.marble,20,.053,front)
+        for(const t of sides)k.rod([0,.14*d,.123],[t*.027,.11*d,.123],.007,ink,k.matte)
+      }
+    })
   })
 }
 
 export function buildLanding(scene){
   const root=new T.Group(),batch=new T.Group(),k=atelier(batch,19385)
-  const art=landingArt(k)
-  Object.assign(k,art)
+  const art=landingArt(k),fire=candleFire(k)
+  Object.assign(k,art,fire)
   scene.add(root)
-  scene.background=new T.Color(0x0f1c27)
-  scene.fog=new T.FogExp2(0x132230,.054)
+  scene.background=new T.Color(0x080916)
+  scene.fog=new T.FogExp2(0x0d0b16,.046)
   const status=k.unlit()
   k.lamps=k.unlit()
-  const rear=assembly(k,batch,root,()=>wall(k,0,8.387,PI,4))
-  const lift=assembly(k,batch,root,()=>elevator(k,0,0,0,status))
-  const service=assembly(k,batch,root,()=>serviceDoor(k))
-  const jam=assembly(k,batch,root,()=>jammedStair(k))
-  const cartPose=trolley(k,batch,root)
-  assembly(k,batch,root,()=>gallery(k))
-  const hemi=new T.HemisphereLight(0xc9e6ff,0x9992a4,.41)
-  const light=new T.DirectionalLight(0xaccdff,.29)
+  // Mesh geometry is shared by all the floors. Actual adjacent flights and
+  // galleries remain in place across the network band change on the turn.
+  const models=new T.Group()
+  const make=fn=>assembly(k,batch,models,fn)
+  const core=make(()=>gallery(k)),wing=make(()=>wings(k))
+  const rear=make(()=>wall(k,0,8.387,PI,4))
+  const lift=make(()=>elevator(k,0,0,0,status))
+  const service=make(()=>serviceDoor(k))
+  const turn=make(()=>halfLanding(k))
+  const jam=make(()=>{
+    jammedStair(k)
+    k.box(1.025,1.709,-9.973,1.953,.182,1.146,stone,k.marble)
+    k.box(2.065,4.395,-8.93,.13,1.79,5.87,ink,k.marble)
+    k.box(0,4.395,-7.7,.16,1.79,3.4,ink,k.marble)
+    k.box(-.985,3.45,-9.515,2.035,3.57,.22,ink,k.marble)
+    k.box(0,3.45,-10.68,.138,3.57,2.68,ink,k.marble)
+    k.box(0,5.365,-8.93,4,.13,5.87,ink,k.marble)
+  })
+  const bottom=make(()=>{
+    k.box(-2.065,-.994,-8.25,.13,1.83,4.5,ink,k.marble)
+    k.box(0,-.994,-7.7,.16,1.83,3.4,ink,k.marble)
+    k.box(-1.027,-1.893,-9.998,1.964,.186,1.198,stone,k.marble)
+    k.box(-1.026,-.014,-10.39,1.973,3.6,.21,ink,k.marble)
+    k.at(-1.026,-1.8,-10.197,0,()=>{
+      k.box(0,1.302,0,1.5,2.61,.18,ebony,k.wood)
+      k.box(0,1.231,.097,1.311,2.46,.035,walnut,k.wood)
+      for(const s of sides){
+        k.box(s*.68,1.253,.133,.032,2.512,.041,bronze,k.gold)
+        for(const [y,h] of [[.52,.78],[1.708,1.213]]){
+          k.box(s*.304,y,.119,.561,h,.022,ebony,k.wood)
+          k.box(s*.304,y,.136,.489,h-.073,.022,walnut,k.wood)
+        }
+      }
+      k.box(0,1.705,.163,.977,.398,.048,bronze,k.gold)
+      k.print(0,1.705,.194,.928,.345,0,92,256,86)
+      k.box(0,1.029,.168,1.261,.117,.066,bronze,k.gold)
+      k.rod([-.553,1.033,.229],[.553,1.033,.229],.034,gilt,k.gold,9)
+      k.box(0,.135,.152,1.245,.239,.026,bronze,k.gold)
+    })
+    k.box(0,0,-10.56,.16,3.6,2.32,ink,k.marble)
+  })
+  const levels=[]
+  for(let f=2;f<=6;f++){
+    const group=new T.Group()
+    const add=model=>{const part=model.clone();group.add(part);return part}
+    root.add(group)
+    add(core)
+    const side=add(wing),back=add(rear),car=add(lift)
+    car.position.set(f<5?-2:0,0,f<5?2:8.387)
+    car.rotation.y=f<5?half:PI
+    if(f<5)add(service)
+    if(f===2)add(bottom)
+    if(f===6)add(jam)
+    else add(turn).position.y=flight.rise
+    art.dress(group,f)
+    levels.push({f,group,side,back,car})
+  }
+  const trolleyRoot=new T.Group()
+  root.add(trolleyRoot)
+  const cartPose=trolley(k,batch,trolleyRoot)
+  const hemi=new T.HemisphereLight(0xc6d6fb,0xa38b9c,.23)
+  const light=new T.DirectionalLight(0xb1c4ff,.15)
   light.position.set(-4,6,2)
-  root.add(hemi,light)
-  // Direction must stay fixed as the same room moves between world bands.
-  root.add(light.target)
-  const landingGlow=k.light(.09,2.693,-6.374,0xffc17d,3.78,6.27)
-  const sideGlow=k.light(3.51,2.788,5.327,0xffc37c,3.2,4.68)
-  root.add(landingGlow,sideGlow)
-  let current
+  root.add(hemi,light,light.target)
+  const sideGlow=k.light(3.51,2.788,5.327,0xffb377,1.8,4.68)
+  root.add(sideGlow)
   function update(s,floor,reduced,inCar=null){
     const parent=inCar||scene
     if(root.parent!==parent)parent.add(root)
     root.position.z=inCar?0:centerZ(floor)
-    rear.visible=!inCar
-    jam.visible=floor===6
-    service.visible=floor<5
-    lift.visible=!inCar
-    lift.position.set(floor<5?-2:0,0,floor<5?2:8.387)
-    lift.rotation.y=floor<5?half:PI
-    status.color.set(s.power?0x9affb5:0xd02519)
-    k.lamps.color.setScalar(s.power?1.82:.093)
-    if(floor!==current){art.set(floor);current=floor}
+    for(const {f,group,side,back,car} of levels){
+      group.position.y=(f-floor)*2*flight.rise
+      group.visible=Math.abs(f-floor)<=1
+      side.visible=f===floor
+      back.visible=car.visible=f!==floor||!inCar
+    }
+    status.color.set(s.power?0xffcc7a:0xb12815)
+    k.lamps.color.setScalar(s.power?1.17:.021)
     const time=s.t||0,power=s.power||0,bolt=reduced?0:s.bolt||0
-    const flicker=reduced?0:.119*Math.sin(9.187*time)*Math.sin(5.903*time)
-    hemi.intensity=.418+.397*power+bolt*1.71
-    light.intensity=.268+.277*power+.31*bolt
-    landingGlow.intensity=4.17+1.71*power+flicker
-    sideGlow.intensity=3.28+1.43*power+flicker
-    cartPose(floor===5,s.cart??-1)
+    const flicker=reduced?0:.094*Math.sin(9.187*time)*Math.sin(5.903*time)
+    hemi.intensity=.207+.418*power+bolt*.73
+    light.intensity=.131+.215*power+.21*bolt
+    sideGlow.intensity=1.57+1.04*power+flicker
+    fire.flicker(time,reduced)
+    art.exposure(power)
+    trolleyRoot.position.y=(5-floor)*2*flight.rise
+    cartPose(Math.abs(5-floor)<=1,s.cart??-1)
   }
   return {update}
 }

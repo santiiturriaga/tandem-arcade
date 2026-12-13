@@ -114,8 +114,8 @@ test('cards keeps a miss visible until the next flip and awards another turn for
 test('fleet places complete ships, tracks outgoing guesses and marks entire sunk vessels',()=>{
   const s = createTable('fleet',42)
   for(const fleet of s.fleets) {
-    assert.equal(new Set(fleet.flat()).size,14)
-    assert.deepEqual(fleet.map(ship=>ship.length),[4,3,3,2,2])
+    assert.equal(new Set(fleet.flat()).size,17)
+    assert.deepEqual(fleet.map(ship=>ship.length),[5,4,3,3,2])
   }
   const water = targets(s).filter(i=>!s.fleets[0].flat().includes(i))
   for(const i of s.fleets[1].flat()) {
@@ -125,7 +125,7 @@ test('fleet places complete ships, tracks outgoing guesses and marks entire sunk
     assert.equal(act(s,i),false)
   }
   assert.equal(s.result.winner,0)
-  assert.equal(s.shots[0].filter(v=>v===3).length,14)
+  assert.equal(s.shots[0].filter(v=>v===3).length,17)
 })
 
 test('computer choices do not depend on unrevealed ships or card faces',()=>{
@@ -142,7 +142,7 @@ test('computer choices do not depend on unrevealed ships or card faces',()=>{
   assert.equal(computer(cards),expected)
 })
 
-for(const id of ['chess','draughts','four','words','cards','fleet']) {
+for(const id of ['chess','draughts','four','words','cards','fleet','kalah']) {
   test(id+' computer finishes a deterministic round across JSON snapshots',()=>{
     let s = createTable(id,1)
     assert.deepEqual(s,createTable(id,1))

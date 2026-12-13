@@ -1,30 +1,48 @@
-// The network uses the existing forty-metre bands in hotel.js. All public
-// positions are world coordinates. Only the geometry uses local metres.
+// Network positions occupy forty-metre bands. Stair flights climb half a
+// storey in each band, meeting the return flight on a shared half landing.
 export const centerZ=floor=>floor>=5?160+40*(floor-5):240+40*(floor-2)
 export const landingSpawn=floor=>({x:0,z:centerZ(floor)+7})
 export const stair=(floor,dir)=>({x:dir*1.05,z:centerZ(floor)-9.6})
 export const cartTrigger=p=>p.z>=161&&p.z<163.5
-const localZ=z=>z-40*Math.round(z/40)
-export const landingHeight=(x,z)=>Math.sign(x)*Math.min(1.7,Math.max(0,(-localZ(z)-6)*.5))
+export const flight={start:-6,end:-9.4,back:-11.85,rise:1.8,count:10}
+const band=z=>Math.round(z/40)
+const localZ=z=>z-40*band(z)
+export function landingHeight(x,z){
+  const t=(localZ(z)-flight.start)/(flight.end-flight.start)
+  return (x<0?-1:1)*flight.rise*Math.max(0,Math.min(1,t))
+}
 
-// The clearance of each rectangle already includes the player's shoulder.
-// The east gallery rejoins the main corridor beyond the luggage trolley.
+// Rebase only after crossing the centre of the level platform. In particular
+// walking onto a stair target (e.g. for the optional Space action) stays local.
+export function stairCrossing(p,previousX){
+  if(p.z<140||p.z>=340||localZ(p.z)>flight.end-.29||(previousX<0)===(p.x<0))return null
+  const floor=[5,6,2,3,4][band(p.z)-4],dir=previousX<0?-1:1
+  if(floor+dir<2||floor+dir>6)return null
+  return {floor,dir,x:p.x,z:centerZ(floor+dir)+localZ(p.z)}
+}
+
+// Footprints include shoulder clearance. The east wing loops round the cart.
+// A shorter dead-end exhibition corridor opens west at the far junction.
 const walls=[
-  [1.69,6,6.17,10],[1.69,6,-11,-3.55],[1.69,2.38,-1.38,4.28],
-  [-.32,.32,-11,-5.65]
+  [1.69,17,6.14,10],[1.69,17,-12,-3.52],[1.69,13.31,-1.43,4.32],
+  [-13,-1.69,-12,-3.52],[-13,-1.69,-1.43,10],
+  [-.32,.32,-9.7,-5.65]
 ]
-const boxes=[walls,[...walls,[.73,1.83,-.98,.9]],[...walls,[-2,2.38,-1,1]]]
-const mode=(z,cart)=>Math.round(z/40)===4?(cart>=0?2:1):0
+const carts=[[],[[.73,1.83,-.98,.9]],[[-2,2.38,-1,1]]]
+// The guide must round the bottom newel when switching between local
+// stair targets. Crossing the other end of the rail changes floors.
+const boxes=carts.map(extra=>[...walls,...extra,[-.001,.001,-12,-9.65]])
+const mode=(z,cart)=>band(z)===4?(cart>=0?2:1):0
 export function landingWalkable(x,z,cart=-1){
   const y=localZ(z)
-  if(z<140||z>=340||x< -1.69||x>4.66||y< -10.09||y>7.94)return false
-  if(z>180&&z<220&&x>0&&y< -9.64)return false
-  for(const [l,r,a,b] of boxes[mode(z,cart)])if(x>l&&x<r&&y>a&&y<b)return false
+  if(z<140||z>=340||x< -11.65||x>15.65||y< -11.49||y>7.94)return false
+  // Leave a stride through the seam for the open half landing on the end floors.
+  if(y< -9.64&&(band(z)===5&&x>.3||band(z)===6&&x< -.3))return false
+  for(const [l,r,a,b] of walls)if(x>l&&x<r&&y>a&&y<b)return false
+  for(const [l,r,a,b] of carts[mode(z,cart)])if(x>l&&x<r&&y>a&&y<b)return false
   return true
 }
 
-// Segment/rectangle clipping keeps the guide clear of the central stair rail
-// and the divider on either side of the gallery. Cache the three small graphs.
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)
 function clear(solids,p,q){
   const dx=q.x-p.x,dz=q.z-p.z
@@ -40,18 +58,26 @@ const graphs=[]
 function graph(m){
   const points=[]
   for(const s of [-1,1]){
-    points.push({x:s*.68,z:-5.04})
-    for(const x of [1.22,2.91])for(const z of s===1?[4.84,5.71]:[-1.89,-3.1])points.push({x,z})
+    points.push({x:s*.7,z:-5.09},{x:s*1.19,z:-2.52},{x:s*1.19,z:-1.92},
+      {x:s*.73,z:-10.24})
     if(m===1)points.push({x:.31,z:s*1.4})
   }
+  for(const x of [1.16,2.88,12.77,13.91,14.69])
+    for(const z of [4.94,5.55,-2.06,-2.93])points.push({x,z})
   const costs=points.map(p=>points.map(q=>clear(boxes[m],p,q)?distance(p,q):Infinity))
   for(const [i,row] of costs.entries())for(const path of costs)
     for(let j=0;j<path.length;j++)path[j]=Math.min(path[j],path[i]+row[j])
   return graphs[m]={points,costs}
 }
 export function landingRoute(p,target,cart=-1){
-  const goal=target.approach||target,base=40*Math.round(p.z/40),m=mode(p.z,cart)
+  const goal=target.approach||target,base=40*band(p.z),m=mode(p.z,cart)
   const a={x:p.x,z:p.z-base},b={x:goal.x,z:goal.z-base}
+  // A snapshot can arrive during the stride reserved for the transition.
+  // Recover to the open side when routing a position in that narrow strip.
+  if(a.z< -9.64&&(base===200&&a.x>=0||base===240&&a.x<0))
+    return {x:base===200?-.75:.75,z:p.z}
+  // Immediately after a crossing, the player can stand exactly on the seam.
+  if(a.z< -9.65&&Math.abs(a.x)<.002)a.x=a.x<0?-.002:.002
   if(clear(boxes[m],a,b))return goal
   const {points,costs}=graphs[m]||graph(m)
   const last=points.map(t=>clear(boxes[m],t,b)?distance(t,b):Infinity)

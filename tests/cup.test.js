@@ -9,13 +9,13 @@ const seed=0xc0ffee,dt=1/120,silent=()=>{}
 const files=readdirSync(new URL('../games/',import.meta.url)).filter(f=>f.endsWith('.js'))
 const duos=files.map(f=>f.slice(0,-3)).filter(id=>isCup(id,3))
 
-test('only the 28 duo games enter the cup with a party',()=>{
+test('the cup can replay all 28 duo simulations including the two retired games',()=>{
   assert.equal(duos.length,28)
   for(const id of duos){
     assert.equal(isCup(id,2),false)
     assert.equal(isCup(id,8),true)
   }
-  for(const id of ['undertow','starhold','rollmate','alibi','recital','chimpillion','drivesim','greymere','alpine','sunward','fractle','tidefall','joyshift','blina','chess','cards','four','words','draughts','fleet','reversi'])
+  for(const id of ['undertow','starhold','rollmate','alibi','recital','chimpillion','drivesim','greymere','alpine','sunward','fractle','tidefall','chess','cards','four','words','draughts','fleet','reversi','kalah'])
     for(const n of [3,8])assert.equal(isCup(id,n),false)
 })
 

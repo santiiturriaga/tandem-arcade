@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {atelier,PI,sides,path,surface,noise,oval,radial} from '../mystery/world/noirKit.js'
 import {manhattan} from './lobbySky.js'
+import {buildRelease} from './liftRelease.js'
+import {outageTime} from './carRide.js'
 import {assembly,buildLanding} from './landingWorld.js'
 export {buildLanding} from './landingWorld.js'
 
 const half=PI/2,front=[half,0,0]
 const {sin,exp}=Math
-const gilt=0xf6c57c,pale=0xffdb8a,bronze=0x9c673e,walnut=0x773a23,ebony=0x261516,ink=0x132629
+const gilt=0xf6c57c,pale=0xffdb8a,bronze=0x9c673e,walnut=0x773a23,ebony=0x261516,ink=0x401923
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 const angle=n=>1.277-n*2.554/6
 const frontZ=8.43
@@ -47,7 +49,7 @@ function doorMap(k){
     for(const s of sides)for(const v of sides){
       c.save();c.scale(s,v)
       const motif=[[0,0],[118,123],[118,356],[86,356],[86,390],[55,390],[55,428],[0,480]]
-      path(c,motif,'#183432','#422617',6)
+      path(c,motif,'#451b25','#422617',6)
       for(let j=0;j<5;j++){
         const x=14+j*22
         path(c,[[0,0],[x,142+j*39],[x,331-j*13]],null,g,6)
@@ -59,7 +61,7 @@ function doorMap(k){
       }
       c.restore()
     }
-    for(const [r,fill] of [[106,'#e3a95c'],[90,'#35251c'],[78,'#b4804c'],[73,'#152925']])oval(c,0,0,r,r,fill)
+    for(const [r,fill] of [[106,'#e3a95c'],[90,'#35251c'],[78,'#b4804c'],[73,'#2c101b']])oval(c,0,0,r,r,fill)
     c.fillStyle='#ffe2a5';c.font='italic bold 106px Georgia';c.textAlign='center';c.fillText('M',-6,34)
     noise(c,w,h,k.rnd,22)
   })
@@ -70,6 +72,13 @@ function doorLeaf(k,s,inlay){
   plane(s*.454,1.152,.035,.803,2.163,0xffffff,inlay)
   for(const x of [.025,.051,.853,.882])box(x*s,1.149,.04,.016,2.287,.04,gilt,gold)
   for(const y of [.068,2.248])box(s*.454,y,.048,.851,.032,.053,gilt,gold)
+  for(const v of sides){
+    const y=1.232+v*.162
+    rod([.066*s,y,.037],[.066*s,y,.138],.018,bronze,gold,12)
+    ball(.066*s,y,.138,.023,.024,.022,gilt,gold)
+    rod([.066*s,y,.138],[.066*s,y-.04*v,.138],.019,gilt,gold,14)
+  }
+  rod([.066*s,1.1,.138],[.066*s,1.364,.138],.016,bronze,gold,16)
   for(const t of sides){
     const x=s*(.452+t*.235)
     for(const v of sides){
@@ -81,11 +90,6 @@ function doorLeaf(k,s,inlay){
 }
 function cabin(k,lights,face,emergency){
   const {at,box,cyl,ball,rod,plane,ring,wood,gold,marble}=k
-  const keys=k.phong(surface(96,672,c=>{
-    c.fillStyle='#251c17';c.font='bold 74px Georgia'
-    c.textAlign='center';c.textBaseline='middle'
-    for(let i=0;i<7;i++)c.fillText(i?i+1:'L',48,50+i*96)
-  }),6,0x100a09,{alphaTest:.42})
   box(0,-.053,1.5,3.17,.106,3.1,0x67503e,marble)
   box(0,3.145,1.5,3.17,.126,3.1,ebony,wood)
   box(0,2.718,.104,3.23,.821,.197,walnut,wood)
@@ -97,8 +101,8 @@ function cabin(k,lights,face,emergency){
       const y=2.308+i*.031
       box(0,y,.219,3.096-.131*i,.026,.071,i%2?bronze:gilt,gold)
     }
-    box(1.217*s,1.537,.222,.324,1.781,.059,ink,marble)
-    for(const x of [1.077,1.357])box(s*x,1.537,.257,.022,1.764,.019,gilt,gold)
+    if(s<0)box(1.217*s,1.537,.222,.324,1.781,.059,ink,marble)
+    if(s<0)for(const x of [1.077,1.357])box(s*x,1.537,.257,.022,1.764,.019,gilt,gold)
     for(const y of [2.271,2.399]){
       cyl(1.214*s,y,.279,.066,.069,bronze,gold,14,.066,front)
       ball(1.214*s,y,.328,.044,.044,.029,0xff442b,emergency,10)
@@ -112,6 +116,7 @@ function cabin(k,lights,face,emergency){
       for(const x of [-1.18,0,1.18])rod([x,.91,.069],[x,.97,.181],.027,bronze,gold)
       rod([-1.322,.97,.181],[1.322,.97,.181],.038,gilt,gold,16)
       for(let n=-4;n<=4;n++){
+        if(s===-1&&Math.abs(n)<4)continue
         const x=n*.259
         rod([x,.862,.069],[x,2.505,.069],.012,bronze,gold)
         for(const y of [1.05,2.314]){
@@ -121,16 +126,6 @@ function cabin(k,lights,face,emergency){
         }
       }
     })
-    // The illuminated seven stays latched until the power fails.
-    if(s===1)for(let i=0;i<7;i++){
-      const y=.893+i*.171
-      cyl(1.214,y,.279,.069,.054,bronze,gold,16,.069,front)
-      cyl(1.214,y,.313,.048,.019,i===6?0xffc171:0xe7c997,i===6?lights:marble,18,.048,front)
-      const g=new T.PlaneGeometry(),uv=g.attributes.uv
-      for(let j=0;j<4;j++)uv.setY(j,(6-i+uv.getY(j))/7)
-      k.add(g,k.matrix(1.214,y,.325,.084,.084,1),0xffffff,keys)
-      g.dispose()
-    }
     if(s===-1){
       for(const y of [1.192,1.308,1.424,1.54,1.656,1.772])box(-1.214,y,.273,.192,.042,.051,bronze,gold)
     }
@@ -155,10 +150,67 @@ function stormWindow(k,sky){
   const {plane,box,gold}=k
   k.at(-1.566,0,1.565,half,()=>{
     plane(0,1.704,-.021,2.394,1.91,0xe1f5ff,sky.pane)
+    plane(0,1.704,-.016,2.394,1.91,0xffffff,sky.lightning)
     plane(0,1.704,-.012,2.394,1.91,0xffffff,sky.rain,null,1.43,1.06)
     plane(0,1.704,-.006,2.394,1.91,0xffffff,sky.drops)
-    for(const s of sides)box(1.037*s,1.677,.019,.044,1.79,.044,ink,gold)
+    for(const s of sides){
+      box(1.037*s,1.677,.019,.044,1.79,.044,ink,gold)
+      box(0,1.69+s*.78,.041,2.14,.014,.03,bronze,gold)
+      for(const v of sides)for(let i=0;i<3;i++){
+        const b=.16+.054*i
+        k.rod([s*(1.02-b),1.69+v*.78,.037],[s*1.02,1.69+v*(.78-b),.037],.008,gilt,gold)
+      }
+    }
   })
+}
+
+function windowWeather(k,sky){
+  sky.lightning=k.unlit(surface(768,768,c=>{
+    function fork(x,y,slope,steps,depth){
+      const points=[[x,y]]
+      for(let i=0;i<steps;i++){
+        x+=slope+16*(k.rnd()-.5)
+        y+=2+k.rnd()*7
+        points.push([x,y])
+        if(depth&&k.rnd()<.08)fork(x,y,slope+6*(k.rnd()-.5),steps*.34,depth-1)
+      }
+      c.shadowColor='#90caff';c.shadowBlur=9
+      path(c,points,null,depth?'#eefaff':'#b4deff',.41+depth*.72)
+    }
+    fork(478,0,-1.2,70,2)
+  }),{transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false})
+
+  const daylight={value:1},flash=sky.flash
+  sky.pane.map.repeat.set(.351,.526)
+  sky.pane.map.offset.x=.202
+  // The lift window is planar. Reuse the skyline atlas in a narrower crop
+  // than the lobby sphere, retaining the same silhouette across the storm.
+  sky.pane.onBeforeCompile=shader=>{
+    shader.uniforms.daylight=daylight
+    shader.uniforms.strike=flash
+    shader.fragmentShader='uniform float daylight,strike;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
+      vec3 city=texture2D(map,vMapUv).rgb;
+      float skyMask=smoothstep(.045,.164,city.b)*smoothstep(.24,.36,vMapUv.y);
+      float haze=smoothstep(.004,.093,city.b);
+      float glint=smoothstep(.24,.7,city.r);
+      vec3 sunset=mix(vec3(.073,.071,.091),vec3(.43,.312,.204),haze)+city*.54;
+      vec3 blue=mix(vec3(1.07,.685,.362),vec3(.28,.639,.975),smoothstep(.34,.721,vMapUv.y));
+      vec2 d=(vMapUv-vec2(.393,.582))*vec2(1.22,1.);
+      float r=length(d);
+      vec3 sun=vec3(1.,.628,.208)*(.41*exp(-r*10.)+1.8*exp(-r*59.)+2.*(1.-smoothstep(.018,.021,r)));
+      vec3 day=mix(sunset,blue+city*.31+sun,skyMask*(1.-glint))+.18*sun;
+      diffuseColor.rgb*=mix(city*.78,day,daylight)+strike*(vec3(.29,.47,.75)*skyMask+city*.61);
+    `)
+  }
+  return (t,storm,lift,strike)=>{
+    daylight.value=(1-storm)**2
+    flash.value=strike
+    sky.lightning.opacity=strike
+    sky.rain.map.offset.set(-.078*t,.38*t+.027*t*Math.min(12,t))
+    sky.rain.opacity=.94*ease((storm-.24)/.76)
+    sky.drops.opacity=.75*ease((storm-.21)/.73)
+    sky.pane.map.offset.y=.18+.024*lift
+  }
 }
 
 export function createLift(landing=buildLanding(new T.Scene())){
@@ -170,11 +222,9 @@ export function createLift(landing=buildLanding(new T.Scene())){
   const make=fn=>assembly(k,batch,car,fn)
   const lamps=k.unlit(),red=k.unlit(),dial=k.unlit(dialMap(k)),panel=k.phong(doorMap(k),52,0x6e4e2e)
   const sky=manhattan(k)
-  // The lobby projects this panorama over a celestial sphere. The lift
-  // sees a narrow crop through a moving window with a fixed compass bearing.
-  sky.pane.onBeforeCompile=()=>{}
-  sky.pane.map.repeat.set(.444,.466)
-  sky.pane.map.offset.x=.196
+  // Keep the painted river and towers aligned as daylight leaves the glass.
+  const weather=windowWeather(k,sky)
+  const release=buildRelease(k,make,lamps)
   make(()=>{cabin(k,lamps,dial,red);stormWindow(k,sky)})
   const needle=make(()=>{
     k.face([[-.019,-.072],[-.014,.355],[-.036,.346],[0,.475],[.036,.346],[.014,.355],[.019,-.072]],.013,0x4c130e,k.gold,.003)
@@ -193,45 +243,49 @@ export function createLift(landing=buildLanding(new T.Scene())){
   const ambient=new T.HemisphereLight(0xffe7ce,0xc9978d,.61)
   const lamp=k.light(0,2.378,1.192,0xffce85,4.6,3.41)
   const windowLight=k.light(-1.34,1.777,1.319,0x9cd6ff,1.29,3.788)
-  const alarm=k.light(1.02,2.192,.86,0xff2716,0,3.735)
-  car.add(ambient,lamp,windowLight,alarm)
-  const dark=new T.Color(0x502338),warm=new T.Color(0xffe3c9)
+  const alarm=k.light(1.04,2.147,.917,0xff351e,0,3.735)
+  const service=k.light(.882,1.51,.91,0xffe7db,0,1.64)
+  car.add(ambient,lamp,windowLight,alarm,service)
+  const dark=new T.Color(0x927b99),warm=new T.Color(0xffe7da)
+  const day=new T.Color(0xffe7bc),rain=new T.Color(0x96cfff)
   function update(s,reduced=false){
-    const t=s.clock,power=Number(t<9&&s.power!==0)
-    const after=Math.max(0,t-9),shake=reduced?0:exp(-3.4*after)*sin(40*after)
-    const emergency=ease((t-10.25)*4)
-    const open=ease((t-12)/2.9)
-    const travel=Math.max(0,Math.min(4,(t-.5)/2.05))
-    const lift=travel+.025*shake,storm=ease((t-.55)/7.82)
-    const strike=reduced?0:Math.max(0,1-Math.abs(t-3.87)*3.3,1-Math.abs(t-7.96)*6,1-Math.abs(t-8.83)*5.86)
-    const flicker=reduced?1:1-.74*ease((t-8.26)*8)*(1-ease((t-8.5)*8))
-    sky.rain.map.offset.set(-.068*t,.312*t+.064*t*Math.min(8,t))
-    sky.rain.opacity=.27+.699*storm
-    sky.drops.opacity=.33+.536*storm
-    sky.pane.map.offset.y=.091+.043*lift
-    sky.pane.color.setScalar(.831+2.825*strike)
+    const t=s.clock,power=Number(t<outageTime&&s.power!==0)
+    const after=Math.max(0,t-outageTime),shake=reduced?0:exp(-4*after)*sin(32*after)
+    const emergency=ease((t-18.85)/.64)
+    const lift=4*Math.min(1,Math.max(0,(t-.35)/17.65))+.013*shake
+    const storm=ease((t-3.25)/12.72)
+    const strike=reduced?0:Math.max(0,.53-Math.abs(t-9.5)*3.1,.74-Math.abs(t-15.6)*4,1-Math.abs(t-17.8)*6)
+    const flicker=reduced?1:1-.64*ease((t-16.7)*8)*(1-ease((t-17.02)*6))
+    const {open,exit,pry}=release(s,reduced)
+    weather(t,storm,lift,strike)
     sill.position.y=.333-3.43*(lift%1)
-    lamps.color.setScalar(.022+power*flicker)
-    dial.color.setScalar(.071+.929*power*flicker+.33*emergency)
-    red.color.setScalar(.064+emergency*1.67)
+    lamps.color.setScalar(.032+power*flicker)
+    dial.color.setScalar(.024+.976*power*flicker+.28*emergency)
+    red.color.setScalar(.041+emergency*1.67)
     ambient.color.copy(dark).lerp(warm,power)
-    ambient.intensity=(.116+.558*power*flicker+.18*emergency)*(1-open*.72)
-    lamp.intensity=power*4.51*flicker
-    windowLight.intensity=.537+power*.83+strike*8.576
-    alarm.intensity=emergency*4.74
-    needle.rotation.z=angle(lift)+shake*.127
+    ambient.intensity=(.084+(.83-.45*storm)*power*flicker+.24*emergency)*(1-open*.93)
+    lamp.intensity=power*(3.86-storm*1.07)*flicker
+    windowLight.color.copy(day).lerp(rain,storm)
+    windowLight.intensity=.54+power*(3.66-2.98*storm)+strike*6.42
+    alarm.intensity=emergency*1.85
+    service.position.x=.882-pry*.648
+    service.intensity=emergency*(1.14+.03*sin(t*1.91))*(1-pry*.26)*(1-exit)
+    needle.rotation.z=angle(lift)+shake*.073
     doors[0].position.x=-.925*open;doors[1].position.x=.925*open
-    // Hide the entire landing until the gate opens. Once called for walking,
-    // the landing reattaches itself to its regular world scene.
-    if(t>=11.92)landing.update(s,5,reduced,scene)
-    const side=reduced?0:ease((t-1.21)/1.74)*(1-ease((t-4.59)/1.977))
-    const zoom=(reduced?.37:1)*ease((t-4.86)/2.47)*(1-ease((t-9.18)/2.43))
-    const exit=ease((t-12.44)/3.56)
-    const sway=reduced?0:.009*sin(2.6*t)
-    camera.position.set(.121*side+.26*zoom+sway,1.592+.407*zoom+.098*shake+.029*side,frontZ+2.47-.987*zoom-3.9*exit)
-    camera.lookAt(-1.596*side,1.777+.858*zoom-.089*side-.19*exit-.157*shake,frontZ+.219+side*1.192-6.7*exit)
-    camera.rotateZ(.053*shake-.008*side)
-    camera.fov=63-20*zoom+3*exit
+    if(pry>0||open>0)landing.update(s,5,reduced,scene)
+
+    // One steady vantage for the ascent. Ease closer to the brasswork as the
+    // backup lamp comes up, then centre the seam before crossing the threshold.
+    const focus=ease((t-16.45)/4.1)
+    const idle=reduced?0:.004*sin(1.58*t)
+    const walk=reduced?0:sin(exit*PI)*sin(27*exit)
+    camera.position.set(-.13+.89*focus-.66*pry-.1*exit+idle,
+      1.623-.162*focus+.055*pry+.094*exit+.032*shake+.024*walk,
+      frontZ+2.838-1.285*focus+.354*pry-3.637*exit)
+    camera.lookAt(-1.36+2.217*focus-.832*pry-.025*exit,
+      1.791-.295*focus-.01*pry+.1*exit-.041*shake,frontZ+.25-7.5*exit)
+    camera.rotateZ(.014*shake)
+    camera.fov=59-13*focus+8*pry+12*exit
     camera.updateProjectionMatrix()
   }
   return {scene,camera,update}

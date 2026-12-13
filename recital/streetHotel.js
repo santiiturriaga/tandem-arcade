@@ -152,7 +152,7 @@ function stairs(k){
   }
 }
 
-export function meridian(k,scene,flush){
+export function meridian(k,scene,flush,count=2){
   const {box,plane,rod,basic,marble,gold,at,ring,ball,halo,rnd,choose,cyl}=k
   const {name,pane,doors,window}=hotelArt(k)
   // Build the moving leaves in hinge space before the static facade.
@@ -183,7 +183,7 @@ export function meridian(k,scene,flush){
     flush(pivot);scene.add(pivot);leaves.push(pivot)
   }
   const vestibule=new T.Group()
-  vestibule.name='Meridian • vestibule'
+  vestibule.name='Meridian â€¢ vestibule'
   anteroom(k,pane)
   flush(vestibule);scene.add(vestibule)
   box(0,18.062,-47,63,27.876,1.66,0x44434a,marble)
@@ -270,7 +270,7 @@ export function meridian(k,scene,flush){
   return t=>{
     vestibule.visible=t>24.7
     for(let i=0;i<2;i++){
-      leaves[i].rotation.y=entranceAngle(t,sides[i])
+      leaves[i].rotation.y=count===1&&i===1?0:entranceAngle(t,sides[i])
     }
   }
 }

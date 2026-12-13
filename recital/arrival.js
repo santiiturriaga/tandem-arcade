@@ -5,6 +5,7 @@ import {meridian} from './streetHotel.js'
 import {yellowCab} from './streetCab.js'
 import {arrivalDuration} from './streetLayout.js'
 import {traffic} from './curbTraffic.js'
+import {pedestrians,streetWardrobe} from './curbWalkers.js'
 
 const {sin,max,min}=Math
 const ease=t=>{t=max(0,min(1,t));return t*t*(3-2*t)}
@@ -59,7 +60,9 @@ function avenue(k){
       }
     }
     for(let j=0;j<3;j++){
-      box(x-3.622+j*3.621,1.971,-22.039,.264,4.125,.345,0x3f404b)
+      // Keep the middle mullion under the fascia, clear of the lettering.
+      const top=j===1?2.97:4.034
+      box(x-3.622+j*3.621,top/2,-22.039,j===1?.132:.264,top,.345,0x3f404b)
       for(let y=5.036;y<ht-.5;y+=2.66){
         const xx=x+(j-1)*2.33
         box(xx,y,-21.903,1.226,1.805,.14,rnd()>.48?0x233850:0xd69855,basic)
@@ -105,8 +108,13 @@ function avenue(k){
       }
     }
   }
-  for(const z of [-37.4,-22.89])for(let i=-3;i<=3;i++){
-    const x=i*12+(z< -30?-5.48:-2)
+  // The shopfront footway has a dry inner edge under the awnings and
+  // enough space for two streams of people between the windows and lamps.
+  box(0,-.058,-23.346,96,.14,2.883,0x494855,marble)
+  box(0,-.059,-24.80,96,.147,.149,0x8a8d90,marble)
+  for(let j=-27;j<=27;j++)box(j*1.48,.013,-23.35,.014,.004,2.84,0x242831)
+  for(const z of [-37.4,-24.55])for(let i=-3;i<=3;i++){
+    const x=z< -30?i*12-5.48:(i*15.196-3.8)*.874
     cyl(x,1.93,z,.095,4.01,iron,gold,12,.053)
     for(const [y,r,h] of [[.137,.24,.31],[.442,.174,.367],[.688,.121,.082],[3.655,.112,.106],[3.76,.189,.158],[3.921,.254,.119]])cyl(x,y,z,r,h,iron,gold,12,r*.765)
     ball(x,4.165,z,.237,.339,.237,0xffeac4,basic,12)
@@ -117,7 +125,7 @@ function avenue(k){
   }
 }
 
-export function buildArrival(scene){
+export function buildArrival(scene,count=2){
   scene.fog=new T.FogExp2(0xb4a495,.021)
   scene.background=new T.Color(0x7394ac)
   const cab=new T.Group(),batch=new T.Group()
@@ -138,9 +146,10 @@ export function buildArrival(scene){
   const env=new T.CubeTexture(faces)
   env.colorSpace=T.SRGBColorSpace;env.needsUpdate=true
   Object.assign(k.gold,{envMap:env,combine:T.AddOperation,reflectivity:.31})
-  const ride=yellowCab(k,cab,flush,scene)
+  const figure=streetWardrobe(),walkers=pedestrians(scene,figure)
+  const ride=yellowCab(k,cab,flush,scene,count,figure,roll)
   const flow=traffic(k,scene,flush)
-  const enter=meridian(k,scene,flush)
+  const enter=meridian(k,scene,flush,count)
   skyline(k)
   pavement(k,cab);avenue(k)
   for(const s of sides){
@@ -158,23 +167,25 @@ export function buildArrival(scene){
   curb.position.set(-2.26,3.431,-38.525);scene.add(curb)
   const inside=new T.PointLight(0xffc37b,.466,1.85,1.36)
   inside.position.set(.417,1.513,-.275);cab.add(inside)
-  function update(time,mode,reduced=false){
+  function roll(cab,time,reduced,stop){
     const leave=max(0,time-17.65),brake=max(0,7.75-time)
     // The quadratic comes to rest at the kerb. Match the tangent to
     // the cruising speed so the wheels never jump a frame under braking.
     const approach=brake>2.75?3.38*(brake-1.375):3.38*brake*brake/5.5
     const away=leave>2.6?7.8*(leave-1.3):1.5*leave*leave
     const lane=ease(approach/14.5),merge=ease(away/16)
-    const x=-.565+approach-away
+    const x=stop+approach-away
     cab.position.set(x,-.125,-35.63+3.67*lane+2.8*merge)
     const steer=(p,d,w)=>-Math.atan(6*d*p*(1-p)/w)
     const yaw=steer(min(1,approach/14.5),3.67,14.5)-steer(min(1,away/16),2.8,16)
     const rock=reduced?0:.009*sin(min(1,max(0,(time-7.38)/.64))*PI*2)
     cab.rotation.set(0,yaw,rock,'YXZ')
     cab.visible=x> -38
+  }
+  function update(time,mode,reduced=false){
     inside.intensity=.67-.56*ease((time-15.81)/.54)
     ride(time,mode==='intro',reduced)
-    enter(time);rain(time,reduced);flow(time)
+    enter(time);rain(time,reduced);flow(time);walkers(time)
   }
   function film(cam,t,reduced=false){
     const shot=(x,y,z,a,b,c,fov)=>{

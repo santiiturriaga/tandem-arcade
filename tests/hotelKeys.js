@@ -67,7 +67,7 @@ export function keys(t,seed,mode,size=2){
     const arrived=(q,i)=>!q||(!s.p[i].arrival&&nearby(s.p[i],s)===q)
     until(()=>!s.scare&&sites.every(arrived),()=>step(...sites.map((q,i)=>{
       const p=s.p[i]
-      if(s.scare||p.arrival||arrived(q,i))return
+      if(s.scare||arrived(q,i)||p.arrival)return
       const a=waypoint(p,q,s)
       const d=Math.atan2(a.x-p.x,p.z-a.z)-p.yaw
       const angle=Math.atan2(Math.sin(d),Math.cos(d))
@@ -89,7 +89,17 @@ export function keys(t,seed,mode,size=2){
   }
   const ride=(from,to)=>cross(lifts[from].index,to)
   function visit(index,i=0){
-    walk(...all(null).map((_,seat)=>seat===i?stations[index]:null));tap(i)
+    walk(...all(null).map((_,seat)=>seat===i?stations[index]:null))
+    // A scare can take control on the very tick the action key goes down.
+    const press=all(null)
+    press[i]=use[i]
+    step(...press)
+    if(s.scare){
+      until(()=>!s.scare)
+      assert.equal(nearby(s.p[i],s),stations[index])
+      step(...press)
+    }
+    step()
   }
   function entrance(){
     assert.equal(timeName(s),'5:17 PM')
@@ -97,7 +107,12 @@ export function keys(t,seed,mode,size=2){
     assert.equal(s.view,'intro')
     assert.equal(new Set(s.p.slice(0,count).map(p=>p.x+','+p.z)).size,count)
     assert.deepEqual(s.p.map(p=>p.tool),s.p.map((_,i)=>i%2))
-    wait(65);tap(last)
+    assert.equal(s.p.length,count)
+    wait(65)
+    const skip=all(null)
+    skip[last]=use[last]
+    until(()=>s.view!=='intro',()=>step(...skip),1.3)
+    step()
     assert.equal(s.view,'walk')
     until(()=>s.stage===0&&s.p.slice(0,count).every(p=>!p.arrival))
     assert.ok(s.p.slice(0,count).every(p=>level(p)===0))
@@ -119,9 +134,28 @@ export function keys(t,seed,mode,size=2){
     assert.equal(s.stage,10)
     walk(...all(lifts[0]));tap(last)
     assert.equal(s.view,'lift')
-    until(()=>s.stage===11)
-    assert.ok(s.storm&&s.dark&&!s.power)
+    const v=s.lift
+    until(()=>s.clock>=17.99)
+    assert.ok(s.storm&&!s.dark&&s.power)
     assert.ok(s.soundEvents.some(e=>e.kind==='thunder'))
+    until(()=>s.clock>=18)
+    assert.ok(s.dark&&!s.power)
+    assert.equal(v.phase,'ride')
+    until(()=>v.phase==='tool'&&v.age>.2)
+    tap(last)
+    assert.equal(v.phase,'bolts')
+    until(()=>v.bolts===1,()=>step(use[0]),2)
+    until(()=>v.bolts===2,()=>step(use[0]),2)
+    assert.equal(v.phase,'button')
+    until(()=>v.age>.6)
+    tap(last)
+    assert.equal(v.phase,'pry')
+    until(()=>v.pressure>0,()=>step(...use),2)
+    assert.equal(v.helpers,count)
+    until(()=>v.phase==='exit',()=>step(...use),4)
+    assert.equal(v.open,1)
+    until(()=>s.stage===11,step,4)
+    assert.equal(v.exit,1)
     cross(41,5)
     assert.ok(s.cart>=0)
     visit(43)

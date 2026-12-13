@@ -117,6 +117,99 @@ export function caldera(k) {
       o.rotation.z=-.22
     }
   })
+  lavaFalls(k)
+}
+
+// Columnar basalt, split by an overflowing lava lake on the far escarpment.
+function lavaFalls(k){
+  const {rnd,halo}=k
+  const rock=k.shader(`
+    vec3 paint(){
+      vec3 normal=normalize(cross(dFdx(v),dFdy(v)));
+      vec2 p=vec2(v.x+.61*v.z,v.y);
+      float n=ridge(p*vec2(8.,1.9))+.32*noise2(p*41.);
+      float seam=abs(fract(p.y*1.25+n*.25)-.5);
+      float crack=.65+.35*smoothstep(.012,.056,seam);
+      vec3 ash=mix(vec3(.021,.011,.031),vec3(.105,.039,.045),n);
+      float sky=max(0.,dot(normal,normalize(vec3(1.,.52,.25))));
+      float rim=pow(sky,7.)*smoothstep(1.3,4.6,p.y);
+      vec3 light=vec3(.6,.12,.035)*rim;
+      float heat=exp(-.7*abs(v.x-9.15))+.68*exp(-.57*(v.y+4.5));
+      light+=vec3(.83,.098,.007)*heat*(.57+n)*(.56-.44*normal.x*sign(v.x-9.15));
+      return (ash*(.71+sky)+light)*crack;
+    }`)
+  const vertices=[]
+  function pillar(x,y,z,r){
+    const a=rnd(),lean=(rnd()-.5)*.73
+    const rings=[[-5,r*1.17],[y-.2,r],[y,r*.79]].map(([h,w])=>
+      Array.from({length:6},(_,i)=>{
+        const b=a+i*PI/3
+        return [x+cos(b)*w+lean*(h+5)*.13,h+.11*sin(3*b+i),z+sin(b)*w]
+      }))
+    for(let i=0;i<6;i++){
+      const j=(i+1)%6
+      for(let level=1;level<=2;level++){
+        const b=rings[level-1],t=rings[level]
+        vertices.push(...b[i],...t[i],...t[j],...b[i],...t[j],...b[j])
+      }
+      vertices.push(...rings[2][i],x+lean,y,z,...rings[2][j])
+    }
+  }
+  for(let i=0;i<31;i++){
+    const x=4.35+i*.36,d=Math.abs(x-9.15)
+    const height=3.36+.36*sin(x*3.1)+.78*rnd()+1.13*Math.cos(d*2.2+1)
+    pillar(x,d<1.46?2.84:height,-9-rnd()*.86,.65+.37*rnd())
+    if(d>1.6)pillar(x,height-rnd()*1.6-.7,-7.83-rnd()*.72,.5+rnd()*.39)
+    if(d>1.96)pillar(x,-1.1+rnd()*2.63,-6.48-rnd(),.42+rnd()*.34)
+  }
+  const ridge=new T.BufferGeometry()
+  ridge.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  k.mesh(ridge,rock)
+  const melt=k.shader(`
+    vec3 paint(){
+      float t=time*.85;
+      float y=v.y+v.z*.15;
+      float x=v.x+.03*sin(y*4.+t*3.);
+      float stripe=ridge(vec2(x*5.1,(y+3.*t)*.46));
+      float grit=ridge(vec2(28.*x+stripe,y*2.8+8.*t));
+      float crust=smoothstep(.46,.85,stripe+.43*grit);
+      float hot=pow(crust,3.);
+      return mix(vec3(.46,.014,.004),vec3(2.,.2,.004),crust)
+        +vec3(.36,.67,.21)*hot+vec3(.3,.115,.027)*smoothstep(2.6,3.15,v.y);
+    }`)
+  for(const [x,y,z,w] of [[9.04,3.11,-8.18,1.44],[10.19,2.93,-8.3,.38],[7.94,2.99,-8.31,.31]]){
+    const flow=new T.PlaneGeometry(1,1,31,48)
+    const p=flow.attributes.position
+    for(let i=0;i<p.count;i++){
+      const u=i%32/31-.5,t=Math.floor(i/32)/48
+      const strand=.043*sin(u*37)+.036*cos(u*21)
+      p.setXYZ(i,x+u*w*(1+t*t*.38)+.064*sin(t*9+u*2),
+        y-7.7*t*t+strand,z-.94*Math.exp(-24*t)+t*2.8+strand+.043*sin(t*19+u*14))
+    }
+    k.mesh(flow,melt)
+    halo(x,y,-7.53,w*3.62,1.51,0xff7914,.85)
+    halo(x,.06,-6.24,w*3.63,6.44,0xff3f11,.48)
+    halo(x,-3.66,-4.66,4.94,3.31,0xff5918,1.1)
+  }
+  cloudlets(k,46,0x552532,.18,()=>{
+    const b=rnd(),s=.091+rnd()*.1,x=rnd()*2-1
+    return(t,o)=>{
+      const u=(b+t*s)%1
+      o.position.set(9+x*(1+u*2)+u*u*6,2.8+u*6,-8.74+x)
+      o.scale.setScalar((1.7+5*u)*sin(PI*u))
+      o.rotation.z=u+x
+    }
+  })
+  k.swarm(132,new T.OctahedronGeometry(1),new T.MeshBasicMaterial(),(i,m)=>{
+    const x=rnd()*2.3-1.15,b=rnd(),rate=.26+rnd()*.51,h=1.42*rnd()+.23
+    m.setColorAt(i,new T.Color(k.choose([0xffd765,0xff7232,0xffedc0])))
+    return(t,o)=>{
+      const u=(b+t*rate)%1
+      o.position.set(9.05+x*(1+.88*u),3.04+h*4*u*(1-u)-.2*u,-8.12+u)
+      o.scale.setScalar(.046*(1-u*u))
+      o.rotation.z=x*u
+    }
+  })
 }
 
 function gulls(k,n,color,h,z) {

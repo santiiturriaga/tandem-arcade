@@ -89,16 +89,18 @@ export function furniture(root,id) {
   const shade=ink(0x1b0705,{transparent:true,opacity:.67,depthWrite:false,
     map:surface(128,128,c=>radial(c,64,64,64,[[0,'#fff'],[.48,'#ffffffcc'],[.8,'#ffffff38'],[1,'#ffffff00']]))})
   const table=id==='four' ? 0 : -.16
-  box(root,rim,0,table-.36,0,9.04,.32,6.53,.11)
-  box(root,gold,0,table-.278,0,9.34,.05,6.73,.022)
-  box(root,wood,0,table-.136,0,9.4,.27,6.8,.105)
+  const base=id==='four'?group(root):root
+  if(id==='four')base.scale.set(1.13,1,1.08)
+  box(base,rim,0,table-.36,0,9.04,.32,6.53,.11)
+  box(base,gold,0,table-.278,0,9.34,.05,6.73,.022)
+  box(base,wood,0,table-.136,0,9.4,.27,6.8,.105)
   for(const a of sides){
-    box(root,gold,4.52*a,table,0,.017,.007,6.48)
-    box(root,gold,0,table,3.228*a,9.04,.007,.017)
+    box(base,gold,4.52*a,table,0,.017,.007,6.48)
+    box(base,gold,0,table,3.228*a,9.04,.007,.017)
     for(const b of sides) {
-      cylinder(root,gold,4.48*a,table,3.18*b,.087,.02)
-      cylinder(root,enamel,4.48*a,table+.012,3.18*b,.054,.017)
-      if(id!=='fleet')box(root,rim,3.88*a,table-1.62,2.69*b,.43,2.65,.43,.048)
+      cylinder(base,gold,4.48*a,table,3.18*b,.087,.02)
+      cylinder(base,enamel,4.48*a,table+.012,3.18*b,.054,.017)
+      if(id!=='fleet')box(base,rim,3.88*a,table-1.62,2.69*b,.43,2.65,.43,.048)
     }
   }
   if(id==='fleet')box(root,rim,0,-.72,0,8.82,.165,6.34,.05)

@@ -1,3 +1,4 @@
+import {fittingAt} from './fittings.js'
 import {inventory,drawKeys} from './inventory.js'
 import {accessPoints,stairLabel} from './routes.js'
 import {cinema} from './cinema.js'
@@ -198,7 +199,9 @@ function map(c,s,view,i,w){
   const target=targets[0],site=nearby(p,s),arrived=target&&!site?.hide&&site?.index===target.index
   const via=target&&!arrived?waypoint(p,target.approach||target,s):null
   const angle=via&&dist(p,via)>.03?Math.atan2(via.x-p.x,p.z-via.z):null
-  const scale=f<0?30:f===2||f===3?15:f>=9?8:14.5,ox=f>=4&&f<=8?1.5:0,oz=f<0?-41.6:f*40-(f>=4&&f<=8?1:0)
+  const landing=f>=4&&f<=8
+  const scale=f<0?30:f===0?11.95:landing?13.6:f===2||f===3?15:f>=9?8:14.5
+  const ox=f===0?-4:landing?2:0,oz=f<0?-41.6:f*40-(landing?1.77:0)
   const X=a=>x+275+(a-ox)*scale,Z=b=>y+146+(b-oz)*scale
   const floor=levelNames[f]||'Street',room=rooms[roomAt(p)]
   rect(c,0,0,w,720,'#07151afa')
@@ -237,8 +240,10 @@ function map(c,s,view,i,w){
   }
   for(const q of targets){
     const a=X(q.x),b=Z(q.z)
-    circle(c,a,b,9,'#503915',amber,1.5)
-    circle(c,a,b,4,amber)
+    c.save();c.translate(a,b);c.rotate(Math.PI/4)
+    rect(c,-6,-6,12,12,amber)
+    rect(c,-3,-3,6,6,'#452919')
+    c.restore()
   }
   const marks=[[X(p.x),Z(p.z)]]
   for(let k=0;k<per(s);k++){
@@ -277,7 +282,7 @@ function map(c,s,view,i,w){
       text(c,'0'+(n+1),688,yy,16,amber,'left',mono)
       yy=para(c,entry,731,yy,502,16,ivory,'Outfit')+12
     }
-    if(!notes.length)yy=para(c,'The gold circles mark your destinations. The needle points toward your next turn.',688,yy,526,18,ivory,'Outfit')+22
+    if(!notes.length)yy=para(c,'Gold diamonds mark destinations. The needle points toward your next turn.',688,yy,526,18,ivory,'Outfit')+22
     if(found.length){
       cap(c,'Discoveries   '+found.length+' / '+secrets.length,688,yy,amber,13)
       yy+=26
@@ -353,6 +358,7 @@ export function drawWalk(c,s,view,i,w){
   if(p.map)return map(c,s,view,i,w)
   if(p.hidden)shutters(c,w)
   const site=nearby(p,s),find=s.entered&&!site?nearestSecret(s,p):-1
+  const item=!site?fittingAt(p,s):null
   const starter=s.stage===13&&site?.index===33
   let prompt=''
   if(p.stagger>0)prompt='Interrupted   ·   Tap '+key+' to repel the guard'
@@ -362,6 +368,7 @@ export function drawWalk(c,s,view,i,w){
   else if(starter)prompt=action(s,i,site,key)
   else if(s.messageTime>0)prompt=s.message
   else if(site)prompt=action(s,i,site,key)
+  else if(item)prompt=key+'   '+item.label
   else if(find>=0)prompt=key+'   '+secrets[find].verb
   else if(s.stage===11&&s.checked&&!p.tool&&!p.lamp&&level(p)===4&&p.z>165)prompt=flash+'   Flashlight'
   else if(s.stage===11&&s.checked&&p.tool&&!s.solo&&level(p)===4&&p.z>165)prompt='Follow your partner’s light'

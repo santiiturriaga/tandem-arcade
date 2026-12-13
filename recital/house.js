@@ -2,18 +2,19 @@ import * as T from 'three'
 import {atelier,PI,tau,sides,surface,pictureFrame,noise,radial,path} from '../mystery/world/noirKit.js'
 import {finishes,curtain} from './houseKit.js'
 import {gallery} from './lobbyGallery.js'
-import {diningTables} from './lobbyLayout.js'
+import {propertyRoom,propertyDesk,claimDrawer} from './lobbyProperty.js'
+import {diningTables,diningWest} from './lobbyLayout.js'
 import {slidingDoors} from './lobbyDoors.js'
-import {supper,candle} from './lobbyDining.js'
+import {supper,candle,diningArch} from './lobbyDining.js'
 import {cityBlocks} from './lobbySky.js'
-import {cart,keys,clockFace,counter,switchboard,property,banquet} from './lobbyProps.js'
+import {cart,keys,clockFace,counter,switchboard,banquet} from './lobbyProps.js'
 
 const {sin,cos}=Math
 const half=PI/2,flat=[-half,0,0],front=[half,0,0]
-const brass=0xecc281,pale=0xffdc99,bronze=0x965d32,walnut=0x76422b,oak=0x995733,rose=0x48231d,ebony=0x291915
-const black=0x11171b,ivory=0xffe9be,blue=0x164752,ruby=0x193c49
+const brass=0xe2be89,pale=0xffdc99,bronze=0x965d32,walnut=0x76422b,oak=0x995733,rose=0x48231d,ebony=0x291915
+const black=0x11171b,ivory=0xffe9be,blue=0x2d2c3c,ruby=0x721c36
 const names=['HOTEL OFFICE','PALM BALLROOM','SWITCHBOARD','DINING ROOM','LOBBY','LOST PROPERTY']
-const paints=[0x5d6862,0x276372,0x445965,0x29505a,0x235767,0x67594a]
+const paints=[0xb69377,0xb69789,0x64637b,0x7d4358,0x7f4e66,0xb49173]
 
 function chandelier(k,grand,H,drop=0){
   const {cyl,ring,rod,ball,gold,basic,halo,pool,box}=k
@@ -54,14 +55,14 @@ function chandelier(k,grand,H,drop=0){
   pool(0,1.38,0,4.54,0xffc380,1.71)
 }
 
-function ceiling(k,H,grand,atrium=false){
+function ceiling(k,H,grand,atrium=false,width=12){
   const {box,plane,ring,rod,gold,marble,basic}=k
-  plane(0,H,0,12,10,0x535044,marble,front,4,3,21,19)
+  plane(0,H,0,width,10,0x796556,marble,front,4,3,21,19)
   for(const s of sides)for(let n=0;n<3;n++){
     const d=.49+n*.266
-    for(const [y,b,w,c,m] of [[H-.33+n*.081,.19,.27,0x183037,marble],[H-.431+n*.081,.024,.277,brass,gold],[H-.218+n*.081,.051,.26,0xffc577,basic]]){
-      box(s*(6-d),y,0,w,b,10-2*d+w,c,m)
-      box(0,y,s*(5-d),12-2*d-w,b,w,c,m)
+    for(const [y,b,w,c,m] of [[H-.33+n*.081,.19,.27,0x382333,marble],[H-.431+n*.081,.024,.277,brass,gold],[H-.218+n*.081,.051,.26,0xffc577,basic]]){
+      box(s*(width/2-d),y,0,w,b,10-2*d+w,c,m)
+      box(0,y,s*(5-d),width-2*d-w,b,w,c,m)
     }
   }
   for(const r of [.92,1.12,1.29,2.37,2.49,2.56])ring(0,H-.063,0,r,.032,brass,gold,flat,tau,64)
@@ -77,7 +78,7 @@ function ceiling(k,H,grand,atrium=false){
 
 function pier(k,x,H){
   const {box,gold,marble}=k
-  box(x,H/2,.216,.455,H,.403,0x223439,marble)
+  box(x,H/2,.216,.455,H,.403,0x352434,marble)
   for(let j=-3;j<=3;j++)box(x+j*.058,H*.49,.422,.03,H-.963,.052,j%2?0x887049:bronze,gold)
   for(const [y,h,w,c] of [[.227,.45,.603,black],[.457,.063,.555,brass],[.552,.132,.505,blue],[H-.793,.057,.522,brass],[H-.712,.112,.561,black],[H-.625,.058,.619,brass],[H-.455,.28,.711,blue]]){
     box(x,y,.239,w,h,w-.08,c,c===brass?gold:marble)
@@ -97,15 +98,50 @@ function elevator(k){
   plane(0,2.453,.328,1.68,.179,0xffffff,sign('ELEVATOR   •   7TH FLOOR',9))
   plane(0,2.78,.299,.767,.383,0xffffff,k.dial)
   ring(0,2.592,.327,.373,.019,brass,gold,null,PI,28)
-  box(-1.177,1.402,.204,.206,.536,.158,bronze,gold)
-  box(-1.177,1.402,.289,.162,.476,.027,black,marble)
-  for(const s of sides){
-    const y=1.402+s*.09
-    ring(-1.177,y,.318,.055,.011,brass,gold,null,tau,14)
-    ball(-1.177,y,.321,.034,.034,.025,s>0?0xffc450:0x65362b,s>0?basic:gold)
+  // A shallow alcove projects from the wall as far as the pilasters.
+  // Its soffit sits under the gallery, clear of the neighboring portal.
+  for(const [y,w,h,d,c] of [[3.063,2.654,.063,.867,ebony],[3.016,2.576,.027,.796,brass],[2.989,2.51,.031,.737,blue]])
+    box(-.051,y,.068+d/2,w,h,d,c,c===brass?gold:marble)
+  for(const side of sides){
+    const x=side<0?-1.193:1.114,w=side<0?.327:.187
+    box(x,1.495,.197,w,2.99,.256,0x39202b,marble)
+    box(x,1.493,.326,w-.024,2.833,.047,0x251d2c,marble)
+    for(const t of sides){
+      box(x+t*(w/2-.021),1.493,.362,.024,2.884,.039,bronze,gold)
+      box(x+t*(w/2-.021),1.493,.389,.009,2.689,.012,brass,gold)
+    }
+    for(const [y,h,c] of [[.148,.288,black],[.304,.031,brass],[.389,.126,blue],[2.658,.04,brass],[2.793,.23,black],[2.925,.032,brass]])
+      box(x,y,.302,w+.029,h,.397,c,c===brass?gold:marble)
+    for(const y of [.586,2.414]){
+      box(x,y,.372,.12,.264,.076,bronze,gold)
+      box(x,y,.418,.082,.194,.025,0xffd599,basic)
+      box(x,y,.433,.013,.203,.011,brass,gold)
+      halo(x,y,.451,.757,1.328,0xffb75a,.292)
+    }
+    k.cyl(.671*side,2.961,.681,.101,.047,bronze,gold,14)
+    k.cyl(.671*side,2.936,.681,.076,.011,0xffe1ac,basic,14)
+    pool(.658*side,.804,.716,1.742,0xffbc79,.816)
   }
-  halo(-1.177,1.492,.35,.69,.69,0xffb13c,.4)
-  pool(0,2.51,.98,3.4,0xffc47e,2.24)
+  const x=-1.193
+  box(x,1.373,.363,.23,.604,.069,bronze,gold)
+  box(x,1.373,.405,.195,.56,.018,black,marble)
+  for(const s of sides){
+    const y=1.371+s*.117
+    ring(x,y,.431,.068,.013,brass,gold,null,tau,20)
+    k.cyl(x,y,.446,.051,.024,s>0?0xffd293:0x8e5435,s>0?basic:gold,18,.045,front)
+    for(const t of sides){
+      rod([x,y+s*.019,.461],[x+t*.023,y-s*.014,.461],.006,ebony,k.lacquer,5)
+      ball(x+.071*t,1.372+s*.245,.419,.008,.008,.006,brass,gold,6)
+    }
+  }
+  plane(x,1.745,.358,.207,.093,0xffffff,sign('CALL',2.24,'#d6b684','#24141c'))
+  halo(x,1.487,.489,.554,.554,0xffbc5e,.42)
+  pool(0,2.39,.819,3.16,0xffc293,1.29)
+  box(0,.009,1.086,2.46,.014,1.567,0x4d1629,k.velvet)
+  for(const t of sides){
+    box(t*1.146,.018,1.086,.012,.006,1.434,brass,gold)
+    box(0,.018,1.086+t*.716,2.304,.006,.012,brass,gold)
+  }
 }
 
 function glass(k,x,y,z,w,h){
@@ -134,7 +170,7 @@ function windowBay(k,width,H,grand){
     const w=grand?.987:.673
     curtain(k,s*(width*.5-w+.09),.513,s,w,H-.556,.131,ruby)
   }
-  box(0,.554,.276,width+.338,.114,.576,0xb79a72,marble)
+  box(0,.549,.283,width+.338,.117,.582,0xb79a72,marble)
   const lamps=width>5?3:1
   for(let i=0;i<lamps;i++)pool(width*(i-.5*(lamps-1))/lamps,y,1.095,5.236,0x77bcff,3.221)
 }
@@ -143,10 +179,14 @@ function wall(k,length,id,neighbor,style,H){
   const {at,box,plane,wood,gold,paper,marble}=k
   const open=neighbor>=0,exit=style==='exit',grand=id===4||id===1
   const aperture=exit?3.2:2.2,span=(length-aperture)/2
-  if(!open&&!exit){
+  if(!open&&!exit&&id===5&&style==='east'){
+    box(0,H/2,0,length,H,.131,rose,wood)
+    plane(0,H/2,.077,length,H,paints[id],paper,null,10,5,20,12)
+    for(const dx of [-4.28,3.419])sconce(k,dx)
+  }else if(!open&&!exit){
     // A real opening in the exterior shell reveals the buildings behind the glass.
     for(const s of sides)box(s*(length/2-.43),H/2,0,.871,H,.125,blue,marble)
-    box(0,.306,0,length,.614,.128,blue,marble)
+    box(0,.302,0,length,.604,.128,blue,marble)
     box(0,H-.35,0,length,.736,.128,blue,marble)
     windowBay(k,length-1.73,H,grand||id===3)
   }
@@ -161,14 +201,23 @@ function wall(k,length,id,neighbor,style,H){
   for(const x of open?[-length/2+span/2,length/2-span/2]:[]){
     // Each room owns just its half of a shared partition.
     box(x,H/2,.032,span,H,.063,ebony,wood)
-    plane(x,(H+1.103)/2,.072,span,H-1.103,paints[id],paper,null,span*1.14,H-1.103,Math.ceil(span*3),14)
+    plane(x,(H+1.103)/2,.072,span,H-1.103,paints[id],paper,null,span*.676,(H-1.103)*.57,Math.ceil(span*3),14)
+    // Mouldings follow the room divisions. Keep them behind paintings
+    // and below the lip of the gallery in the two-storey hall.
+    const top=grand?3.071:H-.811
+    const left=x-span/2+.182,right=x+span/2-.182
+    for(const d of [0,.069]){
+      const m=d?gold:wood,c=d?0xb89060:walnut,w=d?.012:.034
+      for(const px of [left+d,right-d])box(px,(1.357+top)/2,.086,w,top-1.357-d*2,.025,c,m)
+      for(const y of [1.357+d,top-d])box(x,y,.086,right-left-d*2,w,.025,c,m)
+    }
     box(x,.651,.087,span,1.247,.068,rose,wood)
     const n=Math.round(span/.971),d=span/n
     for(let j=0;j<n;j++){
       const px=x-span/2+(j+.5)*d
       box(px,.662,.13,d-.093,.851,.055,walnut,wood)
       box(px,.662,.163,d-.167,.755,.037,bronze,gold)
-      box(px,.662,.185,d-.192,.734,.025,grand?0x192b2c:0x613025,grand?marble:wood)
+      box(px,.662,.185,d-.192,.734,.025,grand?0x4a2029:0x613025,grand?marble:wood)
     }
     for(const [y,h,w,c] of [[.069,.138,.224,black],[.151,.041,.204,bronze],[1.125,.106,.209,walnut],[1.21,.072,.244,ebony],[1.259,.027,.218,brass]])
       box(x,y,w*.5,span,h,w,c,c===brass?gold:wood)
@@ -176,9 +225,9 @@ function wall(k,length,id,neighbor,style,H){
   if(open||exit){
     const h=exit?3.11:2.46
     box(0,(H+h)/2,.032,aperture,H-h,.063,rose,wood)
-    plane(0,(H+h)/2,.078,aperture,H-h,paints[id],paper,null,aperture*1.14,H-h,9,7)
+    plane(0,(H+h)/2,.078,aperture,H-h,paints[id],paper,null,aperture*.676,(H-h)*.57,9,7)
   }
-  for(const [dy,h,w,c] of [[.773,.028,.169,brass],[.661,.148,.223,rose],[.558,.052,.281,brass],[.486,.102,.418,0x19272b],[.311,.154,.659,ebony]])
+  for(const [dy,h,w,c] of [[.773,.028,.169,brass],[.661,.148,.223,rose],[.558,.052,.281,brass],[.486,.102,.418,0x2d1d27],[.311,.154,.659,ebony]])
     box(0,H-dy,w*.5,length,h,w,c,c===brass?gold:wood)
   for(const s of sides)pier(k,s*(length*.5-.463),H)
   if(!open&&!exit)return
@@ -202,7 +251,10 @@ function wall(k,length,id,neighbor,style,H){
       continue
     }
     sconce(k,s*(short?2.414:2.505))
-    if(grand)continue
+    if(grand){
+      if(!(id===4&&style==='east'))at(s*3.714,2.171,.105,0,()=>pictureFrame(k,.922,1.374,k.murals[(id+(s>0?1:0))%3],brass))
+      continue
+    }
     if((style==='east'&&s===1)||(style==='south'&&s===-1))continue
     const px=s*(short?3.636:4.019),pw=short?1.014:1.61
     at(px,2.766,.078,0,()=>pictureFrame(k,pw,1.873,k.murals[(id+(s>0?1:0)+(short?1:0))%3],brass))
@@ -308,7 +360,7 @@ function sconce(k,x){
     cyl(0,.127,.286,.111,.415,0xffdc99,basic,10,.171)
     for(const y of [-.07,.306,.347])cyl(0,y,.286,y<0?.139:.174,.025,brass,gold)
     halo(0,.123,.291,1.659,2.157,0xffa641,.6)
-    pool(0,.139,.397,2.42,0xffac5d,5.29)
+    pool(0,.139,.397,2.398,0xffbe83,3.524)
   })
 }
 
@@ -350,35 +402,46 @@ function desk(k,w=2.36,h=.88,d=1.035){
 }
 
 function lamp(k,x,y,z){
-  const {cyl,rod,ball,basic,gold,halo,pool}=k
-  cyl(x,y+.024,z,.126,.047,bronze,gold,20,.101)
-  cyl(x,y+.109,z,.048,.149,brass,gold,12,.022)
-  rod([x,y+.11,z],[x,y+.415,z],.017,brass,gold)
-  for(const s of sides){
-    rod([x,y+.395,z],[x+s*.192,y+.452,z],.013,brass,gold)
-    ball(x+s*.159,y+.48,z,.035,.043,.044,brass,gold)
-  }
-  const enamel=k.phong(null,74,0x98cfbd,{emissive:0x144435})
-  k.enamel=enamel
-  cyl(x,y+.466,z,.094,.307,0x236952,enamel,28,.094,[0,0,half])
-  for(const s of sides){
-    cyl(x+s*.153,y+.466,z,.094,.009,bronze,gold,20,.094,[0,0,half])
-    cyl(x+s*.159,y+.466,z,.069,.012,0x255943,enamel,20,.068,[0,0,half])
-    ball(x+s*.172,y+.466,z,.017,.017,.017,bronze,gold)
-  }
-  for(let j=0;j<14;j++)ball(x+.116,y+.381-j*.012,z+.036,.005,.007,.005,brass,gold,5)
-  ball(x+.116,y+.213,z+.036,.013,.016,.013,brass,gold,8)
-  for(const h of [.047,.144,.325,.376])cyl(x,y+h,z,.031,.013,bronze,gold,14)
-  k.shade(x,z,.484,.345,y+.005)
-  cyl(x,y+.41,z,.057,.29,0xffdf8a,basic,12,.057,[0,0,half])
-  halo(x,y+.36,z,.9,.57,0xffb657,.29)
-  pool(x,y+.33,z,1.65,0xffd395,1.349)
+  const {at,cyl,rod,ring,ball,basic,gold,halo,pool}=k
+  k.enamel=k.phong(null,72,0xe8cca5,{emissive:0x88552c})
+  at(x,y,z,0,()=>{
+    k.shade(0,0,.526,.421,.005)
+    for(const [base,r,h,t,c] of [
+      [.004,.147,.019,.148,ebony],[.023,.146,.009,.141,brass],[.032,.14,.027,.105,bronze],
+      [.059,.105,.012,.105,brass],[.071,.091,.024,.067,black],[.095,.065,.014,.053,brass],
+      [.109,.041,.069,.022,bronze],[.178,.019,.191,.019,brass],[.36,.034,.051,.059,bronze]
+    ])cyl(0,base+h/2,0,r,h,c,c===black||c===ebony?k.lacquer:gold,20,t)
+    for(const h of [.131,.173,.185,.291,.304,.355])ring(0,h,0,.026,.006,brass,gold,flat,tau,18)
+    for(let j=0;j<8;j++){
+      const a=j*PI/4
+      rod([.022*sin(a),.186,.022*cos(a)],[.022*sin(a),.293,.022*cos(a)],.004,bronze,gold,4)
+    }
+    // Stepped opaline shade, on a turned brass spindle.
+    const profile=[[.183,.349],[.183,.371],[.172,.384],[.16,.453],[.145,.483],[.116,.499],[.114,.523],[.079,.541],[.03,.552]]
+    const g=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),32)
+    k.add(g,k.matrix(0,0,0,1,1,1),0xffd18e,k.enamel)
+    for(const [i,d] of [[0,.009],[1,.004],[5,.006],[7,.007]]){
+      const [r,h]=profile[i];ring(0,h,0,r,d,brass,gold,flat,tau,32)
+    }
+    for(let j=0;j<8;j++){
+      const a=j*PI/4
+      k.pipe(profile.map(([r,h])=>[r*cos(a),h,r*sin(a)]),.004,bronze,gold,12,4)
+    }
+    cyl(0,.35,0,.178,.008,0xffe5a2,basic,32)
+    cyl(0,.556,0,.049,.019,bronze,gold,14,.026)
+    ball(0,.579,0,.022,.026,.022,brass,gold,10)
+    for(let j=0;j<15;j++)ball(.099,.347-j*.011,.072,.005,.007,.005,brass,gold,5)
+    ball(.099,.178,.072,.012,.019,.012,bronze,gold,8)
+    halo(0,.369,0,1.123,.878,0xffbb67,.33)
+    pool(0,.317,0,1.257,0xffd395,1.48)
+    k.plane(0,.005,.012,.907,.772,0xffb366,k.wax,flat)
+  })
 }
 
 function register(k){
   counter(k)
   const {at,box,plane,wood,rod,sign,gold,cyl,ring}=k
-  box(0,.919,.028,1.504,.017,.815,0x243c33)
+  box(0,.919,.028,1.504,.017,.815,0x4b1b28)
   for(const t of sides) {
     box(t*.733,.931,.028,.006,.005,.786,brass,gold)
     box(0,.931,.028+t*.386,1.471,.005,.006,brass,gold)
@@ -533,43 +596,73 @@ function piano(k){
 function room(k,id){
   const {box,at,plane,parquet,wood,rug,pool,gold,tile}=k
   const grand=id===1||id===4,H=grand?8.52:id===3?6.78:4.88
+  const width=id===3?-6-diningWest:12,mid=6-width/2
   if(grand||id===3){
     // The diamond-set marble field is cut on the bias without extending into adjacent rooms.
-    const g=new T.PlaneGeometry(1,1,52,44),uv=g.attributes.uv
+    const g=new T.PlaneGeometry(1,1,Math.round(width*4.333),44),uv=g.attributes.uv
     for(let j=0;j<uv.count;j++){
-      const x=uv.getX(j)*12,z=uv.getY(j)*10
+      const x=uv.getX(j)*width,z=uv.getY(j)*10
       uv.setXY(j,(x+z)*.239,(z-x)*.239)
     }
-    k.add(g,k.matrix(0,0,0,12,10,1,flat),0xffffff,tile)
+    k.add(g,k.matrix(mid,0,0,width,10,1,flat),0xffffff,tile)
   }else plane(0,0,0,12,10,0xffffff,parquet,flat,3.75,3.125,53,45)
   for(const s of sides)for(const [d,w,c] of [[.412,.104,rose],[.513,.029,brass],[.616,.037,ebony]]){
-    box(s*(6-d),.001,0,w,.002,10-2*d,c,c===brass?gold:wood)
-    box(0,.001,s*(5-d),12-2*d+w,.002,w,c,c===brass?gold:wood)
+    box(mid+s*(width/2-d),.001,0,w,.002,10-2*d,c,c===brass?gold:wood)
+    box(mid,.001,s*(5-d),width-2*d+w,.002,w,c,c===brass?gold:wood)
   }
   if(grand)k.add(new T.CircleGeometry(id===4?1.962:2.358,72),k.matrix(0,.008,.193,1,1,1,flat),0xffffff,k.seal)
   else if(id!==3)plane(0,.009,-.436,4.735,5.954,0xffffff,rug,flat,1,1,29,35)
-  ceiling(k,H,grand||id===3,grand)
+  if(id===3){
+    for(const s of sides)at(mid+s*width/4,0,0,0,()=>ceiling(k,H,true,false,width/2))
+    at(-6,0,0,half,()=>diningArch(k,H))
+    for(const z of [-5,5])at(-width/2,0,z,z<0?0:PI,()=>wall(k,width-12,id,-1,'bay',H))
+  }else ceiling(k,H,grand,grand)
+  if(id===5)propertyRoom(k)
   if(id===4){
     at(0,0,-5,0,()=>gallery(k,H))
     at(0,0,-5.76,0,()=>chandelier(k,true,H,.78))
     at(0,0,1.96,0,()=>chandelier(k,false,H))
-    for(const s of sides)at(s*5.749,-.131,-5.84,-s*half,()=>keys(k,s<0))
+    at(0,0,-4.49,0,()=>keys(k))
     pool(0,2.17,-1.18,5.37,0xffdaa6,1.08)
   }
   if(id===1)at(0,0,-1.934,0,()=>chandelier(k,false,H,.47))
-  if(id===3)for(const [x,z] of diningTables)at(x+12,0,z-5,0,()=>supper(k))
+  if(id===3)for(const [x,z] of diningTables)at(x+12,0,z-5,0,()=>supper(k,x< -18))
   if(id!==4)at(0,0,-5,0,()=>wall(k,12,id,id<3?-1:id-3,'north',H))
   if(id!==1)at(0,0,5,PI,()=>wall(k,12,id,id<3?id+3:-1,id===4?'exit':'south',H))
-  at(-6,0,0,half,()=>wall(k,10,id,id%3?id-1:-1,'west',H))
+  at(6-width,0,0,half,()=>wall(k,10,id,id%3?id-1:-1,'west',H))
   at(6,0,0,-half,()=>wall(k,10,id,id%3<2?id+1:-1,'east',H))
   at(3.9,0,id===1?-3.66:3.9,id===1?0:PI,()=>wardrobe(k))
   at(0,0,-2.45,0,()=>{
-    const setup=[filing,piano,()=>{desk(k,2.533);switchboard(k)},banquet,register,property]
+    const setup=[filing,piano,()=>{desk(k,2.533);switchboard(k)},banquet,register,()=>{desk(k,2.849);propertyDesk(k)}]
     setup[id](k)
     if(id===2)vigil(k,.93,2.207,-.123)
-    if(id===5)vigil(k,1.01,1.497,.191)
+    if(id===5)vigil(k,1.257,.889,.271)
     pool(0,1.832,.97,3.13,0xffd099,1.368)
   })
+}
+
+// The L-shaped courtyard is visible through two otherwise independent
+// wings. Outward-facing planes keep the opposite facade in view even when
+// its interior has been culled behind closed doors.
+function courtyard(k){
+  const {plane,at,marble}=k
+  function facade(width,H){
+    const bays=Math.round(width/1.63),step=width/bays
+    plane(0,5.812,0,width,12.32,0x827670,marble,null,4,5)
+    for(const y of [.231,H-.172,H+.113,9.54])plane(0,y,.009,width,.137,0x423642,marble)
+    for(let i=0;i<bays;i++){
+      const x=(i+.5)*step-width/2
+      for(const [y,h] of [[H*.5,H-1.32],[(H+9.53)*.5,9.15-H]]){
+        plane(x,y,.018,step-.21,h,0x211e29,k.matte)
+        plane(x,y,.024,step-.38,h-.199,i%3===1?0xa26c45:0x334057,k.matte)
+        plane(x,y,.034,.056,h,0x171923,k.matte)
+        for(const t of sides)plane(x,y+t*h*.287,.035,step-.254,.051,0x171923,k.matte)
+        plane(x,y-h/2,.043,step-.085,.135,0x9c8d7c,marble)
+      }
+    }
+  }
+  at(-18.088,0,-5,-half,()=>facade(10,4.88))
+  at((diningWest-18)/2,0,-.088,PI,()=>facade(-18-diningWest,6.78))
 }
 
 export function buildHouse(scene){
@@ -593,6 +686,12 @@ export function buildHouse(scene){
     k.finish()
     wings[ids[0]===1?4:ids[0]]=house.children.slice(start)
   }
+  const start=house.children.length
+  claimDrawer(k)
+  k.finish()
+  const drawer=house.children.slice(start)
+  wings[5].push(...drawer)
+  courtyard(k)
   const streets=cityBlocks(k,house)
   k.finish()
   const glints=polish(k,house)
@@ -606,19 +705,20 @@ export function buildHouse(scene){
   scene.add(hemi,key)
   scene.fog=new T.FogExp2(0x553935,.033)
   scene.background=new T.Color(0x1a2734)
-  const halos=house.children.find(m=>m.geometry?.getAttribute('haloSize'))?.material
-  const warm=new T.Color(0xfff0db),cold=new T.Color(0x86bbe6)
-  const day=new T.Color(0x413735),night=new T.Color(0x07111a)
+  const halos=new Set(house.children.filter(m=>m.geometry?.getAttribute('haloSize')).map(m=>m.material))
+  const warm=new T.Color(0xfff0e4),cold=new T.Color(0x86bbe6)
+  const day=new T.Color(0x342732),night=new T.Color(0x07111a)
   function update(t,dark=0,flicker=0,performance=false,dawn=0,bolt=0,daylight=0,s){
     const visible=doors(t,s)
+    for(const mesh of drawer)mesh.position.x=-.565*T.MathUtils.smoothstep(s?.drawer??0,0,1)
     for(let id=0;id<wings.length;id++)if(wings[id])for(const mesh of wings[id])mesh.visible=!!(visible&1<<id)
     const ramp=s?.dark?T.MathUtils.smoothstep(s.backup??12,0,12):1
     const outage=s?.power===0?1:s?.power===1?1-ramp*(1-dark*.45):dark
     dark=outage*(1-dawn)
     daylight*=1-dark
     const live=(1-dark)*(1-flicker*.968)
-    hemi.intensity=.043+1.14*live+.26*daylight
-    key.intensity=.06+.58*live+.39*daylight
+    hemi.intensity=.043+.893*live+.26*daylight
+    key.intensity=.06+.494*live+.39*daylight
     hemi.color.copy(warm).lerp(cold,dark)
     key.color.copy(warm).lerp(cold,dark)
     scene.fog.color.copy(day).lerp(night,dark)
@@ -627,13 +727,13 @@ export function buildHouse(scene){
     k.wax.opacity=.24+.48*dark+.038*sin(15*t)+.023*cos(21*t)
     k.flame.color.setScalar(1.15+.096*sin(18*t))
     k.basic.color.setRGB(.001+live,.002+live*.977,.003+live*.928)
-    if(halos)halos.opacity=live
+    for(const m of halos)m.opacity=.69*live
     k.flash.value=Math.max(0,sin((.7-bolt)*26))*bolt*1.18
     k.pane.color.setScalar(1-.284*dark+.996*k.flash.value+.6*dawn+.64*daylight)
     k.marquee.color.setScalar(.006+.994*live)
     k.dial.color.copy(k.marquee.color)
     k.morning.value=Math.max(daylight,dawn)
-    streets(k.morning.value,k.flash.value,dark)
+    streets(k.morning.value,k.flash.value,dark,t)
     k.drops.opacity=.66-.42*k.morning.value
     k.rain.map.offset.set(-t*.186%1,t*.724%1)
     k.rain.opacity=(.69-.227*dark)*(1-k.morning.value)
@@ -676,7 +776,7 @@ function polish(k,house){
     const {position:p,color:c,normal:n}=mesh.geometry.attributes
     for(let j=0;j<p.count;j++){
       const x=p.getX(j),z=p.getZ(j),y=p.getY(j)
-      const dx=6-Math.abs(x-Math.round(x/12)*12)
+      const dx=x< -6&&z>0?Math.min(-6-x,x-diningWest):6-Math.abs(x-Math.round(x/12)*12)
       const dz=Math.abs(x)<6?10-Math.abs(z):5-Math.abs(Math.abs(z)-5)
       const edge=Math.min(dx,dz),corner=Math.max(dx,dz)
       const lower=Math.max(0,1-y*2.85)
@@ -728,7 +828,10 @@ function trimBatches(house){
 
 function motes(k,house){
   const xyz=[]
-  for(let i=0;i<914;i++)xyz.push(35*k.rnd()-17.5,.24+k.rnd()*4.02,19*k.rnd()-9.5)
+  for(let i=0;i<914;i++){
+    const z=19*k.rnd()-9.5
+    xyz.push((z>0?43:35)*k.rnd()-(z>0?25.5:17.5),.24+k.rnd()*4.02,z)
+  }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   const map=surface(32,32,c=>radial(c,16,16,16,[[0,'#ffffffff'],[.37,'#fffde097'],[1,'#ffdb9200']]))

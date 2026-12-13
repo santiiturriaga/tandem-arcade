@@ -145,10 +145,11 @@ export function createScene(_T,renderer,initial){
   }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const place=f=>f===-1?street:spaces[f]
-  const arrival=buildArrival(street)
+  const tour=!!initial.tour
+  let arrival=tour?null:buildArrival(street,initial.p.length)
   const hall=buildHouse(scene)
   events[0]=makeHaunting(scene,0)
-  const secret=[makeSecrets(scene,0)],finder=makeFinder()
+  const secret=tour?[]:[makeSecrets(scene,0)],finder=makeFinder()
   const motion=initial.p.map(()=>({stride:0,focus:0}))
   let possession,gear,borrowed=-1,lastTime=0
   const techs=[],guests=[],swatch=new T.DataTexture(new Uint8Array([204,204,204,255]),1,1)
@@ -164,7 +165,7 @@ export function createScene(_T,renderer,initial){
   // Group construction is spread across idle frames. Arriving early advances
   // just the iterator needed for the next camera shot.
   function* people(){
-    for(let j=0;j<4;j++){
+    for(let j=0;j<(tour?1:4);j++){
       const actor=createActor(j<3?cast[j].actor:files[initial.file].actor)
       guests[j]=actor
       actor.root.position.set(...actorLocation(j))
@@ -174,10 +175,11 @@ export function createScene(_T,renderer,initial){
     }
     return true
   }
-  const visitor=createVisitor(),frights=createFrights(visitor)
+  const visitor=tour?{root:new T.Group()}:createVisitor(),frights=tour?null:createFrights(visitor)
   function* presets(){
     yield* people()
-    for(const j of [8,9]){
+    if(tour)return true
+    for(const j of initial.solo?[8]:[8,9]){
       const actor=createActor(j,true)
       scene.add(actor.root);actor.root.visible=false
       castmates.push(actor)
@@ -192,7 +194,7 @@ export function createScene(_T,renderer,initial){
     const next=constructors[j].next()
     if(!next.done)return
     ready[j]=next.value
-    if(j===1||j===2)secret[3-j]=makeSecrets(maps[j],3-j)
+    if(!tour&&(j===1||j===2))secret[3-j]=makeSecrets(maps[j],3-j)
     if(j===1)generator=buildGenerator(cellar)
     if(j===2)events[1]=makeHaunting(annex,1)
     maps[j]?.traverse(o=>{
@@ -255,6 +257,7 @@ export function createScene(_T,renderer,initial){
   async function preload(){
     // Build and upload the actual camera cuts offscreen, before the first
     // simulation tick. This also warms the skin, rain and glass programs.
+    if(tour)return
     const buffer=new T.WebGLRenderTarget(80,45,{depthBuffer:true})
     const prior=renderer.getRenderTarget()
     try{
@@ -265,7 +268,7 @@ export function createScene(_T,renderer,initial){
       scene.add(torch,torch.target,fill,portrait)
       arrival.update(0,'intro',reduced);arrival.film(cam,0,reduced)
       cam.updateProjectionMatrix()
-      if(renderer.compileAsync)await renderer.compileAsync(street,cam)
+      renderer.compile(street,cam)
       if(disposed)return
       renderer.setRenderTarget(buffer)
       for(const t of [0,10.76,16.47,24.6,27.2,0]){
@@ -293,7 +296,7 @@ export function createScene(_T,renderer,initial){
     const W=renderer.domElement.width,H=renderer.domElement.height
     const dt=clamp(view.time-lastTime,0,.1)||0
     lastTime=view.time
-    if(!started&&s.view!=='intro'&&(s.view!=='walk'||s.stage!==0)){
+    if(!tour&&!started&&s.view!=='intro'&&(s.view!=='walk'||s.stage!==0)){
       started=true
       schedule()
     }
@@ -305,7 +308,13 @@ export function createScene(_T,renderer,initial){
     if(s.view==='lift'){
       lift??=createLift(ensureLanding())
       lift.update(s,reduced)
+      if(tour){
+        lift.camera.aspect=W/H
+        lift.camera.rotateY(-s.p[0].yaw);lift.camera.rotateX(s.p[0].pitch)
+        lift.camera.updateProjectionMatrix()
+      }
       renderer.render(lift.scene,lift.camera)
+      if(tour)return
       overlay(c,s,view,reduced);return
     }
     if(s.view==='possession'){
@@ -330,9 +339,11 @@ export function createScene(_T,renderer,initial){
       return
     }
     if(s.view==='intro'){
-      cam.aspect=16/9
+      arrival??=buildArrival(street,initial.p.length)
+      cam.aspect=tour?W/H:16/9
       arrival.update(s.clock,'intro',reduced);arrival.film(cam,s.clock,reduced)
       cam.updateProjectionMatrix();renderer.render(street,cam)
+      if(tour)return
       overlay(c,s,view,reduced);return
     }
     if(s.view==='corridor'){
@@ -345,18 +356,18 @@ export function createScene(_T,renderer,initial){
     const talk=s.view==='dialogue',speaker=s.reading<0?0:s.reading>=2?3:s.reading+1
     const area=i=>walk?level(s.p[i]):talk&&speaker===3?1:s.stage===9||s.view==='result'?3:0
     const here=area(view.me),needed=n=>here===n||split&&area(1)===n
-    const dark=s.dark?s.power?.93-.48*smooth(s.backup/6):.96:0
-    const flicker=reduced||!dark?0:(s.flicker>0?.55*Math.abs(sin(s.t*28)):0)+.18*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48))
+    const dark=s.dark?s.power?.97-.35*smooth(s.backup/6):1:0
+    const flicker=reduced||tour||!dark?0:(s.flicker>0?.55*Math.abs(sin(s.t*28)):0)+.18*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48))
     const bolt=reduced?0:s.bolt
     flash.intensity=blue.intensity=1.04*smooth(bolt/.69)*(1-s.dawn)
     if(needed(-1))arrival.update(s.street,'walk',reduced)
     if(needed(0)){
-      const daylight=s.storm?Math.max(0,1-s.stormTime*.52)*.24:.82-.29*s.heard.filter(Boolean).length
+      const daylight=s.storm?Math.max(0,1-s.stormTime*.52)*.24:.56-.19*s.heard.filter(Boolean).length
       hall.update(s.t,dark,flicker,fast,s.dawn,bolt,daylight,s)
       events[0](s)
       const t=s.clock-2.53
-      const faulty=!reduced&&s.stage===0&&walk&&t>0&&(t<.21||t>.55&&t<.65||t>1.24&&t<1.67)
-      lamp.intensity=s.power?(faulty?.05:1.93):.04
+      const faulty=!tour&&!reduced&&s.stage===0&&walk&&t>0&&(t<.21||t>.55&&t<.65||t>1.24&&t<1.67)
+      lamp.intensity=s.power?(faulty?.08:1.31):.025
       hall.lamp?.(faulty)
       for(const panel of panels)panel(s)
     }
@@ -417,7 +428,7 @@ export function createScene(_T,renderer,initial){
       lens.stride+=(Number(walk&&!panel&&!p.hidden&&p.moving&&!reduced)-lens.stride)*(1-Math.exp(-dt*13))
       secret[f]?.(s,split?{me:who}:view)
       if(torch.parent!==floor)floor.add(torch,torch.target,fill,portrait)
-      cam.aspect=w/720
+      cam.aspect=tour?W/H:w/720
       if(talk){
         conversationShot(cam,s,castmates,guests[speaker],actorLocation(speaker),floor,reduced)
       }else if(s.view==='choice'&&s.trust===-1){
@@ -460,7 +471,7 @@ export function createScene(_T,renderer,initial){
       const nearbyLight=!s.solo&&s.p.some((q,j)=>j!==who&&q.lamp&&!q.hidden&&visible(p,q)&&dist(p,q)<6)
       const beam=panel?4.2+(panel.view==='survey'?matched*11:0):p.lamp?14.2:p.slot===3?3.6:0
       torch.intensity=walk&&!p.hidden?(beam+uv*13+strobe*41)*(1-.29*flicker):0
-      fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.18:nearbyLight?1.31:s.power?.62:.16)
+      fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.09:nearbyLight?1.01:s.power?.46:.062)
       portrait.position.copy(cam.position);portrait.position.y+=.35;portrait.position.x-=.34
       portrait.intensity=talk?(speaker===3?2.02:1.24):0
       visitor.root.visible=!panel&&walk&&g.mode!=='away'&&visible(cam.position,g)
@@ -482,6 +493,7 @@ export function createScene(_T,renderer,initial){
             renderer.render(gear.scene,gear.camera)
           }finally{renderer.autoClear=clear}
         }
+        if(tour)continue
         const project=(x,y,z)=>{
           point.set(x,y,z)
           if(!visible(cam.position,point))return null
@@ -496,9 +508,9 @@ export function createScene(_T,renderer,initial){
       }
     }
     if(split){renderer.setScissorTest(false);renderer.setViewport(0,0,W,H)}
-    overlay(c,s,view,reduced)
+    if(!tour)overlay(c,s,view,reduced)
   }
-  return {scene,foreground:frights.scene,inspection:street,annex,get other(){return [cellar,roof,loop,halls,lift?.scene,...spaces.slice(9),gear?.scene,possession?.scene]},draw,preload,
+  return {scene,foreground:frights?.scene,inspection:street,annex,get other(){return [cellar,roof,loop,halls,lift?.scene,...spaces.slice(9),gear?.scene,possession?.scene]},draw,preload,
     sound(s,me){sound??=music(createSound);sound?.update(s,me)},
     performance(on){fast=on},
     pause(on){sound?.pause(on)},

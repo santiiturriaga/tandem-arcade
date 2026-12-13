@@ -462,3 +462,9 @@ ports/joyshift/Third-party notices.txt
 
 TIDEFALL
 ports/tidefall/THIRD-PARTY-NOTICES.txt
+
+Stockfish 19 Lite (Stockfish.js v19.0.2, unmodified single-threaded build)
+Copyright 2026 Chess.com, LLC and the Stockfish contributors
+GNU General Public License version 3
+See stockfish/index.html for the corresponding source, build and network.
+See stockfish/Copying.txt and stockfish/AUTHORS for the license and credits.

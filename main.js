@@ -35,7 +35,7 @@ const send=m=>{
 let venue=-1,caseIndex=-1,deal=null
 const partyKey=()=>new URLSearchParams(location.hash.slice(1)).get('party')
 const partyPanel=()=>room?.party
-const rules=8
+const rules=9
 const group=()=>room instanceof GroupRoom
 const seat=()=>group()?room.me:Number(guest())
 const partySize=()=>group()?room.size:room?.connected?2:1
@@ -118,7 +118,7 @@ function openGame(id,invite=false,preserveVenue=false){
     ${heading(m.title)}<p class="goal">${m.goal}</p>
     <div class="instructions"><p><strong>How to play</strong>${m.controls}</p><small>${m.tip}</small>${m.notice?'<small>'+m.notice+'</small>':''}</div>
     ${id==='alibi'?'<div class="case-select"></div>':''}
-    ${options}${!room&&limit>2?groupButton():''}`,{cover:id})
+    ${options}${!room&&id==='recital'?'<a class="tour-link" href="./tour.html">Explore the hotel without scares →</a>':''}${!room&&limit>2?groupButton():''}`,{cover:id})
   if(id==='alibi'){
     const choose=picker(venues,profile.solved||[],{venue,index:caseIndex},choice=>{
       venue=choice.venue;caseIndex=choice.index
@@ -286,12 +286,18 @@ function groupMessage(m,from){
     return
   }
   if(m.type==='groupOffer'&&room.host&&(!active||finished)&&!votes&&games.has(m.game)&&typeof m.deal==='string'){
-    if(active)stopGame(false)
+    if(active){
+      stopGame(false)
+      if(rematch)rematch.deal=m.deal
+    }
     venue=Number.isInteger(m.venue)&&venues[m.venue]?m.venue:-1
     caseIndex=Number.isInteger(m.caseIndex)&&venues[venue]?.cases[m.caseIndex]?m.caseIndex:-1
     nominate(m.game,from,m.deal)
   }else if(m.type==='groupVotes'&&!room.host&&(!active||finished)&&games.has(m.game)&&Array.isArray(m.votes)&&m.votes.length===room.size){
-    if(active)stopGame(false)
+    if(active){
+      stopGame(false)
+      if(rematch)rematch.deal=m.deal
+    }
     const fresh=!votes||deal!==m.deal
     if(fresh){fx('gem');document.title='Join '+games.get(m.game).meta.title+' · Tandem'}
     selected=request=m.game;deal=m.deal;room.locked=true;cooperate=m.cooperate===true
@@ -424,7 +430,10 @@ function receive(m,from=guest()?0:1){
       if(typeof m.deal!=='string'||m.deal.length>24)return
       if(active&&!finished&&guest())engine?.flush?.()
       if(!games.has(m.game)||maxPlayers(m.game)<partySize()||active&&!finished||room.host&&request){send({type:'decline',deal:m.deal});return}
-      if(active)stopGame(false)
+      if(active){
+        stopGame(false)
+        if(rematch)rematch.deal=m.deal
+      }
       deal=m.deal
       venue=Number.isInteger(m.venue)&&venues[m.venue]?m.venue:-1
       caseIndex=Number.isInteger(m.caseIndex)&&venues[venue]?.cases[m.caseIndex]?m.caseIndex:-1
@@ -450,9 +459,12 @@ function receive(m,from=guest()?0:1){
       if(active?.mode==='online')engine?.receive(m,from)
   }
 }
+let rematch
 function startGame(id,mode,seed=randomSeed()){
   if(mode==='online'&&partySize()>maxPlayers(id))return
   if(active)stopGame(false)
+  const previousFour=id==='four'&&rematch?.mode===mode&&rematch.room===room&&
+    (mode!=='online'||rematch.deal===deal)?rematch.board:null
   selected=id;request=null;invited=false;hide();finished=false;paused=false
   const game=games.get(id)
   const bonus=!!(game.meta.embedded||game.meta.table)
@@ -479,13 +491,14 @@ function startGame(id,mode,seed=randomSeed()){
   $('#fps').textContent=''
   $('#fps').hidden=!profile.showFPS||!!game.meta.embedded
   $('#touch').hidden=bonus||mode==='local'
-  engine=(game.meta.embedded?runEmbedded:game.meta.table?runTable:runArcade)({game,mode,seed,me,size,cooperate:crew,relay:!!room?.conn?.relay,send:m=>{if(mode==='online')send(m)},finish,fx,
+  engine=(game.meta.embedded?runEmbedded:game.meta.table?runTable:runArcade)({game,mode,seed,me,size,previousFour,cooperate:crew,relay:!!room?.conn?.relay,send:m=>{if(mode==='online')send(m)},finish,fx,
     root:$('#bonus'),canvas:$('#game'),touch:$('#touch'),scoreEl:$('#points'),fpsEl:$('#fps')})
   if(id==='alibi'){
     const {cast,tasks}=engine.state
     profile.previousGuests={cast,tasks}
   }
   if(id==='recital')profile.lastHotelFile=engine.state.file
+  rematch=null
   noteGame(id,mode)
   if(!bonus)$('#game').focus({preventScroll:true})
 }
@@ -496,6 +509,8 @@ function stopGame(tell=true){
     const meta=games.get(active.id).meta,score=engine.state.score
     record(meta,score,{win:score>=meta.target})
   }
+  rematch=!tell&&active?.id==='four'&&engine?.state?.result?
+    {board:structuredClone(engine.state),mode:active.mode,room,deal:null}:null
   engine?.destroy();engine=null;active=null;paused=false;finished=false;invited=false;selected=null;request=null;deal=null
   stage.hidden=true;$('#home').inert=false
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
@@ -572,7 +587,7 @@ const actions={
   again(){
     caseIndex=-1
     const {id,mode}=active
-    if(mode==='online'){stopGame(false);selected=id;offer()}
+    if(mode==='online'){stopGame(false);selected=id;offer();if(rematch)rematch.deal=deal}
     else startGame(id,mode)
   },
   exit:()=>stopGame(),resume:()=>pause(false),

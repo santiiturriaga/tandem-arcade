@@ -112,14 +112,37 @@ function facade(k){
 
 export function cityBlocks(k){
   const {box,at,skyline}=k
-  const sky=new T.CylinderGeometry(44,44,228,64,1,true)
-  sky.scale(-1,1,1)
-  // The skyline stays at eye level. Clamp the upper and lower sky instead
-  // of repeating it when looking down to the street or up into the rain.
-  const uv=sky.attributes.uv
-  for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*2+.44,uv.getY(j)*5.6-2.3)
+  // A finite cylinder exposed sky-coloured gaps above and below the
+  // roofline. Centre the dome on each camera, including split views.
+  // The corridor portholes still use the unmodified, flat material.
+  const dome=skyline.clone()
+  dome.color=skyline.color
+  dome.depthWrite=false
+  dome.side=T.BackSide
+  dome.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 suiteSight;\n'+s.vertexShader.replace('#include <project_vertex>',`
+      suiteSight=position-vec3(0.,1.65,40.);
+      vec4 mvPosition=vec4(mat3(viewMatrix)*suiteSight,1.);
+      gl_Position=projectionMatrix*mvPosition;
+      gl_Position.z=gl_Position.w;
+    `)
+    s.fragmentShader='varying vec3 suiteSight;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      vec3 d=normalize(suiteSight);
+      vec2 city=vec2(.44+atan(d.x,-d.z)*.318309886,.5+.924*asin(clamp(d.y,-1.,1.)));
+      vec2 tangent=vec2(-d.z,d.x)*.318309886/max(.0001,dot(d.xz,d.xz));
+      vec2 dx=vec2(dot(tangent,dFdx(d.xz)),dFdx(city.y));
+      vec2 dy=vec2(dot(tangent,dFdy(d.xz)),dFdy(city.y));
+      vec3 sky=textureGrad(map,city,dx,dy).rgb;
+      sky=mix(sky,vec3(.002,.005,.012),smoothstep(.87,1.25,city.y));
+      sky=mix(vec3(.002,.004,.009),sky,smoothstep(-.2,.17,city.y));
+      diffuseColor.rgb*=sky;
+    `)
+  }
   skyline.map.wrapS=T.MirroredRepeatWrapping
-  k.add(sky,k.matrix(0,1.65,40,1,1,1),0xffffff,skyline)
+  skyline.map.wrapT=T.ClampToEdgeWrapping
+  k.add(new T.SphereGeometry(35,32,20),k.matrix(0,1.65,40,1,1,1),0xffffff,dome)
+  k.rain.color.setScalar(.33)
+  k.drops.color.setScalar(.55)
   k.facades=facade(k)
   const steel=k.unlit(null,{fog:false})
   for(const side of sides)at(0,0,40,side===1?0:PI,()=>{

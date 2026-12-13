@@ -197,9 +197,10 @@ export function pieceGame(k){
     const b=a?.before,t=a?.progress??1
     const from=b?.selected,to=s.last
     const moving=from>=0&&to>=0&&from!==to&&b.board[from]&&!s.board[from]&&s.board[to]
-    const duel=moving&&chess&&s.captured.length>b.captured.length
+    const placed=moving&&a.placed===true
+    const duel=moving&&!placed&&chess&&s.captured.length>b.captured.length
     const axis=moving?cells[to].clone().sub(cells[from]).normalize():null
-    sand?.(moving?cells[from]:null,moving?cells[to]:null,t,duel)
+    sand?.(moving&&!placed?cells[from]:null,moving?cells[to]:null,t,duel)
     const castle=moving&&chess&&b.board[from][1]==='K'&&Math.abs(to-from)===2
     const rookTo=castle?(from+to)/2:-1
     const rookFrom=castle?(from>>3)*8+(from<to?7:0):-1
@@ -226,6 +227,16 @@ export function pieceGame(k){
         p.y=.4
         p.x=T.MathUtils.clamp(p.x,-3.4,3.4)
         p.z=T.MathUtils.clamp(p.z,-3.4,3.4)
+      }else if(placed&&i===to){
+        // Continue from the last drag pose. Keep castling's rook and captures
+        // independent of the moving piece so they still leave their squares.
+        const drop=a.dropPoint, settle=ease(t,0,.64)
+        if(drop){
+          p.x=mix(T.MathUtils.clamp(drop.x,-3.4,3.4),cell.x,settle)
+          p.z=mix(T.MathUtils.clamp(drop.z,-3.4,3.4),cell.z,settle)
+        }
+        p.y=mix(.4,p.y,settle)
+        if(t<.59)display=b.board[from]
       }else if(moving&&i===to){
         const v=chess?ease(t,.09,.87):ease(t,.22,.77)
         p.lerpVectors(cells[from],cell,v)
@@ -240,16 +251,16 @@ export function pieceGame(k){
         p.lerpVectors(cells[rookFrom],cell,ease(t,.45,.92))
         p.y=.005+.32*Math.sin(pi*ease(t,.45,.92))
       }else if(!chess&&(selected||i===hover&&can))p.y+=selected?.074:.035
-      if(held||!chess&&moving&&i===to){
+      if(held||moving&&i===to&&(!chess||placed)){
         const h=chess?({K:.55,Q:.53,N:.44,P:.38,R:.41,B:.46})[display[1]]:display>2?.196:.1
-        const reach=held?1:duel?ease(t,0,.13)*(1-ease(t,.312,.487)):ease(t,0,.206)*(1-ease(t,.786,1))
-        const grip=held?1:duel?ease(t,.06,.151)*(1-ease(t,.293,.406)):ease(t,.105,.24)*(1-ease(t,.74,.87))
+        const reach=held?1:placed?1-ease(t,.64,1):ease(t,0,.206)*(1-ease(t,.786,1))
+        const grip=held?1:placed?1-ease(t,.48,.78):ease(t,.105,.24)*(1-ease(t,.74,.87))
         hands.pose(sideOf(display),p.x,p.y+h,p.z,grip,reach)
       }
       const piece=take(display,p,1,held?-1:i)
       if(chess){
         if(code[1]==='N')piece.rotation.y+=Math.sign(p.x)*(code[0]==='w'?1:-1)*.105
-        const going=moving&&i===to
+        const going=moving&&!placed&&i===to
         const stride=going?ease(t,.04,.18)*(1-ease(t,.74,.94)):0
         const rear=going&&duel?Math.sin(pi*ease(t,.31,.61)):0
         const phase=o.time>0?o.time+i*1.731:0
@@ -287,7 +298,7 @@ export function pieceGame(k){
       if(moving&&j>=(b.captured?.length??0)){
         const origin=b.board[to]?to:b.board.findIndex((v,i)=>v===code&&!s.board[i]&&i!==from)
         if(origin>=0){
-          const v=duel?ease(t,.527,.965):ease(t,.275,.85)
+          const v=placed?ease(t,0,.83):duel?ease(t,.527,.965):ease(t,.275,.85)
           p.lerp(cells[origin],1-v)
           p.y+=(duel?.25:.812)*Math.sin(pi*v)+.005
           scale=mix(1,scale,v)

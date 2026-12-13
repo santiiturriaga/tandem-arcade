@@ -10,7 +10,10 @@ from playwright.sync_api import expect, sync_playwright
 def check(pages, step, turn, status):
     for seat, page in enumerate(pages):
         page.locator(f'#bonus canvas[data-step="{step}"][data-turn="{turn}"][data-busy="0"]').wait_for()
-        expect(page.locator('.move-text span')).to_have_text(status)
+        prompt = status
+        if seat == turn and (status == 'Pick a column' or status.startswith('Dropped in column')):
+            prompt = 'Grab a teal disc from the right' if turn else 'Grab a coral disc from the left'
+        expect(page.locator('.move-text span')).to_have_text(prompt)
         if status != 'Four in a row':
             expect(page.locator('.move-text b')).to_have_text(
                 'Your turn' if seat == turn else f'Player {turn+1}’s turn')
@@ -27,7 +30,21 @@ def start(pages, game, again=False):
     for seat, page in enumerate(pages, 1):
         page.locator(f'#stage[data-game="{game}"][data-party="Party 2/8 · P{seat}"]').wait_for()
         page.mouse.move(1, 1)
-    check(pages, 0, 0, 'Pick a column' if game == 'four' else 'White to move')
+    if game == 'fleet':
+        for page in pages:
+            page.locator('#bonus canvas[data-phase="setup"][data-busy="1"]').wait_for()
+            page.get_by_role('button', name='Shuffle', exact=True).click()
+        guest.locator('.fleet-ready').click()
+        guest.locator('#bonus canvas[data-phase="waiting"][data-busy="1"]').wait_for()
+        expect(host.locator('#bonus canvas')).to_have_attribute('data-phase', 'setup')
+        host.locator('.fleet-ready').click()
+        for page in pages:
+            page.locator('#bonus canvas[data-phase="play"][data-busy="0"][data-step="0"]').wait_for()
+            page.mouse.move(1, 1)
+    elif game == 'kalah':
+        check(pages, 0, 0, 'Choose a gold pit · Sow toward the right store')
+    else:
+        check(pages, 0, 0, 'Pick a column' if game == 'four' else 'White to move')
 
 
 def leave(pages, seat):
@@ -62,7 +79,28 @@ def play(pages):
     leave(pages, 1)
     print('PASS rematch and guest exit', flush=True)
 
+    start(pages, 'fleet')
+    for seat, player in enumerate(pages):
+        player.keyboard.press('Space')
+        for page in pages:
+            page.locator(f'#bonus canvas[data-step="{seat+1}"][data-turn="{1-seat}"][data-busy="0"]').wait_for()
+        shot = player.locator('.move-text span').inner_text()
+        assert re.fullmatch(r'[A-J](?:10|[1-9]) · (Hit|Miss)', shot), shot
+        expect(pages[1-seat].locator('.move-text span')).to_have_text(shot)
+    leave(pages, 0)
+    print('PASS independent fleet deployments, waiting, synchronized shots', flush=True)
+
+    start(pages, 'kalah')
+    host.keyboard.press('Space')
+    check(pages, 1, 1, 'Turquoise pits · Sow left')
+    guest.keyboard.press('Space')
+    check(pages, 2, 0, 'Gold pits · Sow right')
+    leave(pages, 1)
+    print('PASS Mancala, both players sowed beads', flush=True)
+
     start(pages, 'chess')
+    for page in pages:
+        expect(page.locator('.elo-slider')).to_have_count(0)
     for seat, (source, move) in enumerate([('A2', 'a3'), ('B8', 'Nc6')]):
         # Space twice selects the first legal piece and its first legal destination.
         pages[seat].keyboard.press('Space')

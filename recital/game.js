@@ -1,5 +1,7 @@
+import {freshLift,updateLift,skipTime} from './carRide.js'
+import {fittings,fittingAt,useFitting,tickFittings} from './fittings.js'
 import {accessPoints,position,steps,stairsNear,stairLabel,floorAt,floors,takeStairs} from './routes.js'
-import {cartTrigger,centerZ} from './liftLayout.js'
+import {cartTrigger,centerZ,stairCrossing} from './liftLayout.js'
 import {hauntSpots} from './hauntSpots.js'
 import {more,chapterTick,chapterAction,selectTool,acquired,fight,cryptGoals,poolGoals,kitchenGoals,looking} from './chapters.js'
 import {arrivalDuration} from './streetLayout.js'
@@ -17,7 +19,7 @@ export const walkSpeed=2.46
 export const meta={
   id:'recital',title:'The Hotel',genre:'Adventure',color:'#dcb376',firstPerson:true,
   goal:'New York City, 1938. Guests have reported strange activity at Hotel Meridian. Find the missing room and put the disturbances to rest before dawn.',
-  controls:'WASD walks. Drag or use Q/E to turn. Space interacts. Hold Shift for your compass and notes. Scroll or use 1–4 to equip. F toggles the flashlight.',
+  controls:'WASD walks. Drag or use Q/E to turn. Space interacts. Hold it to skip the arrival. Hold Shift for your compass and notes. Scroll or use 1–4 to equip. F toggles the flashlight.',
   tip:'Start at reception. The first player carries the light and the second handles repairs and photographs. In solo you get both kits.',
   tags:'hotel new york city manhattan storm horror investigation anomalies ghost co-op piano taxi basement lobby rooftop detective 707 first person 3D',target:4400
 }
@@ -119,7 +121,7 @@ export function currentTask(s,i){
   if(f===-1)return 'Hotel Meridian'
   if(f>=4&&f<=8){
     const q=stations[targetList(s,i)[0]]
-    if(f===4&&s.cart>=0&&p.z>161&&p.x<1.98&&s.stage===11)return 'Turn back. Take the side gallery around the cart.'
+    if(f===4&&s.cart>=0&&s.stage===11&&(p.z>161||p.x>1.98))return 'Follow the east gallery around the cart.'
     if(q.stairs)return f===5&&s.stage===11?'Try the stair door marked 7':stairLabel(q)
     return q.lift?'Take the lift to '+levelNames[required(s)]:q.label
   }
@@ -139,7 +141,7 @@ export function create(seed,solo,size=2){
   const route=shuffle([0,2,3,5],rand)
 
   const code=[2+Math.floor(rand()*3),1+Math.floor(rand()*4)]
-  const count=solo?2:clamp(size|0,2,8)
+  const count=solo?1:clamp(size|0,2,8)
   const p=Array.from({length:count},(_,i)=>person(i))
   if(count>2){
     const notes=rng(seed+127)
@@ -147,7 +149,7 @@ export function create(seed,solo,size=2){
       if(i>=2)code.push(1+Math.floor(notes()*4))
     })
   }
-  return {...hotelState(seed,count),seed,file,solo,route,code,score:0,t:0,clock:0,stage:-1,view:'intro',
+  return {...hotelState(seed,count),...fittings(),lift:freshLift(),skip:0,seed,file,solo,route,code,score:0,t:0,clock:0,stage:-1,view:'intro',
     darkDelay:0,stinger:0,aftershock:0,watchDelay:0,cartFright:false,
     secrets:secrets.map(()=>0),brief:5,shutter:0,lamps:Array(6).fill(0),p,old:p.map(()=>0),soundEvents:[],eventId:0,
     ...(count>2?{circuit:[route[2],route[3],...[route[0],route[1],4,1,route[2],route[3]].slice(0,count-2).map(n=>7+n)]}:{}),
@@ -264,14 +266,28 @@ export function assignment(s,site,i){
   }
   return 'Inspect'
 }
-function move(p,u,dt,s){
+export function move(p,u,dt,s){
   if(u.look){p.yaw=u.look[0]+p.offset;p.pitch=u.look[1]}
   const x=p.x,z=p.z,c=Math.cos(p.yaw),sn=Math.sin(p.yaw),speed=dt*(p.map?1.32:walkSpeed)/Math.max(1,Math.hypot(u.x,u.y))
   const street=z< -20
   const nx=street?x:x+speed*(u.x*c-u.y*sn),nz=street?z+speed*Math.min(0,u.y):z+speed*(u.y*c+u.x*sn)
   if(walkable(nx,z,s))p.x=nx
   if(walkable(p.x,nz,s))p.z=nz
-  const d=Math.hypot(p.x-x,p.z-z)
+  const next=stairCrossing(p,x)
+  if(next){
+    // Both models meet at the exact same half landing. The camera keeps its
+    // direction and the player keeps walking through the coordinate change.
+    const low=Math.min(next.floor,next.floor+next.dir)
+    const blocked=!s.tour&&(s.stage===11&&low<5||!s.power&&low<4)
+    if(blocked){
+      p.x=x
+      if(!p.hintTime)hint(p,s.stage===11?'Check the door on six before going down.':'The generator is on four.')
+    }else{
+      p.z=next.z
+      if(!s.tour)cue(s,'stairs')
+    }
+  }
+  const d=Math.hypot(p.x-x,Math.abs(p.z-z)>2?0:p.z-z)
   p.moving=d>.00001;p.step+=d*2.21
 }
 function speak(s,reading){
@@ -508,6 +524,7 @@ function explore(s,u,dt){
   if(s.scare)return
   const crew=s.p.slice(0,per(s))
   const api={hint,tell,cue,change}
+  tickFittings(s,dt)
   chapterTick(s,dt,cue)
   if(s.stage===20){fight(s,u,dt,crew,api);if(s.view!=='walk')return}
   if(s.cart>=0)s.cart+=dt
@@ -544,6 +561,12 @@ function explore(s,u,dt){
       cue(s,'whisper');s.flicker=.61
     }
     const q=nearby(p,s)
+    const item=key.ap&&!q?fittingAt(p,s):null
+    if(item){
+      cue(s,useFitting(s,item),0,i)
+      if(item.shelf&&s.drawerOut)hint(p,'Claim drawer · Gloves, spectacles and a luggage tag.')
+      continue
+    }
     const find=s.entered?nearestSecret(s,p):-1
     if(key.ap&&find!==-1&&!q){
       s.secrets[find]=.001;cue(s,'secret')
@@ -707,7 +730,7 @@ function explore(s,u,dt){
 }
 export function update(s,input,dt){
   if(s.end)return
-  const u=s.solo?[input[0],{}]:input
+  const u=s.solo?[input[0]]:input
   s.brief=Math.max(0,s.brief-dt)
   s.flicker=Math.max(0,s.flicker-dt);s.aftershock=Math.max(0,s.aftershock-dt)
   for(const p of s.p){
@@ -721,7 +744,8 @@ export function update(s,input,dt){
     s.scare=Math.max(0,s.scare-dt)
     if(!s.scare)s.aftershock=.57
   }else if(s.view==='intro'){
-    if(s.clock>=arrivalDuration||s.clock>.45&&go){
+    s.skip=s.clock>.45&&u.some(key=>key.a)?Math.min(1,s.skip+dt/skipTime):0
+    if(s.clock>=arrivalDuration||s.skip>=1){
       s.stage=0;s.entered=true;change(s,'walk')
       s.p.slice(0,per(s)).forEach((p,i)=>{
         position(p,(i%2?1:-1)*(.52+.29*Math.floor(i/2)),7.12+.47*Math.floor(i/2),0,.82)
@@ -730,12 +754,10 @@ export function update(s,input,dt){
       cue(s,'doorway')
     }
   }else if(s.view==='lift'){
-    if(s.clock>3.5&&!s.storm){s.storm=true;cue(s,'thunder')}
-    if(s.clock>=9&&s.power){s.power=0;s.dark=true;cue(s,'power')}
-    if(s.clock>=16||go&&s.clock>10.3){
+    if(updateLift(s,u,dt,cue)){
       s.stage=11;change(s,'walk')
       s.p.slice(0,per(s)).forEach((p,i)=>{
-        position(p,(i%2?1:-1)*(.3+.25*Math.floor(i/2)),166.7+.29*Math.floor(i/2))
+        position(p,(i%2?1:-1)*(.3+.25*Math.floor(i/2)),166.7+.29*Math.floor(i/2),0,.12)
         p.slot=0;p.lamp=false;p.inventory=4
       })
     }

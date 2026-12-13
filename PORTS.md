@@ -56,4 +56,6 @@ DriveSim has its own build. Place Tandem inside the simulator checkout and insta
 
 ## Live editions
 
-Crown of Crestwood (`greymere`), Alpine Descent (`alpine`) and Neoncade (`blina`) load their deployed sites on launch. Publishing an upstream change updates what players load without a snapshot refresh. The URLs and frame behavior live in `lib/embedded.js`. Check `lib/crownBridge.js` and `lib/alpineBridge.js` when the corresponding online game changes its messaging. Keep names, controls and player limits in `lib/ports.js` and refresh gallery captures separately.
+Joyshift and Neoncade are retired from the library. The Joyshift snapshot remains available to the local sync tool.
+
+Crown of Crestwood (`greymere`) and Alpine Descent (`alpine`) load their deployed sites on launch. Publishing an upstream change updates what players load without a snapshot refresh. The URLs and frame behavior live in `lib/embedded.js`. Check `lib/crownBridge.js` and `lib/alpineBridge.js` when the corresponding online game changes its messaging. Keep names, controls and player limits in `lib/ports.js` and refresh gallery captures separately.

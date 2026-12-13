@@ -1,6 +1,10 @@
 // Each line is a phrase of chord roots and voicings, in semitones above MIDI C2.
 // The melody cells address voices of that bar's chord, with 4 returning to the octave.
 const scores={
+  kalah:{tempo:98,steps:6,lead:'ney',bass:2,
+    chords:[[2,3,7,14],[7,3,7,10],[10,4,7,9],[9,4,7,10],[5,4,7,9],[0,4,7,12]],
+    form:'00452130 02455130 01241030',
+    cells:['2--1-0','-012--','4-32--','1--2-1','2-410-','0-----']},
   reversi:{tempo:88,steps:6,lead:'keys',bass:2,
     chords:[[2,4,7,14],[7,4,7,11],[4,3,7,10],[9,5,7,10],[11,3,7,10],[9,4,7,9]],
     form:'00112030 44112350 01241300',
@@ -121,7 +125,21 @@ export function tableMusic(id){
       }
       const pluck=(kind,n,level)=>note(kind,voice(n)+12,t,1.5,level,k%3)
       const bass=(offset=0)=>note('bass',base+offset,t,Math.min(2.9,bar),.059)
-      if(id==='chess'){
+      if(id==='kalah'){
+        // Six-beat lilt, an offbeat oud answer and a slow wash of surf.
+        if(!k){
+          bass()
+          drum(t,true,.04)
+          if(!(b%2))brush(t,490+heat*320,bar*1.94,.036)
+        }
+        if(k===1||k===3||k===5){
+          const n=(b%2?[1,2,0]:[2,1,3])[k>>1]
+          pluck('oud',n,.04)
+          note('oud',voice(n)+12,t+.017,1.18,.018,2,-6)
+        }
+        if(k===3||heat>.45&&k===5)drum(t,false,.024)
+        if(k===2||k===4)brush(t,4200,.14,.018)
+      }else if(id==='chess'){
         if(!k){swell('strings',.012);drum(t,true,.053)}
         if([0,3,6].includes(k)||heat>.48&&k===5){
           const n=[0,1,2,2,3,1,1,2][(k+b%2)%8]

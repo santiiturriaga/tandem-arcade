@@ -32,11 +32,11 @@ with sync_playwright() as pw:
     assert hero.evaluate('el=>el.stopped()')
     page.locator('nav [data-tab=all]').click()
     cards = page.locator('#grid game-preview')
-    assert cards.count() == 49
+    assert cards.count() == 46
     assert cards.evaluate_all('els=>els.slice(0,7).map(el=>el.dataset.id)') == [
         'alibi','recital','drivesim','sunward','chimpillion','greymere','alpine']
     frames = cards.evaluate_all('els=>els.flatMap(el=>el.frames)')
-    assert len(set(frames)) == len(frames) == 155
+    assert len(set(frames)) == len(frames) == 146
     for start in range(0, len(frames), 6):
         page.evaluate("""urls => Promise.all(urls.map(async url=>{
             const img=new Image()

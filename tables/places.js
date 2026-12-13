@@ -83,14 +83,24 @@ function atmosphere(scene, clock, [top,sky,fog,soil,light,density,position],nigh
 
 export function buildPlace(scene,id) {
   const clock={value:0}, actions=[]
-  const k=atelier(scene,1794)
-  k.scene=scene
+  // The furnishings share the office scale. Keep the game table and its
+  // raycast plane at their usual dimensions, with the legs on the rug.
+  let room=scene
+  if(id==='draughts'){
+    room=new T.Group()
+    room.name='Oval Office'
+    room.scale.set(1.28,1.22,1.4)
+    room.position.y=.64
+    scene.add(room)
+  }
+  const k=atelier(room,1794)
+  k.scene=room
   k.animate=fn=>actions.push(fn)
   k.shader=(code,params,warp)=>material(clock,code,params,warp)
   k.mesh=(geo,mat,x=0,y=0,z=0)=>{
     const obj=new T.Mesh(geo,mat)
     obj.position.set(x,y,z)
-    scene.add(obj)
+    room.add(obj)
     return obj
   }
   // One instanced draw for each moving swarm, plume or stream of spray.
@@ -108,7 +118,7 @@ export function buildPlace(scene,id) {
       }
       mesh.instanceMatrix.needsUpdate=true
     })
-    scene.add(mesh)
+    room.add(mesh)
     return mesh
   }
   atmosphere(scene,clock,settings[id],id==='four',id==='cards'||id==='draughts')
