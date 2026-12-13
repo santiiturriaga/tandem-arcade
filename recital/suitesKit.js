@@ -247,7 +247,9 @@ export function* suiteFinishes(k){
   const palms=unlit(prints(k),{transparent:true,depthWrite:false})
   const glow=unlit(surface(128,128,c=>radial(c,64,64,64,[[0,'#fff1cebb'],[.41,'#fcb76a75'],[.81,'#f77e361a'],[1,'#fa964200']])),
     {transparent:true,depthWrite:false,blending:T.AdditiveBlending})
-  return {skyline,rain,drops,textile,paper,parquet,runner,face,message,palms,glow,velvet:textile}
+  const candlelight=glow.clone(),flame=unlit()
+  candlelight.side=T.DoubleSide
+  return {candlelight,flame,skyline,rain,drops,textile,paper,parquet,runner,face,message,palms,glow,velvet:textile}
 }
 export function curtain(k,x,z,s,width,high,low,color){
   const nx=28,ny=10,g=new T.PlaneGeometry(1,1,nx,ny),p=g.attributes.position

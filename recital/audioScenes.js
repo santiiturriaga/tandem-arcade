@@ -1,16 +1,22 @@
 import {clamp} from '../lib/kit.js'
 
+import {level} from './hotel.js'
+import {createScore} from './audioScore.js'
+
+const rooms=['lobby','suites','boiler','roof','suites','suites','suites','suites','suites','archive','crypt','pool','kitchen']
 export function location(s,p){
-  if(s.view==='intro')return s.clock>=2.6&&s.clock<4.6?'taxi':'street'
+  if(s.view==='intro')return 'street'
+  if(s.view==='lift')return 'lift'
   if(s.view==='possession')return 'possession'
   if(s.view==='corridor')return 'corridor'
-  return p.z< -20?'street':p.z>100?'roof':p.z>60?'boiler':p.z>20?'suites':'lobby'
+  return rooms[level(p)]??'street'
 }
 
 // All sources, including the continuous ones, belong to the main mixer's
 // transport. No wall-clock timers survive a pause, skipped shot or rematch.
 export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter,tone,breath,
   whisper,slam,resin,bass,reed,piano,random}){
+  const score=createScore({gain,filter,tone,breath,piano,resin,bass})
   const side=()=>random()<.5?-.79:.79
   const between=(a,b)=>a+random()*(b-a)
   const bed=gain(world,0),engine=pan(bed,0),motor=gain(engine,0),air=gain(bed,0)
@@ -35,6 +41,7 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
   function reset(){
     // The transport stops all sources when paused.
     if(local)local.gain.setTargetAtTime(0,ctx.currentTime,.019)
+    score.reset()
     rotors=[]
     place=''
     shot=''
@@ -116,63 +123,127 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
       breath(bus,t+dt,f*k,end*k,len,.014,s,.016,6,len*.55)
     }
   }
+  // A slow, unresolved answer to the lobby waltz. Bowed pairs overlap
+  // changes of harmony, leaving the top line to the felt hammers.
+  const changes=[[.12,38,57],[5.33,34,53],[10.52,41,57],[15.74,36,55],[21.03,34,53],[26.23,33,52]]
+  const melody=[[.72,62],[2.62,69],[4.34,65],[6.1,64],[8.56,60],[11.35,57],
+    [12.89,65],[14.68,64],[16.82,60],[18.75,62],[20.57,64],[21.84,65],
+    [23.88,60],[25.19,58],[26.85,57],[28.12,61]]
   function arrival(t,hit){
-    // Wet tyres grow across the wide shot. The cabin cuts off the spray.
-    if(hit(.08)){
+    for(const [at,low,high] of changes)if(hit(at)){
+      const strings=filter(local,'lowpass',790)
+      for(const key of [low,high]){
+        const f=440*2**((key-69)/12)
+        for(const dir of [-1,1]){
+          const pitch=f*(1+dir*.0028)
+          tone(strings,t+random()*.14,pitch,pitch*.999,7.5,key===low?.018:.011,dir*.5,1.46,resin,5.21)
+        }
+      }
+      piano(local,t+.28,low+12,4.81,.064,-.26)
+      piano(local,t+.47,high,3.94,.042,-.18)
+    }
+    for(const [at,key] of melody)if(hit(at))piano(local,t,key,3.63,.081,.19)
+    if(hit(.23)){
       const road=pan(local,-.83)
       road.pan.setValueAtTime(-.83,t)
-      road.pan.linearRampToValueAtTime(.22,t+2.6)
-      breath(road,t,380,1350,2.89,.096,0,2.21,1,2.64)
-      breath(road,t,1470,3570,2.94,.053,0,2.16,.82,2.65)
-      birds(local,t+.27,.71)
+      road.pan.linearRampToValueAtTime(.17,t+7.51)
+      breath(road,t,360,1280,8.03,.067,0,5.33,1,7.24)
+      breath(road,t,1470,3240,7.94,.033,0,4.94,.82,6.77)
     }
-    // The rubber blade flexes where it reverses against the windscreen.
-    for(const [i,at] of [2.66,3.33,3.99].entries())if(hit(at)){
-      const s=i%2?.33:-.33
-      knock(local,t,s,.21)
-      breath(local,t+.025,380,1430,.59,.073,s,.143,1.16,.32)
-      breath(local,t+.28,1340,230,.36,.064,-s,.079,1.33,.24)
+    if(hit(1.6)||hit(12.2)||hit(23.6))passCar(gain(local,.32),t)
+    if(hit(5)){
+      breath(local,t,1370,281,3.11,.079,.2,.51,.76,2.24)
+      tone(local,t+.88,987,722,1.93,.008,.22,.67,null,1.52)
     }
-    if(hit(4.61)){
-      breath(local,t,1340,290,1.83,.132,.26,.12,.72,.94)
-      breath(local,t+.21,2950,1540,1.27,.049,.15,.23,1,.78)
-      tone(local,t+.69,967,643,.88,.012,.27,.186,resin,.63)
-    }
-    if(hit(6.16))knock(local,t,.21,.34)
-    if(hit(6.55)){
-      knock(local,t,-.19,.78)
+    if(hit(7.75))knock(local,t,.21,.29)
+    if(hit(8.65)){
+      knock(local,t,-.19,.63)
       breath(local,t+.049,2920,830,.123,.143,-.19)
-      tone(local,t+.094,219,315,.59,.016,-.31,.12,resin,.42)
+      tone(local,t+.094,219,315,.83,.016,-.31,.12,resin,.56)
     }
-    if(hit(7.23))knock(local,t,-.48,.33)
-    // Leather gives way, then heel and sole meet the wet kerb in turn.
-    for(const [at,s,k] of [[7.3,.24,1],[8.78,-.21,.83]]){
-      if(hit(at)){
-        breath(local,t,920,3210,.69,.064,s,.103,1.23,.37)
+    if(hit(9.59))knock(local,t,-.48,.33)
+    for(const [at,s,k] of [[10.75,.24,1],[13.63,-.21,.83]]){
+      if(hit(at-1.1)){
+        breath(local,t,920,3210,1.04,.064,s,.193,1.23,.61)
         tone(local,t+.038,172*k,128*k,.47,.021,s,.067,resin,.26)
       }
-      for(const [i,delay] of [.47,1.08].entries())if(hit(at+delay)){
-        const pan=s*(i?1.9:1)
-        knock(local,t,pan,.57*k)
-        breath(local,t+.029,3120*k,820,.336,.107,pan,.018,1.16,.092)
-        breath(local,t+.071,760*k,310,.24,.107,pan,.021)
+      for(const delay of [0,.48])if(hit(at+delay)){
+        knock(local,t,s,.57*k)
+        breath(local,t+.029,3120*k,820,.336,.107,s,.018,1.16,.092)
+        breath(local,t+.071,760*k,310,.24,.107,s,.021)
       }
     }
-    if(hit(10.45))breath(local,t,390,1210,.68,.078,-.38,.48,1,.55)
-    if(hit(11.06)){
-      slam(local,t,.69,-.24)
+    if(hit(15.74))breath(local,t,390,1210,.68,.078,-.38,.48,1,.55)
+    if(hit(16.35)){
+      slam(local,t,.54,-.24)
       breath(local,t+.057,3810,880,.171,.137,-.28,.003)
       tone(local,t+.082,225,171,.29,.054,-.22)
     }
-    if(hit(11.45))passCar(local,t,true)
-    if(hit(13.5)){
-      // The hotel's parlour melody, heard in the open before check-in.
-      tone(local,t,130.8,130.8,2.75,.039,-.21,.31,bass,1.49)
-      for(const [i,key] of [52,59,67,69,71].entries())
-        piano(local,t+[0,.21,.37,1.34,1.62][i],key,1.56,.071,.22)
-      tone(local,t+.44,392,391,1.22,.028,-.12,.19,reed,.73)
-      birds(local,t+1.77,-.79)
+    if(hit(17.65))passCar(gain(local,.67),t,true)
+    for(let i=0;i<18;i++){
+      const at=i<6?16.65+i*.525:i<15?19.8+(i-6)*.55:26.06+(i-15)*.55
+      for(const dir of [-1,1])if(hit(at+(dir>0?.19:0))){
+        const stair=at>=19.8&&at<24.3,s=dir*.31+(i%2?.05:-.05)
+        knock(local,t,s,(stair?.34:.23)*(dir>0?.8:1))
+        breath(local,t+.048,stair?2090:1240,470,.19,stair?.065:.047,s,.008)
+      }
     }
+    if(hit(25.25)){
+      knock(local,t,-.17,.51)
+      breath(local,t+.09,1580,470,1.35,.048,.24,.24,1,1.07)
+      tone(local,t+.14,184,219,1.31,.012,-.46,.18,resin,.96)
+    }
+    if(hit(26.57))knock(local,t,-.42,.35)
+    if(hit(27.39))slam(local,t,.28,.38)
+  }
+  function metal(bus,t,s,vol){
+    breath(bus,t,3730,670,.34,.24*vol,s,.002)
+    for(const [f,a] of [[212,.046],[511,.034],[873,.022],[1520,.016]])
+      tone(bus,t,f,f*.996,.98,a*vol,s,.002)
+  }
+  function ride(t,hit){
+    if(hit(.5)){
+      knock(local,t,-.17,.56)
+      breath(local,t,91,261,2.18,.14,.38,.41,1,1.14)
+    }
+    for(const [i,at] of [2.55,4.6,6.65,8.7].entries())if(hit(at)){
+      const s=i%2?-.56:.56
+      knock(local,t,s,.34)
+      breath(local,t+.022,433,92,.47,.122,s,.038,.84,.19)
+    }
+    if(hit(3.7)){
+      breath(local,t,139,51,5.83,.29,-.36,2.58,.88,4.71)
+      breath(local,t+1.72,329,118,3.98,.18,.4,1.66,.75,3.09)
+    }
+    if(hit(8.28)){
+      breath(local,t,930,177,.91,.18,.37,.032,.8,.27)
+      breath(local,t+.12,150,65,1.72,.32,-.17,.14,1,.76)
+    }
+    if(hit(9)){
+      arc(local,t,-.47,.82)
+      slam(local,t,.74,0)
+      metal(local,t+.061,.41,.89)
+      tone(local,t,78,58,.98,.106,0,.005)
+      metal(local,t+.29,-.51,.39)
+    }
+    if(hit(10.25)){
+      knock(local,t,.36,.51)
+      breath(local,t+.04,2500,130,.19,.156,.36)
+    }
+    if(hit(12)){
+      metal(local,t,-.24,.51)
+      for(const dir of [-1,1]){
+        const gate=pan(local,0)
+        gate.pan.setValueAtTime(0,t)
+        gate.pan.linearRampToValueAtTime(dir*.81,t+2.78)
+        breath(gate,t,490,245,3.02,.121,0,.24,1,2.59)
+        breath(gate,t+.08,2120,868,2.82,.055,0,.39,3,2.35)
+        tone(gate,t+.19,318+dir*21,254+dir*51,2.61,.011,0,.43,resin,1.88)
+      }
+    }
+    for(const at of [12.23,12.58,12.96,13.21,13.48,13.87,14.11,14.64])
+      if(hit(at))knock(local,t,side(),between(.18,.34))
+    if(hit(14.9))metal(local,t,.48,.56)
   }
   function possession(t,hit,scene){
     const {phase,progress}=scene
@@ -221,6 +292,12 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
       if(hit(2.03))tone(local,t,196,196,1.29,.023,.32,.16,reed,.54)
     }
   }
+  function drip(bus,t,s,level){
+    const f=between(516,991)
+    tone(bus,t,f,f*1.69,.134,.024*level,s,.006)
+    breath(bus,t,2300,720,.19,.057*level,s,.006)
+    tone(bus,t+.143,f,f*1.47,.16,.009*level,-s,.012)
+  }
   function atmosphere(t,zone,power,day){
     const s=side()
     if(zone==='street'){
@@ -248,6 +325,18 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
         }
       }
     }
+    if(zone==='pool'||zone==='crypt'){
+      drip(local,t,s,.77)
+      if(random()<.47)drip(local,t+.43,s,.51)
+    }
+    if(zone==='kitchen'){
+      breath(local,t,1620,630,2.2,.052,s,.48,1,1.47)
+      knock(local,t+1.55,-s,.24)
+    }
+    if(zone==='archive'){
+      breath(local,t,2200,871,.84,.038,s,.12,1.41,.35)
+      knock(local,t+.68,s,.21)
+    }
     if(zone==='suites'||zone==='corridor'){
       if(random()<.42)murmurs(local,t,s,.32)
       else{
@@ -260,37 +349,41 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
   }
   function update(s,zone,t,target,quiet,me){
     if(!rotors.length)start(t)
-    const intro=s.view==='intro',power=s.power!==0
+    const intro=s.view==='intro',lift=zone==='lift',power=s.power!==0
     const visitor=zone==='possession'?s.possession:null
-    const take=intro?'intro':visitor?.phase||''
-    const onFoot=shot==='intro'&&!intro&&zone==='street'
-    const skipped=onFoot&&clock<11.45
-    // Keep a departing taxi audible if control returns during its pass.
-    if(place!==zone||shot!==take&&!onFoot||skipped){
+    const take=intro||lift?s.view:visitor?.phase||''
+    if(place!==zone||shot!==take){
       if(local)target(local.gain,0,.064)
       local=gain(bed,1)
-      next=t+(visitor||intro?0:between(.54,2.8))
+      next=t+(visitor||intro||lift?0:between(.54,2.8))
       place=zone
       clock=-1
     }
-    if(skipped)passCar(local,t,true)
-    if(onFoot)next=t+between(4,7)
     shot=take
+    score.update(s,zone,t,local)
     // Discard missed Foley after a seek or a late join.
     const now=visitor?.clock??s.clock
     const hit=at=>clock<at&&now>=at&&now-at<.29
     if(intro)arrival(t,hit)
+    if(lift)ride(t,hit)
     if(visitor)possession(t,hit,visitor)
     clock=now
     const sway=.55*Math.sin(.73*t)+.45*Math.sin(1.87*t)
     let pitch=60,level=0,hiss=.02,color=190,position=0
-    if(intro&&now<11.45){
-      const speed=clamp((6.2-now)/2.35,0,1),approach=clamp(now/2.6,0,1)
-      pitch=41+speed*37+1.2*sway
-      level=.019+.061*approach-.029*(1-speed)
-      position=now<2.6?-.83+1.05*approach:zone==='taxi'?0:.14
-      color=142+speed*104
-      hiss=.09+speed*.07
+    if(intro){
+      const speed=clamp((7.75-now)/2.75,0,1),approach=clamp(now/7,0,1)
+      pitch=39+speed*31+.64*sway
+      level=now<17.65?.012+.034*approach-.021*(1-speed):0
+      position=-.78+.91*approach
+      color=144+speed*104
+      hiss=now<27?.068+speed*.042:.015
+      target(local.gain,clamp((30.05-now)/1.25,0,1),.091)
+    }else if(lift){
+      const moving=clamp((now-.5)/1.27,0,1)
+      pitch=45+moving*24+.81*sway
+      level=now<9?.019+.046*moving:now<10.25?0:.015
+      color=now<9?183:91
+      hiss=now<9?.154:now<12?.011:.067
     }else if(visitor){
       const {phase,light,flash,progress}=visitor
       const weight=phase==='arrival'?clamp((now-1.15)/1.7,0,1):phase==='release'?clamp(1-now,0,1):1
@@ -298,6 +391,18 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
       level=weight*(.072+.014*sway)*(1-.64*flash)
       color=280+540*light+1110*flash
       hiss=.03+weight*(.115-.044*progress)
+    }else if(zone==='archive'||zone==='crypt'){
+      color=132+sway*32
+      hiss=.064+.035*sway
+    }else if(zone==='kitchen'){
+      hiss=s.kitchen?.oven?.025:.084
+      color=s.kitchen?.oven?234:958
+      level=power?.017:0
+    }else if(zone==='pool'){
+      color=360+112*sway
+      hiss=.09-.06*(s.pool?.drain||0)
+      level=s.pool?.pump?.028:0
+      pitch=53+.4*sway
     }else if(zone==='boiler'){
       pitch=58.7+.37*sway
       level=power?.059+.009*sway:0
@@ -318,11 +423,11 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
     target(bed.gain,quiet?.11:s.view==='dialogue'?.46:s.view==='result'?0:1,quiet?.032:.16)
     target(lens.gain,!quiet&&s.p[me]?.focus&&(visitor||s.view==='walk')?(me%2?.013:.004):0)
     target(engine.pan,position,.07)
-    target(motor.gain,level,.091)
+    target(motor.gain,level,lift&&now>=9?.015:.091)
     target(air.gain,hiss,.19)
     target(draft.frequency,color,.22)
     for(const [rotor,ratio] of rotors)target(rotor.frequency,pitch*ratio,.082)
-    if(!quiet&&t>=next&&!intro&&!visitor&&s.view!=='result')atmosphere(t,zone,power,!s.dark)
+    if(!quiet&&t>=next&&!intro&&!lift&&!visitor&&s.view!=='result')atmosphere(t,zone,power,!s.dark)
   }
 
   function creak(t){
@@ -343,6 +448,90 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
   function cue(kind,t){
     const s=side()
     switch(kind){
+      case 'cart':
+        breath(world,t,460,970,.57,.18,s,.079,1.3,.38)
+        for(const delay of [0,.18,.31,.42])knock(world,t+delay,s,.34)
+        breath(world,t+.47,2070,520,.48,.075,s,.047,2,.31)
+        slam(world,t+.98,.83,s*.57)
+        metal(world,t+.98,s*.42,1.12)
+        metal(world,t+1.14,-s*.31,.51)
+        breath(world,t+1.03,1120,260,.53,.143,-s*.44,.033,1,.33)
+        knock(world,t+1.45,-s*.5,.48)
+        break
+      case 'books':
+        breath(world,t,721,2430,.54,.114,s,.094,1.2,.32)
+        for(const [i,delay] of [.68,.79,.94,1.14].entries()){
+          const pos=s*(1-i*.21),at=t+delay
+          knock(world,at,pos,between(.58,.97))
+          breath(world,at,483,140,.29,.22,pos,.004)
+          breath(world,at+.021,3200,1170,.31,.088,pos,.016,1,.083)
+        }
+        break
+      case 'cabinet':
+        knock(world,t,s,.42)
+        tone(world,t+.043,313,433,.51,.023,s,.12,resin,.38)
+        breath(world,t,1110,470,.53,.093,s,.09,1,.27)
+        slam(world,t+.86,.81,s)
+        knock(world,t+1.25,s,.72)
+        break
+      case 'fuse':
+        knock(world,t,.23,.42)
+        breath(world,t+.011,4880,1540,.083,.113,.23,.001)
+        tone(world,t+.022,119,95,.18,.026,.22,.009,resin,.089)
+        arc(world,t+.097,.17,.33)
+        break
+      case 'water':
+        knock(world,t,-.12,.62)
+        breath(world,t+.07,1460,188,4.31,.16,.25,.28,1.1,3.18)
+        breath(world,t+.24,362,94,4.28,.21,-.3,.9,.92,2.99)
+        for(let i=0;i<13;i++)drip(world,t+.27+i*.29+random()*.19,side()*.51,between(.46,1))
+        break
+      case 'stone':{
+        // Plate contact at .531 of the throw, animated at .81 per second.
+        const hit=t+.531/.81
+        breath(world,t,1740,324,.61,.074,.18,.086,1,.21)
+        knock(world,hit,0,1.14)
+        metal(world,hit+.008,.09,.68)
+        breath(world,hit+.06,421,108,.68,.173,-.11,.06,.91,.42)
+        slam(world,t+1.235,.41,.04)
+        break
+      }
+      case 'pulse':
+        knock(direct,t,.13,.45)
+        breath(world,t,640,3420,.41,.145,0,.041,.91,.128)
+        for(const dir of [-1,1]){
+          tone(world,t+.013,146,580+dir*21,.51,.047,dir*.48,.028,resin,.098)
+          breath(world,t+.073,2300,418,.54,.089,dir*.74,.064)
+        }
+        break
+      case 'breach':
+        slam(world,t,.71,0)
+        breath(world,t,110,412,1.72,.25,0,.33,.86,1.22)
+        for(const dir of [-1,1]){
+          tone(world,t,113,dir>0?37:218,2.43,.056,dir*.55,.14,bass,1.43)
+          breath(world,t+.27,354,1410,1.34,.116,dir*.81,.91,2,1.07)
+        }
+        slam(world,t+1.68,.68,.06)
+        break
+      case 'generator':
+        knock(world,t,.18,.71)
+        arc(world,t+.12,.34,.69)
+        for(const delay of [.23,.48,.69,.86,1,1.12,1.22,1.31]){
+          breath(world,t+delay,267,79,.28,.29,-.29,.004)
+          tone(world,t+delay,91,62,.24,.061,-.21)
+        }
+        tone(world,t+1.29,41,59,2.49,.068,-.29,.27,bass,1.27)
+        breath(world,t+1.31,186,429,2.43,.181,-.12,.26,.71,1.29)
+        metal(world,t+1.53,.47,.36)
+        break
+      case 'stairs':
+        for(const [i,delay] of [0,.24,.48].entries()){
+          const pos=i%2?-.18:.18
+          knock(world,t+delay,pos,.51)
+          breath(world,t+delay+.06,1840,412,.27,.086,pos)
+          knock(world,t+delay+.134,-pos,.12)
+        }
+        break
       case 'static':
         // Short radio dropouts break up the sustained hiss.
         for(const [dt,len,vol] of [[0,.104,.094],[.11,.061,.063],[.19,.24,.079]]){
@@ -428,59 +617,5 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
     }
   }
 
-  // Shapes follow the motion in each shot. Leave air after the transient
-  // so the next real step is audible as soon as control returns.
-  function strike(t,kind,sign){
-    const s=sign*.84,k=between(.88,1.12)
-    switch(kind){
-      case 1:
-        knock(world,t,s,1.41)
-        scrape(world,t+.095,s,.94)
-        slam(world,t+.27,.94,s*.46)
-        tone(direct,t+.28,110*k,37,1.21,.144,0,.009,bass,.58)
-        for(const [i,key] of [38,39,51,56].entries())piano(world,t+.29+i*.028,key,1.41,.087,s*(i%2?1:-1))
-        break
-      case 2:{
-        const close=pan(direct,s)
-        close.pan.setValueAtTime(s,t)
-        close.pan.linearRampToValueAtTime(-s,t+.87)
-        whisper(close,t,0,1.66)
-        whisper(world,t+.23,-s,.78)
-        breath(close,t,3290,270,.79,.18,0,.049,1.3,.24)
-        tone(close,t+.12,122*k,53,.91,.094,0,.167,resin,.49)
-        tone(direct,t+.61,84,39,.74,.138,0,.011,bass,.23)
-        break
-      }
-      case 3:
-        arc(direct,t,s,1.25)
-        tone(world,t,120,32,.52,.106,0,.011,resin,.15)
-        for(const [i,delay] of [.29,.51,.66,.76].entries()){
-          const weight=.36+i*.22
-          knock(world,t+delay,(i%2?1:-1)*s,weight)
-          breath(direct,t+delay,430,91,.38,.32*weight,0,.014)
-        }
-        slam(direct,t+.84,.82,0)
-        tone(world,t+.85,189*k,51,.94,.13,0,.025,resin,.35)
-        breath(world,t+.84,1890,110,.96,.168,-s,.034,1,.32)
-        break
-      case 4:
-        breath(world,t,174,1250,.57,.182,s,.41,1.2,.46)
-        tone(world,t,72,116,.52,.075,-s,.39,bass,.44)
-        knock(direct,t+.96,-s,.63)
-        whisper(direct,t+1.04,s,.52)
-        break
-      default:
-        breath(direct,t,430,3800,.48,.185,0,.136,1.3,.23)
-        tone(direct,t+.04,157*k,36,1.16,.165,0,.04,bass,.31)
-        slam(direct,t+.16,.74,0)
-        for(const [i,f] of [327,358,654].entries()){
-          const pos=[s,-s,0][i],at=t+.02*i,pitch=f*k
-          tone(world,at,pitch*.61,pitch*1.67,.57,.077,pos,.139,resin,.39)
-          tone(world,at+.38,pitch*1.25,pitch*.32,.89,.06,pos,.04,resin,.41)
-          breath(world,at,670+i*280,3450-i*760,.86,.124,pos,.104,2,.48)
-        }
-        breath(world,t+.48,413,62,1.17,.24,0,.094,.92,.53)
-    }
-  }
-  return {update,reset,creak,cue,strike}
+  return {update,reset,creak,cue}
 }

@@ -1,3 +1,7 @@
+import {amenityWalkable,amenityRoute} from './amenityLayout.js'
+import {cryptWalkable,cryptRoute} from './cryptLayout.js'
+import {lobbyObstacles} from './lobbyLayout.js'
+import {landingWalkable,landingRoute} from './liftLayout.js'
 import {upstairsFloor,hallRoute,upper,lifts,level,extraFloor,serviceRoute} from './hotel.js'
 import {cx,cz,desks,closets,dist} from './game.js'
 
@@ -5,10 +9,10 @@ import {cx,cz,desks,closets,dist} from './game.js'
 // first use so the game module has finished defining its furniture.
 let solids,points,cost
 function floor(){
-  solids=[]
-  for(const x of [-6,6])for(const [a,b] of [[-10,-6.29],[-3.71,3.71],[6.29,10]])
+  solids=lobbyObstacles.map(([x,z,w,d])=>[x-w-.22,x+w+.22,z-d-.22,z+d+.22])
+  for(const x of [-6,6])for(const [a,b] of [[-10,-5.83],[-4.17,4.17],[5.83,10]])
     solids.push([x-.8,x+.8,a,b])
-  for(const [a,b] of [[-18,-13.29],[-10.71,-1.29],[1.29,10.71],[13.29,18]])
+  for(const [a,b] of [[-18,-12.83],[-11.17,-6],[6,11.17],[12.83,18]])
     solids.push([a,b,-.8,.8])
   const box=({x,z},w,d)=>solids.push([x-w,x+w,z-d,z+d])
   closets.forEach((p,i)=>{
@@ -16,7 +20,10 @@ function floor(){
     box(desks[i],i===1?1.89:1.74,i===1?1.42:1.08)
   })
 }
-export function walkable(x,z){
+export function walkable(x,z,state){
+  if(z>=420)return amenityWalkable(x,z)
+  if(z>=340)return cryptWalkable(x,z,state)
+  if(z>=140)return landingWalkable(x,z,state?.cart)
   if(z< -20||z>=60)return extraFloor(x,z)
   if(z>20)return upstairsFloor(x,z)
   if(!solids)floor()
@@ -52,6 +59,9 @@ function routes(){
   // are walkable but too narrow to fit the usual corner clearance.
   for(const x of [-2.21,2.21])points.push({x,z:-8.97})
   for(const i of [0,1,3,4])points.push({x:cx(i)+5.14,z:cz(i)+2.7})
+  for(const x of [-12,12])for(const z of [-1.18,1.18])points.push({x,z})
+  for(const x of [-7.18,-4.82,4.82,7.18])for(const z of [-5,5])points.push({x,z})
+  points=points.filter(p=>walkable(p.x,p.z))
   // Precompute all corner-to-corner distances once for both cameras and the visitor.
   cost=points.map(p=>points.map(q=>clear(p,q)?dist(p,q):Infinity))
   for(const [k,row] of cost.entries())for(const path of cost){
@@ -77,9 +87,12 @@ function connections(q){
   goals.push(goal)
   return goal
 }
-export function waypoint(p,target){
+export function waypoint(p,target,state){
   const here=level(p)
   if(here<0)return p.z>-40.81&&Math.abs(p.x)>2?{x:0,z:p.z}:{x:0,z:-44.95}
+  if(here>=11)return amenityRoute(p,target)
+  if(here>=9)return cryptRoute(p,target,state)||target.approach||target
+  if(here>=4)return landingRoute(p,target,state?.cart??p.cart)
   if(level(target)!==here)target=lifts[here].approach
   if(here>1)return serviceRoute(p,target)
   if(upper(p)){
@@ -88,9 +101,10 @@ export function waypoint(p,target){
     if(target.hide)target={x:target.x-2.1,z:target.z}
     return hallRoute(p,target)
   }
+  if(target.stairs)target=target.approach
   if(upper(target)||target.lift)target=lifts[0].approach
   if(!solids)floor()
-  const q=target.hide?{x:target.x-1.7,z:target.z-1.3}:
+  const q=target.hide?target.index===1?{x:3.2,z:-7.25}:{x:target.x-1.7,z:target.z-1.3}:
     target.index===6?{x:0,z:8.5}:target.index!=null?{x:target.x,z:target.z+2.05}:target
   if(clear(p,q))return q
   if(!points)routes()

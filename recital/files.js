@@ -65,22 +65,41 @@ export const cast=[
 export function conversation(s){
   const f=files[s.file]
   if(s.reading===-1)return {
-    ...cast[0],lines:[
-      'Detectives? I sent the cab. Our switchboard keeps getting calls from Room 707. Our seventh floor ends at 706. See that lamp? It goes out every time the caller takes a breath.',
-      f.request,
-      'Irene March is here to write the story. Victor Crane owns this place. He wants it buried. Talk to both before you decide who gets the spare key.'
+    ...cast[0],turns:[0,1,0,1],lines:[
+      'Welcome to the Meridian. You’re the people I called about the phone?',
+      'That’s us. Which room is having trouble?',
+      'Seven-oh-seven. They’ve called three times since lunch. The last door on that floor is 706.',
+      'We’ll take the elevator up. Can we borrow that flashlight?'
     ]}
-  if(s.reading===0)return {...cast[1],lines:[
-    f.scoop,'There’s a recording behind that wall. Give me the spare key and I’ll show you how to open the lock in the piano.'
+  if(s.reading===3)return {name:'A voice on the line',role:'Room 707',turns:[0,2,0],lines:[
+    'Hello? I can hear your shoes on the other side of the wall.',
+    'Where are you? There’s only a window here.',
+    'Tell Alma I found her key. Ask her why the other two are still in the hotel.'
   ]}
-  if(s.reading===1)return {...cast[2],lines:[
-    f.defense,'Give me the key. I can trace the line through the switchboard. You can speak to the caller without putting their name in the news.'
+  if(s.reading===-2)return {...cast[0],turns:[1,0,0,2],lines:[
+    'Someone picked up on seven. They said they found your key.',
+    'My brother made three keys with little skulls on them. He locked something under this building in 1925.',
+    f.request,
+    'Irene and Mr. Crane were here that night. Let’s hear what they remember.'
   ]}
-  return {name:f.name,role:'Tenant   /   Room 707',actor:f.actor,lines:[
+  if(s.reading===0)return {...cast[1],turns:[0,1,0],lines:[
+    f.scoop,'How do we get through to the caller?',
+    'Lend me the spare key. There’s a recording inside the ballroom piano.'
+  ]}
+  if(s.reading===1)return {...cast[2],turns:[0,2,0],lines:[
+    f.defense,'You think we should keep this quiet?',
+    'Listen first. Give me the spare key and I’ll trace that line through the switchboard.'
+  ]}
+  return {name:f.name,role:'Room 707',turns:[0,1,0,0],lines:[
     f.memory,
-    s.trust===0?'Irene found my recording, just as she promised. There’s a transmitter on the roof. You can make the city hear me.':'Victor connected my line. He hasn’t told you everything. You can still put this call on the air from the roof.',
-    'The light above the hotel keeps pulling me back. Tune the signal. Let me finish the call.'
+    'Alma said there were three keys. Where are the others?',
+    'Take mine. The second fell through the grate at the pool. The cook hid the last one on ice.',
+    'When you have all three, call Alma from the roof. Don’t trust the phones down here.'
   ]}
+}
+export function lineSpeaker(s){
+  const info=conversation(s),who=info.turns[s.line]
+  return who?{name:who===1?'Ellis':'Morgan',role:'Investigator',who}:info
 }
 export const notebook=s=>{
   const f=files[s.file]

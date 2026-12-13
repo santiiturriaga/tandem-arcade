@@ -217,7 +217,8 @@ export function yellowCab(k,cab,flush,scene){
   return (t,cinematic,reduced)=>{
     wiper.rotation.set(.29+.94*Math.cos(t*4.72),0,-.224,'ZXY')
     for(const hub of hubs)hub.rotation.z=-cab.position.x/.384
-    const open=ease((t-6.55)/.7)-ease((t-10.45)/.65)
+    const shut=Math.max(0,Math.min(1,(t-15.5)/.85))
+    const open=ease((t-8.65)/.95)-shut*shut*(1.62-.62*shut)
     hinge.rotation.y=-1.426*open
     cast(t,cinematic)
   }

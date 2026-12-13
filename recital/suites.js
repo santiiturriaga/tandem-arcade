@@ -3,6 +3,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {atelier,PI,tau,sides,surface,landscape,pictureFrame,noise,folio} from '../mystery/world/noirKit.js'
 
 import {curtain,suiteFinishes} from './suitesKit.js'
+import {suiteDoors,wallTelephone,hallMask,roomMask} from './suiteDoors.js'
+import {dressSuite,cityBlocks,candle} from './suiteDetails.js'
 import {suitePositions} from './suiteLayout.js'
 
 const half=PI/2,flat=[-half,0,0],front=[half,0,0]
@@ -11,19 +13,20 @@ const brass=0xc39750,light=0xffdc92,brown=0x622e1c,oak=0x935131,ebony=0x271716,b
 const paint=[0x6c9b8c,0x957b84,0x7b93a6,0xa19268,0x788f75,0x977869]
 const drape=[0x7c2234,0x473553,0x164752,0x702527,0x764932,0x283f52]
 
-function panel(k,w,tint,high=3.94){
+function panel(k,w,tint,high=3.94,inset=0){
   const {plane,box,paper,wood,gold}=k
   plane(0,high/2,0,w,high,tint,paper,null,w*.84,2.28,Math.ceil(w*3),12)
-  box(0,.51,.026,w,1.02,.075,brown,wood)
-  const count=Math.max(1,Math.round(w/.97)),b=w/count
+  const trim=w-Math.abs(inset),shift=inset*.5
+  box(shift,.51,.026,trim,1.02,.075,brown,wood)
+  const count=Math.max(1,Math.round(trim/.97)),b=trim/count
   for(let j=0;j<count;j++){
-    const x=(j+.5)*b-w/2
+    const x=(j+.5)*b-trim/2+shift
     box(x,.54,.07,b-.12,.68,.027,oak,wood)
     box(x,.54,.089,b-.17,.61,.021,brown,wood)
     box(x,.54,.11,b-.245,.545,.027,0x6f3928,wood)
   }
   for(const [y,h,d,col] of [[.084,.168,.143,ebony],[.18,.026,.15,brass],[.93,.055,.146,oak],[1.01,.09,.18,ebony],[1.067,.017,.193,brass],[high-.28,.18,.116,brown],[high-.38,.03,.137,brass],[high-.12,.15,.227,oak],[high-.18,.02,.244,brass],[high-.046,.092,.307,ebony]])
-    box(0,y,d*.5,w,h,d,col,col===brass?gold:wood)
+    box(y<1.2?shift:0,y,d*.5,y<1.2?trim:w,h,d,col,col===brass?gold:wood)
 }
 
 function cabinet(k){
@@ -94,6 +97,7 @@ function bed(k,i){
       ball(s*1.81,h,-.514,.048,.048,.048,brass,gold)
     }
     lamp(k,s*1.81,.85,-1.07)
+    if(s===(i%2?1:-1))candle(k,s*1.555,.85,-.754)
   }
   quilt(k,i%2?0xe3c5a3:0xdce4d7)
   box(0,.979,.988,2.621,.055,.622,drape[i],textile)
@@ -117,6 +121,7 @@ function desk(k,i){
   box(0,1.021,0,1.296,.023,.731,0x2d4e40)
   for(let n=0;n<5;n++)box(-.147,1.039+n*.009,.046,.469,.007,.5,ivory,k.textile,[0,.19*cos(n+i),0])
   lamp(k,.961,1.014,.024)
+  candle(k,-.541,1.019,-.244)
   for(let n=0;n<=i%3+1;n++)box(-.94,1.067+n*.103,0,.424,.096,.589,n%2?0x435d5c:0x702639,wood,[0,.12*sin(n+i),0])
   cyl(.412,1.116,-.182,.106,.171,black,k.marble)
   for(const s of sides)k.rod([.412,1.156,-.182],[.412+s*.121,1.476,-.207],.012,brass,gold)
@@ -129,6 +134,19 @@ function windowBay(k,i){
     curtain(k,1.904*s,.334,s,1.334,3.632,.106,drape[i])
     box(s*2.718,1.914,.065,.144,3.153,.18,brown,wood)
     for(const a of [.879,1.82])box(s*a,1.97,.059,.055,2.985,.129,black,wood)
+  }
+  if(i%3!==1){
+    // Draped valances with a scalloped braid, kept above the clue area.
+    const count=i%3===2?2:3,w=5.21/count
+    for(let j=0;j<count;j++){
+      const x=(j+.5-count/2)*w
+      const g=new T.PlaneGeometry(1,1,24,6),p=g.attributes.position
+      const point=(u,v)=>[x+w*(u-.5),3.63-v*(.192+.351*sin(u*PI)),.298+.061*cos(u*8*PI+v*2)]
+      for(let m=0;m<p.count;m++)p.setXYZ(m,...point((m%25)/24,Math.floor(m/25)/6))
+      g.computeVertexNormals()
+      k.add(g,k.matrix(0,0,0,1,1,1),drape[i],k.textile,4,2)
+      k.pipe(Array.from({length:25},(_,m)=>point(m/24,1)),.014,brass,gold,28)
+    }
   }
   box(0,.259,0,5.59,.518,.12,brown,wood)
   box(0,.568,.097,5.67,.119,.354,oak,wood)
@@ -171,17 +189,28 @@ function roomLights({pool},s){
 function room(k,i,s,art){
   const {box,plane,at,wood,gold}=k
   plane(0,0,0,12,8,0xffffff,k.parquet,flat,4,2.7,35,24)
-  plane(0,.009,.39,8.976,5.316,i%2?0xb6cbea:0xffe4ce,k.runner,flat,2,1,28,16)
+  const rug=[[9,5.32,0xffe4ce],[7.44,5.26,0x95cdfa],[9.56,4.39,0xc49bd8],[8.53,5.69,0x8ecfcd],[7.55,4.71,0xffc18f],[9.37,5.013,0xa88bdf]][i]
+  plane(0,.009,.39,...rug,k.runner,flat,i%3===1?1:2,1,28,16)
   plane(0,3.935,0,12,8,0x958277,k.textile,front,5,3,22,13)
   at(0,0,-3.99,0,()=>windowBay(k,i))
   for(const q of sides){
     at(q*5.988,0,0,-q*half,()=>panel(k,8,paint[i]))
-    at(q*3.7,0,3.914,PI,()=>panel(k,4.6,paint[i]))
-    box(q*1.468,1.495,3.864,.138,2.99,.27,brown,wood)
-    box(q*1.414,1.488,3.716,.026,2.98,.042,brass,gold)
+    at(q*3.46,0,3.914,PI,()=>panel(k,5.08,paint[i],3.94,-q*.195))
+    box(q*1.012,1.167,3.853,.21,2.334,.154,brown,wood)
+    box(q*.945,1.168,3.764,.027,2.336,.033,brass,gold)
   }
-  box(0,3.426,3.919,3.11,.983,.205,brown,wood)
-  box(0,3.066,3.798,3.31,.064,.131,brass,gold)
+  box(0,.014,3.931,1.829,.028,.17,brass,gold)
+  box(0,3.119,3.974,1.854,1.641,.218,brown,wood)
+  box(0,2.352,3.789,2.321,.14,.146,oak,wood)
+  box(0,2.429,3.767,2.377,.033,.151,brass,gold)
+  at(0,2.494,3.819,PI,()=>{
+    for(let j=-5;j<=5;j++){
+      const a=j*.24
+      k.rod([0,0,0],[.761*sin(a),.728*cos(a),0],.012,brass,gold)
+    }
+    for(const r of [.195,.725])k.ring(0,0,0,r,.02,brass,gold,[0,0,.368],2.406,28)
+  })
+  dressSuite(k,i,s,drape[i])
   at(4.65*s,0,0,-half*s,()=>cabinet(k))
   at(-4.14*s,0,.38,half*s,()=>bed(k,i))
   at(3.67*s,0,3.3,PI,()=>desk(k,i))
@@ -244,22 +273,26 @@ function sconce(k,x){
 function entry(k,i){
   const {box,wood,gold,plane,at,pool}=k
   for(const s of sides){
-    at(3.7*s,0,0,0,()=>panel(k,4.6,0x638077,3.58))
-    box(s*1.565,1.508,.07,.332,3.016,.293,brown,wood)
-    for(let j=-2;j<=2;j++)box(s*1.565+j*.051,1.516,.233,.024,2.916,.043,j?oak:brass,j?wood:gold)
-    for(const [h,w,b,c] of [[.158,.4,.314,ebony],[.342,.416,.056,brass],[2.806,.379,.066,brass],[2.916,.432,.156,oak]]){
-      box(s*1.565,h,.097,w,b,.35,c,c===brass?gold:wood)
-    }
-    sconce(k,s*2.155)
-    at(4.286*s,2.158,.016,0,()=>pictureFrame(k,1.978,1.164,s>0?k.views[i%2]:k.etchings[i%3]))
+    at(3.46*s,0,0,0,()=>panel(k,5.08,0x638077,3.58,s*.26))
+    // Dark felt seals the pocket along its full depth, even at an oblique view.
+    box(s*.958,1.177,-.1,.086,2.354,.199,ebony,wood)
+    box(s*1.044,1.162,.061,.276,2.324,.155,brown,wood)
+    for(let j=-2;j<=2;j++)box(s*1.044+j*.046,1.153,.148,.02,2.222,.027,j?oak:brass,j?wood:gold)
+    for(const [h,w,b,c] of [[.134,.31,.268,ebony],[.283,.322,.03,brass],[2.177,.299,.048,brass],[2.252,.343,.103,oak]])
+      box(s*1.044,h,.087,w,b,.188,c,c===brass?gold:wood)
+    sconce(k,s*1.59)
+    if(s===(i%2?1:-1))candle(k,s*2.297,1.076,.123)
+    at(4.184*s,2.158,.023,0,()=>pictureFrame(k,1.978,1.164,s>0?k.views[i%2]:k.etchings[i%3]))
   }
-  for(const [h,w,b,c] of [[2.989,3.81,.103,brown],[3.069,3.943,.051,brass],[3.247,3.79,.336,ebony],[3.44,4.061,.067,brass],[3.519,4.173,.111,brown]])
-    box(0,h,.089,w,b,.273,c,c===brass?gold:wood)
-  box(0,3.157,.237,1.451,.641,.126,brass,gold)
-  plane(0,3.16,.311,1.392,.573,0xffffff,plaque(k,i))
-  for(const s of sides)for(let j=-1;j<=1;j++)box(s*1.258,3.25+j*.074,.242,.821-.145*Math.abs(j),.024,.031,brass,gold)
-  box(0,.014,0,2.81,.028,.237,brass,gold)
-  pool(0,3.16,.596,2.322,0xffbf73,2.321)
+  // The raised lintel covers the whole seam between the flanking panels.
+  box(0,2.946,-.016,1.857,1.271,.058,0x48302a,wood)
+  for(const [h,w,b,c] of [[2.343,2.51,.103,brown],[2.418,2.594,.043,brass],[2.614,2.41,.35,ebony],[2.803,2.564,.041,brass],[2.879,2.681,.104,brown]])
+    box(0,h,.094,w,b,.211,c,c===brass?gold:wood)
+  box(0,2.611,.218,.986,.437,.081,brass,gold)
+  plane(0,2.611,.267,.946,.391,0xffffff,plaque(k,i))
+  for(const s of sides)for(let j=-1;j<=1;j++)box(s*.836,2.616+j*.065,.21,.521-.11*Math.abs(j),.02,.026,brass,gold)
+  box(0,.014,-.0235,1.829,.028,.171,brass,gold)
+  pool(0,2.64,.482,1.94,0xffbf73,2.321)
 }
 
 function lift(k){
@@ -295,7 +328,7 @@ function* corridor(k){
   plane(0,3.579,40,36,4,0xd2b991,k.textile,front,15,2,84,12)
   for(const s of sides){
     for(let i=0;i<3;i++){
-      at((i-1)*12,0,40-s*2,s===1?0:PI,()=>entry(k,(s===1?0:3)+i))
+      at((i-1)*12,0,40-s*1.875,s===1?0:PI,()=>entry(k,(s===1?0:3)+i))
       yield
     }
     for(const [z,y,c] of [[1.446,3.54,brown],[1.369,3.529,brass],[1.281,3.54,oak]])
@@ -316,15 +349,16 @@ function* corridor(k){
   at(-17.953,0,40,half,()=>{
     panel(k,4,0x597074,3.58)
     // A round transom with a radial bronze grille anchors the west end.
-    const middle=2.028
-    k.cyl(0,middle,.214,1.378,.166,ebony,wood,48,1.378,front)
-    k.add(new T.CircleGeometry(1.254,48),k.matrix(0,middle,.303,1,1,1),0xc3d7ec,k.skyline)
-    k.add(new T.CircleGeometry(1.248,48),k.matrix(0,middle,.311,1,1,1),0xffffff,k.rain)
-    for(const r of [1.294,1.212,.411])k.ring(0,middle,.349,r,.039,brass,gold,null,tau,44)
+    const middle=2.626
+    k.cyl(0,middle,.135,.844,.157,ebony,wood,48,.844,front)
+    k.add(new T.CircleGeometry(.771,48),k.matrix(0,middle,.223,1,1,1),0xc3d7ec,k.skyline)
+    k.add(new T.CircleGeometry(.768,48),k.matrix(0,middle,.234,1,1,1),0xffffff,k.rain)
+    for(const r of [.812,.745,.253])k.ring(0,middle,.25,r,.025,brass,gold,null,tau,44)
     for(let j=0;j<20;j++){
       const a=tau*j/20
-      k.rod([.416*sin(a),middle+.416*cos(a),.353],[1.211*sin(a),middle+1.211*cos(a),.353],.021,brass,gold)
+      k.rod([.253*sin(a),middle+.253*cos(a),.254],[.745*sin(a),middle+.745*cos(a),.254],.013,brass,gold)
     }
+    for(const side of sides)k.at(side*.944,0,.13,0,()=>candle(k,0,1.097,0))
     k.pool(.005,middle,.635,4.628,0x8bcaff,4.7)
   })
 }
@@ -347,18 +381,18 @@ function suitcase(k){
   for(let j=0;j<4;j++)box(.133,.41+.017*j,.237,.124,.006,.007,brown,k.matte,[0,0,.217])
 }
 
-function wingchair(k){
+function wingchair(k,cool){
   const {box,cyl,ball,wood,textile,gold}=k
   for(const s of sides){
     for(const q of sides)cyl(.412*s,.197,.398*q,.051,.394,brown,wood,8,.078)
-    ball(.483*s,.637,0,.134,.221,.6,0x984232,textile,12)
-    box(.467*s,.534,0,.192,.417,.976,0x702c25,textile)
-    ball(.485*s,1.077,-.349,.108,.489,.188,0x8d3a2a,textile,10,[-.13,0,0])
+    ball(.483*s,.637,0,.134,.221,.6,cool?0x256065:0x984232,textile,12)
+    box(.467*s,.534,0,.192,.417,.976,cool?0x1b494d:0x702c25,textile)
+    ball(.485*s,1.077,-.349,.108,.489,.188,cool?0x26565c:0x8d3a2a,textile,10,[-.13,0,0])
     for(let j=0;j<6;j++)ball(.476*s,.767,.383-j*.143,.017,.017,.017,brass,gold,6)
   }
-  box(0,.377,0,1.102,.237,.951,0x592126,textile)
-  ball(0,.557,.077,.512,.159,.558,0xb3563d,textile,16)
-  ball(0,1.017,-.408,.579,.601,.184,0x903022,textile,16,[-.16,0,0])
+  box(0,.377,0,1.102,.237,.951,cool?0x163035:0x592126,textile)
+  ball(0,.557,.077,.512,.159,.558,cool?0x347077:0xb3563d,textile,16)
+  ball(0,1.017,-.408,.579,.601,.184,cool?0x275858:0x903022,textile,16,[-.16,0,0])
   for(let j=-1;j<=1;j++)for(let m=0;m<3;m++)ball(j*.218,.902+m*.183,-.251-.022*m,.028,.028,.028,brass,gold,6)
 }
 
@@ -388,7 +422,7 @@ function props(k,root,scene){
     obj.add(...root.children.slice())
     return obj
   }
-  const luggage=model(()=>suitcase(k)),chair=model(()=>wingchair(k)),woman=model(()=>apparition(k))
+  const luggage=model(()=>suitcase(k)),chairs=[false,true].map(cool=>model(()=>wingchair(k,cool))),woman=model(()=>apparition(k))
   const hands=model(()=>{
     k.box(0,.246,0,.049,.519,.032,0x1e0b09,k.matte)
     k.ball(0,.492,0,.047,.075,.023,0x1e0b09,k.matte,8)
@@ -397,7 +431,8 @@ function props(k,root,scene){
   const shadow=model(()=>k.shade(0,0,1,1,.015))
   const note=model(()=>k.plane(0,0,0,2.45,1.61,0xffffff,k.message,null,1,1,8,6))
   const palms=model(()=>k.plane(0,0,0,4.418,2.24,0xffffff,k.palms))
-  return suitePositions.map(([x,z,s],index)=>{
+  const doors=suiteDoors(k,model,scene),telephone=wallTelephone(k,model,scene)
+  const rooms=suitePositions.map(([x,z,s],index)=>{
     const group=new T.Group()
     group.position.set(x,0,z);group.rotation.y=s===1?0:PI
     scene.add(group)
@@ -406,7 +441,7 @@ function props(k,root,scene){
       g.position.set(x,y,z);group.add(g)
       return g
     }
-    const bag=place(luggage,1.74,0,-2.82),seat=place(chair,-2.46,0,-2.61)
+    const bag=place(luggage,1.74,0,-2.82),seat=place(chairs[index%2],-2.46,0,-2.61)
     const bagShadow=place(shadow,1.74,0,-2.82),seatShadow=place(shadow,-2.46,0,-2.61)
     seatShadow.scale.set(2.31,1,1.992)
     const figure=place(woman,0,0,-3.23),message=place(note,4.584,2.186,-3.947)
@@ -424,7 +459,9 @@ function props(k,root,scene){
     const minute=place(hands,-4.342,2.172,-3.686),hour=place(hands,-4.342,2.172,-3.639)
     hour.scale.y=.676
     seat.rotation.order='YXZ'
-    return (t,code,fixed,amount)=>{
+    return (t,code,fixed,amount,visible)=>{
+      group.visible=visible
+      if(!visible)return
       const floating=code===1,upside=code===4,reverse=code===3
       const repair=amount*amount*(3-2*amount),lift=floating?1-repair:0,turn=upside?1-repair:0
       bagShadow.scale.set(2.017-.476*lift,1,1.138-.371*lift)
@@ -448,6 +485,7 @@ function props(k,root,scene){
       message.children[0].material.opacity=prints.children[0].material.opacity=1-repair
     }
   })
+  return {rooms,doors,telephone}
 }
 
 // The preview can request the floor immediately. During play the lobby
@@ -478,24 +516,26 @@ export function* prepareSuites(scene){
   }
   const effects=props(k,root,scene)
   yield
+  function finishArea(mask){
+    const first=root.children.length
+    k.finish()
+    for(let j=first;j<root.children.length;j++)root.children[j].userData.area=mask
+  }
   yield* corridor(k)
   for(const [x,z,s] of suitePositions)k.at(x,0,z,s===1?0:PI,()=>roomLights(k,s))
   yield
-  k.finish()
+  finishArea(hallMask)
   yield
   for(const [i,[x,z,s]] of suitePositions.entries()){
     k.at(x,0,z,s===1?0:PI,()=>room(k,i,s,k.views[i%2]))
     yield
-    k.finish()
+    finishArea(1<<i)
     yield
   }
-  for(const s of sides){
-    k.plane(0,1.66,40-s*23,124,22,0xffffff,k.skyline,[0,s===1?0:PI,0],2.72,1)
-    k.plane(0,1.66,40-s*43,184,64,0x566b7f,k.skyline,[0,s===1?0:PI,0],1.4,1)
-  }
-  k.finish()
+  cityBlocks(k)
+  finishArea(roomMask)
   yield
-  yield* combineRooms(root)
+  const showAreas=yield* combineRooms(root)
   const reflections=polish(k,root)
   yield
   const halo=root.children.find(m=>m.geometry.getAttribute('haloSize'))?.material
@@ -507,14 +547,24 @@ export function* prepareSuites(scene){
   scene.background=new T.Color(0x25384c)
   const night=new T.Color(0x081522),day=new T.Color(0x382c30),warm=new T.Color(0xffead6),cold=new T.Color(0x87b7e5)
   const sun=new T.Color(0xffdbaf)
-  function update(t,dark=0,flicker=0,performance=false,dawn=0,signs=[],bolt,state){
-    const live=(1-.938*dark)*(1-.945*flicker)
+  function update(t,dark=0,flicker=0,performance=false,dawn=0,signs=[],bolt,state,reduced=false){
+    const areas=effects.doors(t,state)
+    showAreas(areas)
+    effects.telephone(t,state,reduced)
+    const backup=state?.storm===false?30:state?.backup??30
+    const ramp=T.MathUtils.smoothstep(backup,0,12)
+    const miss=reduced?0:Math.max(0,sin(t*2.3)+.28*sin(t*5.8)-.86)*(.23+.77*(1-ramp))
+    if(state?.power===0)dark=1
+    else if(state?.power===1)dark=dark*.63+(1-dark*.63)*(1-ramp)
+    const live=(state?.power===0?0:1-dark)*(1-.945*flicker)*(1-miss)
+    k.candlelight.opacity=.36+dark*.39+(reduced?0:.039*sin(17*t)+.027*sin(11*t))
+    k.flame.color.setScalar(reduced?1:1.03+.082*sin(t*18))
     const beat=t%16.7
     const strike=bolt??(beat>12.42&&beat<13.12?13.12-beat:0)
     const flash=!performance&&strike>0?Math.max(0,sin((.7-strike)*26))*strike*1.18:0
-    ambient.intensity=.129+.839*live+dawn*.47+flash*.27
+    ambient.intensity=.085+.89*live+dawn*.47+flash*.27
     ambient.color.copy(warm).lerp(cold,dark)
-    rim.intensity=.169+.276*live+flash*1.18+dawn*.44
+    rim.intensity=.131+.31*live+flash*1.18+dawn*.44
     rim.color.setHex(0xc8dcff).lerp(sun,dawn)
     scene.fog.color.copy(day).lerp(night,dark).lerp(sun,dawn*.26)
     scene.fog.density=.036+.023*dark
@@ -523,13 +573,14 @@ export function* prepareSuites(scene){
     k.glow.opacity=live*.49
     if(halo)halo.opacity=live
     k.skyline.color.setRGB(.853,.957,1.028).lerp(sun,dawn).multiplyScalar(.988-.294*dark+flash*2.37+dawn*1.24)
+    k.facades.color.copy(k.skyline.color)
     k.rain.map.offset.set(-t*.157%1,t*1.003%1)
     k.rain.opacity=Math.max(0,.679-.354*dark-.48*dawn)
     k.drops.opacity=.794-.39*dawn
     for(let i=0;i<6;i++){
       let amount=0
-      if(state)for(const p of state.panels)if(p?.n===i)amount=Math.max(amount,p.repair||0)
-      effects[i](t,signs?.[i]||0,state?.observed[i],amount)
+      for(const p of state?.panels||[])if(p?.n===i)amount=Math.max(amount,p.repair||0)
+      effects.rooms[i](t,signs?.[i]||0,state?.observed?.[i],amount,!!(areas&1<<i))
     }
   }
   update(0)
@@ -544,13 +595,37 @@ function* combineRooms(root){
     if(!byMaterial.has(mesh.material))byMaterial.set(mesh.material,[])
     byMaterial.get(mesh.material).push(mesh)
   }
+  const ranges=[]
   for(const batch of byMaterial.values()){
-    if(batch.length===1)continue
     const [first,...others]=batch
+    let offset=0
+    const sections=batch.map(mesh=>{
+      const start=offset
+      offset+=mesh.geometry.index.count
+      return {start,end:offset,area:mesh.userData.area}
+    })
+    ranges.push({mesh:first,sections})
+    if(batch.length===1)continue
     const large=batch.some(m=>m.geometry.index.count>12000)
     first.geometry=mergeGeometries(batch.map(m=>m.geometry))
     root.remove(...others)
     if(large)yield
+  }
+  // Keep one draw per material. Only adjust its contiguous index range when
+  // a door moves or a player changes rooms, including split-screen views.
+  let previous=-1
+  return mask=>{
+    if(previous===mask)return
+    previous=mask
+    for(const {mesh,sections} of ranges){
+      let start=Infinity,end=0
+      for(const part of sections)if(part.area&mask){
+        start=Math.min(start,part.start)
+        end=part.end
+      }
+      mesh.visible=end>0
+      if(mesh.visible)mesh.geometry.setDrawRange(start,end-start)
+    }
   }
 }
 

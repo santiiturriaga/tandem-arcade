@@ -1045,8 +1045,9 @@ function contact(root){
   obj.position.set(0,14,23)
   root.add(obj)
 }
-export function createActor(index){
+export function createActor(index,plain=false){
   const d=sitter(index)
+  if(plain)d.hat=false
   const root=new T.Group()
   const rig=group(root)
   rig.scale.set(.001,.001*d.height,.001)

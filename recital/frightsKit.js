@@ -6,7 +6,7 @@ const brass=0xca9961,wood=0x643536,ebony=0x271b21
 
 // One short, impossible stretch of the hotel. The timberwork, doors and
 // fluorescent tubes are separate batches so they can move or lose power.
-export function passage(scene,camera){
+export function passage(scene){
   const stock=new T.Group()
   const {rnd,box,plane,ball,rod,ring,halo,shade,finish,at,phong,unlit,gold,wood:oak}=atelier(stock,1882)
   function batch(parent=scene){
@@ -135,15 +135,5 @@ export function passage(scene,camera){
     color:0xe3d3bf,size:.006,transparent:true,opacity:.37,depthWrite:false,blending:T.AdditiveBlending
   }))
   scene.add(dust)
-  const glass=surface(512,288,(c,w,h)=>{
-    c.translate(w/2,h/2);c.scale(w/2,h/2)
-    radial(c,0,0,1.44,[[0,'#05040a00'],[.4,'#05040a04'],[.72,'#06030b58'],[1,'#010207f5']])
-  })
-  const lens=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({
-    map:glass,transparent:true,depthWrite:false,depthTest:false,fog:false
-  }))
-  lens.renderOrder=8
-  lens.position.z=-.05
-  camera.add(lens)
-  return {door,leaf,lamps,sky,dust,lens}
+  return {door,leaf,lamps,sky,dust}
 }

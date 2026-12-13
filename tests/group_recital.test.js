@@ -17,8 +17,8 @@ for(const size of [3,4,5,6,7,8])for(const trust of [0,1]){
 }
 
 test('The Hotel • light stays in its room and two pairs can repair separate rooms together',t=>{
-  const {s,entrance,interviews,basement,walk,step,wait,until,use,selectSign}=keys(t,7,'online',4)
-  entrance();interviews();basement(1)
+  const {s,beginRounds,walk,step,wait,until,use,selectSign}=keys(t,7,'online',4)
+  beginRounds(1)
   const [a,b]=s.check,score=s.score
   walk(suites[a],suites[b],suites[b],suites[a])
   step(use[0],use[1]);wait(32)
@@ -39,10 +39,10 @@ test('The Hotel • light stays in its room and two pairs can repair separate ro
 
 for(const size of [2,3,4,5,6,7,8]){
   test('The Hotel • '+size+' players share a wardrobe and the last one can draw the visitor away',t=>{
-    const {s,all,entrance,interviews,basement,walk,step,tap,until,use}=keys(t,9,size===2?'local':'online',size)
-    entrance();interviews();basement(1)
+    const {s,all,beginRounds,walk,step,tap,until,use}=keys(t,9,size===2?'local':'online',size)
+    beginRounds(1)
     walk(...all(upperClosets[2]))
-    until(()=>s.ghost.mode==='search')
+    until(()=>s.ghost.mode==='search'&&s.danger>0,undefined,100)
     const scares=s.scareNo
     step(...use);step()
     assert.ok(s.p.every(p=>p.hidden))
@@ -52,7 +52,7 @@ for(const size of [2,3,4,5,6,7,8]){
     tap(size-1)
     assert.ok(s.p.slice(0,-1).every(p=>p.hidden))
     assert.ok(!s.p.at(-1).hidden)
-    until(()=>s.ghost.mode==='search')
+    until(()=>s.ghost.mode==='search'&&s.danger>0,undefined,100)
     assert.equal(s.ghost.target,size-1)
     assert.equal(s.end,null)
   })

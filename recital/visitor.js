@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { Batch, front, group, random, sample } from '../mystery/world/castKit.js'
 import { makeFace } from './face.js'
+import { vestments } from './hauntingMasks.js'
+import { radial, surface } from '../mystery/world/noirKit.js'
 
 const { sin, cos, PI, max } = Math
 const sides = [-1, 1]
@@ -142,8 +144,25 @@ export function createVisitor() {
     b.mesh(joint, mat)
     return joint
   }
-  piece(spine, 0, 0, 0, jacket)
-  const jaw = makeFace(head), limbs = []
+  const coat = piece(spine, 0, 0, 0, jacket)
+  const pianist = group(head), jaw = makeFace(pianist), limbs = []
+  const masks = vestments(head,spine)
+  // Knock back the white of the pianist's eyes, keeping only the tiny wet
+  // highlights bright. His stare should read from a dark doorway.
+  const eyes = pianist.children[0].geometry.attributes
+  for(let i=0;i<eyes.position.count;i++){
+    const l=Math.abs(eyes.position.getX(i)), y=eyes.position.getY(i)
+    const r=Math.hypot(l-29.7,y-.34), gain=r>6?.082:r>3?.29:1
+    eyes.color.setXYZ(i,eyes.color.getX(i)*gain,eyes.color.getY(i)*gain,eyes.color.getZ(i)*gain)
+  }
+  const shade = new T.MeshBasicMaterial({
+    map:surface(64,64,c=>radial(c,32,32,32,[[0,'#030307ee'],[.38,'#030307b4'],[1,'#03030700']])),
+    transparent:true,depthWrite:false,opacity:.85
+  })
+  const shadow = new T.Mesh(new T.PlaneGeometry(1.14,.81),shade)
+  root.add(shadow)
+  shadow.rotation.x=-PI/2
+  shadow.position.set(0,.028,.03)
   for (const s of sides) {
     const tail = piece(spine, 0, 35, -12, b => {
       const fringe = Array.from({length: 23}, () => rand() ** 2 * 86)
@@ -182,28 +201,40 @@ export function createVisitor() {
     const wrist = piece(elbow, 0, -384, 0, b => hand(b, s))
     limbs.push({s, tail, thigh, shin, shoe, shoulder, elbow, wrist})
   }
-  function animate(t, attack = 0, pace = 0) {
-    const step = t * 5.8, walk = pace * (1 - .7 * attack)
-    const sway = sin(step), breath = sin(2.5 * t), lean = .21 + .31 * attack + .04 * walk
-    const twitch = sin(t * 22) * sin(t * 3.3) ** 12
-    const y = 1020 - 67 * attack - walk * (17 + 26 * sway ** 2)
-    spine.position.set(21 * walk * cos(step), y + 4 * breath, 0)
-    spine.rotation.set(lean + .016 * breath, -.082 * walk * sway, -.052 * walk * cos(step))
+  function animate(t, attack = 0, pace = 0, kind = 0, reduced = false) {
+    const step = t * 5.8, walk = pace * (1 - .38 * attack)
+    const sway = sin(step), breath = sin(2.5 * t), claw = kind===2
+    const bent = kind===4, lean = (claw?.56:bent?.73:.18) + .24 * attack + .04 * walk
+    const twitch = reduced?0:sin(t * 22) * sin(t * 3.3) ** 12
+    const y = 1002 - 67 * attack - (claw?126:bent?212:0) - walk * (31 + 23 * sway ** 2)
+    const list = (claw?.11:bent?-.21:.023)*cos(1.08*t)
+    const weight = 28 * walk * cos(step) + 11*sin(1.3*t)
+    spine.position.set(weight, y + 4 * breath, 0)
+    spine.rotation.set(lean + .016 * breath, -.082 * walk * sway, list-.052 * walk * cos(step))
     head.rotation.set(-lean + .075 * (1 - attack) + .039 * twitch,
-      .074 * sin(t * 1.8) + .074 * walk * sway, -.22 + .142 * sin(t * 1.4) + .31 * attack + .068 * twitch, 'YXZ')
-    jaw(.015 + .04 * (.5 + .5 * breath) + attack * (.93 + .02 * sin(24 * t)))
+      .074 * sin(t * 1.8) + .074 * walk * sway, -.14 + .093 * sin(t * 1.4) + .12 * attack + .068 * twitch, 'YXZ')
+    pianist.visible=coat.visible=kind===0
+    if(pianist.visible)jaw(.015 + .04 * (.5 + .5 * breath) + attack * (.93 + .02 * sin(24 * t)))
+    masks(kind,t,.03+.028*breath+.94*attack,lean)
     for (const {s, tail, thigh, shin, shoe, shoulder, elbow, wrist} of limbs) {
       const stride = s * sway * walk, lift = max(0, s * cos(step)) * walk
-      const bend = .17 + .64 * lift + .54 * attack
-      thigh.position.y = y
-      thigh.rotation.set(-.51 * stride - bend * .54 + .095 * s, .055 * s, s * (.045 + .13 * attack))
+      // Solve each knee from its ankle target. The supporting heel stays
+      // on the carpet as the torso stoops, even in the lowest posture.
+      const reach = 240*stride+s*(claw?161:74), dy=y-92-118*lift
+      const spread = s*(claw?137:bent?104:41)-weight
+      const height = Math.hypot(dy,spread)
+      const bend = Math.acos(T.MathUtils.clamp((height**2+reach**2-467**2-461**2)/(2*467*461),-1,1))
+      thigh.position.set(s*79+weight,y,0)
+      thigh.rotation.set(-Math.atan2(reach,height)-Math.atan2(461*sin(bend),467+461*cos(bend)),
+        0,Math.atan2(spread,dy),'ZXY')
       shin.rotation.x = bend
-      shoe.rotation.x = -thigh.rotation.x - bend + .27 * lift
+      shoe.rotation.set(-thigh.rotation.x-bend+.18*lift,.089*s,-thigh.rotation.z,'XZY')
       tail.rotation.x = -lean + .14 * stride + .09 * sin(t * 3.4 + s)
-      shoulder.rotation.set(-lean - .14 + .47 * stride - 1.39 * attack + .12 * s,
-        -.06 * s, s * (.24 + .08 * breath + .29 * attack))
-      elbow.rotation.set(-.46 - .2 * stride - .45 * attack - .19 * s, s * -.14, -s * (.17 + .73 * attack))
-      wrist.rotation.set(.48 - .41 * attack + .19 * sin(t * 4.3 + s) + .07 * twitch, s * (.6 - .48 * attack), s * .14)
+      const raise=claw?.76+.25*s:bent?.31-.27*s:.13
+      shoulder.rotation.set(-lean-raise+.47*stride-(claw?.63:1.29)*attack+.12*s,
+        -.06*s,s*((claw?.93:.22)+.074*breath+.18*attack))
+      elbow.rotation.set(-.43-.2*stride-.34*attack-.169*s,s*-.14,-s*((claw?.76:.17)+.49*attack))
+      wrist.rotation.set(.48-.41*attack+.19*sin(t*4.3+s)+.07*twitch,s*(.6-.48*attack),s*.14)
       const flex = wrist.children[0].morphTargetInfluences
       for (let j = 0; j < 4; j++) {
         const key = .5 + .5 * sin(8 * t + 1.57 * j + s * 2.2)
