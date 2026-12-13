@@ -184,7 +184,7 @@ export function buildRelease(k,make,lamps){
       mix(.323,.405,grip)+liftOff+.013*progress+.154*down-.47*move+.54*away)
     tool.rotation.set(.035*grip-.46*move,-1.04*move,angle-.36*down+move*(1.43+.33*lever),'YXZ')
     hand.visible=grip>0&&away<1
-    tool.visible=away<1
+    tool.visible=!s.tour&&away<1
     hand.position.set(0,-.239,.012).applyQuaternion(tool.quaternion).add(tool.position)
     hand.position.z+=.21*(1-grip)
     hand.position.y-=.39*(1-grip)

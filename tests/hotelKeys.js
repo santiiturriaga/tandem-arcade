@@ -3,6 +3,7 @@ import {bindInputs,unpack} from '../lib/input.js'
 import {create,update,nearby,waypoint,walkable,desks,stations} from '../recital/game.js'
 import {lifts,suites,level,roundTargets,threshold,service,timeName} from '../recital/hotel.js'
 import {conversation,notebook,outcome} from '../recital/files.js'
+import {rideTimes} from '../recital/carRide.js'
 
 const dt=1/120
 // One physical keyboard for split screen, one per seat online. Every step
@@ -135,13 +136,24 @@ export function keys(t,seed,mode,size=2){
     walk(...all(lifts[0]));tap(last)
     assert.equal(s.view,'lift')
     const v=s.lift
-    until(()=>s.clock>=17.99)
+    // Stop on the last tick before each transition, then cross it once.
+    const before=time=>until(()=>s.clock+dt>=time)
+    before(rideTimes.storm)
+    assert.ok(!s.storm&&!s.dark&&s.power)
+    const id=s.eventId
+    step()
     assert.ok(s.storm&&!s.dark&&s.power)
-    assert.ok(s.soundEvents.some(e=>e.kind==='thunder'))
-    until(()=>s.clock>=18)
+    assert.ok(s.soundEvents.some(e=>e.id>id&&e.kind==='thunder'))
+    before(rideTimes.outage)
+    assert.ok(s.storm&&!s.dark&&s.power)
+    step()
     assert.ok(s.dark&&!s.power)
     assert.equal(v.phase,'ride')
-    until(()=>v.phase==='tool'&&v.age>.2)
+    before(rideTimes.tool)
+    assert.equal(v.phase,'ride')
+    step()
+    assert.equal(v.phase,'tool')
+    until(()=>v.age>.2)
     tap(last)
     assert.equal(v.phase,'bolts')
     until(()=>v.bolts===1,()=>step(use[0]),2)

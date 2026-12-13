@@ -11,7 +11,7 @@ export const stops=[
   ['dining','Dining Room','West wing',-9.1,5,-1.57,.04,'Follow the aisle to the tall windows at the far end.'],
   ['windows','West Windows','Manhattan',-21.3,5,-1.57,.13,'Step up to the glass for a better look at the street.'],
   ['piano','Palm Ballroom','Ground floor',-1.9,-3.4,.43,.035,'Walk around the piano and look back toward reception.'],
-  ['lift','Passenger Lift','Inside the car',0,0,0,0,'Drag to look around on the way up.','lift'],
+  ['lift','Passenger Lift','Lobby express',0,0,0,0,'Watch the skyline on the way up. Drag to look around.','lift'],
   ['east','East Passage','Fifth floor',14.45,165.21,-1.57,.02,'Follow the runner or turn around the corner to explore the long hallway.'],
   ['stairs','Grand Stair','Third floor',1.02,277.2,0,.095,'Walk up the right side, turn left on the landing and follow the stairs back.'],
   ['candles','Candlelight','West gallery',-2.5,157.525,-1.571,.015,'Try the flashlight or bring the house lights back up.'],

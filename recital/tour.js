@@ -1,3 +1,5 @@
+import {previewLift} from './rideMotion.js'
+
 // These are camera locations only. This entry never starts a night, a
 // multiplayer session, the sound engine, story updates or progress tracking.
 const stops=[
@@ -10,7 +12,7 @@ const stops=[
   ['lift','Passenger Lift','Inside the car',0,0,0,0,'lift'],
   ['stairs','Grand Stair','Fifth floor',0,157.2,0,.048],
   ['baths','The Baths','Third floor',.22,449.33,-.095,.043]
-].map(([id,name,area,x,z,yaw,pitch,view='walk'])=>({id,name,area,x,z,yaw,pitch,view,src:'./tour/'+id+'.webp'}))
+].map(([id,name,area,x,z,yaw,pitch,view='walk'])=>({id,name,area,x,z,yaw,pitch,view,src:'./tour/'+id+'.webp'+(id==='lift'?'?v=storm':'')}))
 const $=s=>document.querySelector(s),canvas=$('canvas'),folio=$('#folio'),live=$('#live')
 const enter=$('#enter'),lamp=$('#torch'),lights=$('#lights'),use=$('#use'),hint=$('#hint')
 const touch=matchMedia('(pointer:coarse)').matches
@@ -37,7 +39,7 @@ function select(n,link=true){
   $('#floor').textContent=q.area
   $('#count').textContent=pad(index+1)+' / '+pad(stops.length)
   $('#notice').textContent=''
-  enter.textContent=q.view==='intro'?'Watch arrival':q.view==='lift'?'Look around':'Walk here'
+  enter.textContent=q.view==='intro'?'Watch arrival':q.view==='lift'?'Ride the lift':'Walk here'
   list.forEach((button,j)=>j===index?button.setAttribute('aria-current','true'):button.removeAttribute('aria-current'))
   list[index].scrollIntoView({block:'nearest',inline:'center'})
 }
@@ -56,7 +58,7 @@ function light(){
 function reset(){
   const {x,z,yaw,pitch,view}=entry
   state=api.create(1938,true)
-  Object.assign(state,{tour:true,view,stage:0,entered:true,checked:true,t:10.5,clock:view==='intro'?0:2,check:[]})
+  Object.assign(state,{tour:true,view,stage:0,entered:true,checked:true,t:10.5,clock:0,check:[]})
   state.signs.fill(0)
   person=state.p[0]
   Object.assign(person,{x,z,yaw,pitch,arrival:0})
@@ -65,8 +67,8 @@ function reset(){
   drag=null
   use.hidden=true
   lamp.hidden=lights.hidden=$('#pad').hidden=view!=='walk'
-  $('#reset').textContent=view==='intro'?'Replay':'Reset view'
-  hint.textContent=view==='intro'?'Arrival film  ·  Back to photos at any time':view==='lift'?'Drag to look around':touch?'Drag to look around  ·  Use the arrows to walk':'WASD to walk   ·   Drag or use arrows to look   ·   F for flashlight   ·   Esc for photos'
+  $('#reset').textContent=view==='walk'?'Reset view':'Replay'
+  hint.textContent=view==='intro'?'Arrival film  ·  Back to photos at any time':view==='lift'?'Watch the skyline  ·  Drag to look around  ·  R to replay':touch?'Drag to look around  ·  Use the arrows to walk':'WASD to walk   ·   Drag or use arrows to look   ·   F for flashlight   ·   Esc for photos'
   hint.style.opacity=1
   light()
   canvas.focus({preventScroll:true})
@@ -94,6 +96,7 @@ function run(now){
     if(state.clock>=27.9){hint.textContent='End of arrival  ·  Choose Replay or Photos';hint.style.opacity=1}
   }else{
     turn(dt*1.63*(press('ArrowRight')+press('KeyE')-press('ArrowLeft')-press('KeyQ')),dt*(press('ArrowUp')-press('ArrowDown')))
+    if(state.view==='lift')previewLift(state,dt)
     if(state.view==='walk'){
       api.move(person,{x:press('KeyD')-press('KeyA'),y:press('KeyS')-press('KeyW')},dt,state)
       api.tickFittings(state,dt)

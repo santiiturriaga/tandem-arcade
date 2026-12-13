@@ -1,3 +1,4 @@
+import {rideTimes} from '../recital/carRide.js'
 import {makeKeeper} from '../recital/keeper.js'
 import {buildLanding,createLift} from '../recital/liftWorld.js'
 import {landingHeight} from '../recital/liftLayout.js'
@@ -284,7 +285,10 @@ export function createScene(_T,renderer,initial){
         gear.pose(tool,initial.p[0],0,16/9,false,0,0,true)
         renderer.render(gear.scene,gear.camera)
       }
-      lift.update({...initial,clock:0},reduced);renderer.render(lift.scene,lift.camera)
+      for(const clock of [0,rideTimes.outage]){
+        lift.update({...initial,clock},reduced)
+        renderer.render(lift.scene,lift.camera)
+      }
       frights.warm(renderer)
     }finally{
       if(!disposed)renderer.setRenderTarget(prior)

@@ -1,15 +1,17 @@
 import * as T from 'three'
 import {atelier,PI,sides,path,surface,noise,oval,radial} from '../mystery/world/noirKit.js'
-import {manhattan} from './lobbySky.js'
+import {buildLiftCity} from './liftCity.js'
+import {buildLiftFoyer} from './liftFoyer.js'
+import {liftStorm} from './liftStorm.js'
+import {rideCamera,rideMotion,ease} from './rideMotion.js'
 import {buildRelease} from './liftRelease.js'
-import {outageTime} from './carRide.js'
+import {rideTimes} from './carRide.js'
 import {assembly,buildLanding} from './landingWorld.js'
 export {buildLanding} from './landingWorld.js'
 
 const half=PI/2,front=[half,0,0]
-const {sin,exp}=Math
+const {sin}=Math
 const gilt=0xf6c57c,pale=0xffdb8a,bronze=0x9c673e,walnut=0x773a23,ebony=0x261516,ink=0x401923
-const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 const angle=n=>1.277-n*2.554/6
 const frontZ=8.43
 
@@ -69,7 +71,12 @@ function doorMap(k){
 function doorLeaf(k,s,inlay){
   const {box,plane,wood,gold,rod,ball}=k
   box(s*.454,1.149,0,.9,2.298,.065,ebony,wood)
+  // The boarding shot looks at the street side of the same two leaves.
   plane(s*.454,1.152,.035,.803,2.163,0xffffff,inlay)
+  plane(s*.454,1.152,-.035,.803,2.163,0xffffff,inlay,[0,PI,0])
+  for(const x of [.025,.05,.853,.881])box(x*s,1.149,-.04,.016,2.284,.017,gilt,gold)
+  for(const y of [.067,2.248])box(s*.454,y,-.04,.85,.025,.018,gilt,gold)
+  if(s<0)box(0,1.148,-.036,.024,2.296,.012,ebony,wood)
   for(const x of [.025,.051,.853,.882])box(x*s,1.149,.04,.016,2.287,.04,gilt,gold)
   for(const y of [.068,2.248])box(s*.454,y,.048,.851,.032,.053,gilt,gold)
   for(const v of sides){
@@ -146,13 +153,9 @@ function cabin(k,lights,face,emergency){
   ring(0,2.447,.298,.581,.012,pale,gold,null,PI,52)
   for(const [r,z,col] of [[.082,.345,bronze],[.066,.364,gilt],[.037,.381,ebony]])cyl(0,2.447,z,r,.03,col,gold,24,r,front)
 }
-function stormWindow(k,sky){
-  const {plane,box,gold}=k
+function windowFrame(k){
+  const {box,gold}=k
   k.at(-1.566,0,1.565,half,()=>{
-    plane(0,1.704,-.021,2.394,1.91,0xe1f5ff,sky.pane)
-    plane(0,1.704,-.016,2.394,1.91,0xffffff,sky.lightning)
-    plane(0,1.704,-.012,2.394,1.91,0xffffff,sky.rain,null,1.43,1.06)
-    plane(0,1.704,-.006,2.394,1.91,0xffffff,sky.drops)
     for(const s of sides){
       box(1.037*s,1.677,.019,.044,1.79,.044,ink,gold)
       box(0,1.69+s*.78,.041,2.14,.014,.03,bronze,gold)
@@ -164,68 +167,18 @@ function stormWindow(k,sky){
   })
 }
 
-function windowWeather(k,sky){
-  sky.lightning=k.unlit(surface(768,768,c=>{
-    function fork(x,y,slope,steps,depth){
-      const points=[[x,y]]
-      for(let i=0;i<steps;i++){
-        x+=slope+16*(k.rnd()-.5)
-        y+=2+k.rnd()*7
-        points.push([x,y])
-        if(depth&&k.rnd()<.08)fork(x,y,slope+6*(k.rnd()-.5),steps*.34,depth-1)
-      }
-      c.shadowColor='#90caff';c.shadowBlur=9
-      path(c,points,null,depth?'#eefaff':'#b4deff',.41+depth*.72)
-    }
-    fork(478,0,-1.2,70,2)
-  }),{transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false})
-
-  const daylight={value:1},flash=sky.flash
-  sky.pane.map.repeat.set(.351,.526)
-  sky.pane.map.offset.x=.202
-  // The lift window is planar. Reuse the skyline atlas in a narrower crop
-  // than the lobby sphere, retaining the same silhouette across the storm.
-  sky.pane.onBeforeCompile=shader=>{
-    shader.uniforms.daylight=daylight
-    shader.uniforms.strike=flash
-    shader.fragmentShader='uniform float daylight,strike;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
-      vec3 city=texture2D(map,vMapUv).rgb;
-      float skyMask=smoothstep(.045,.164,city.b)*smoothstep(.24,.36,vMapUv.y);
-      float haze=smoothstep(.004,.093,city.b);
-      float glint=smoothstep(.24,.7,city.r);
-      vec3 sunset=mix(vec3(.073,.071,.091),vec3(.43,.312,.204),haze)+city*.54;
-      vec3 blue=mix(vec3(1.07,.685,.362),vec3(.28,.639,.975),smoothstep(.34,.721,vMapUv.y));
-      vec2 d=(vMapUv-vec2(.393,.582))*vec2(1.22,1.);
-      float r=length(d);
-      vec3 sun=vec3(1.,.628,.208)*(.41*exp(-r*10.)+1.8*exp(-r*59.)+2.*(1.-smoothstep(.018,.021,r)));
-      vec3 day=mix(sunset,blue+city*.31+sun,skyMask*(1.-glint))+.18*sun;
-      diffuseColor.rgb*=mix(city*.78,day,daylight)+strike*(vec3(.29,.47,.75)*skyMask+city*.61);
-    `)
-  }
-  return (t,storm,lift,strike)=>{
-    daylight.value=(1-storm)**2
-    flash.value=strike
-    sky.lightning.opacity=strike
-    sky.rain.map.offset.set(-.078*t,.38*t+.027*t*Math.min(12,t))
-    sky.rain.opacity=.94*ease((storm-.24)/.76)
-    sky.drops.opacity=.75*ease((storm-.21)/.73)
-    sky.pane.map.offset.y=.18+.024*lift
-  }
-}
-
 export function createLift(landing=buildLanding(new T.Scene())){
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,16/9,.026,37)
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,16/9,.026,230)
   scene.background=new T.Color(0x101c29)
   scene.fog=new T.FogExp2(0x122230,.041)
   const car=new T.Group(),batch=new T.Group(),k=atelier(batch,1938)
   scene.add(car);car.position.z=frontZ
   const make=fn=>assembly(k,batch,car,fn)
   const lamps=k.unlit(),red=k.unlit(),dial=k.unlit(dialMap(k)),panel=k.phong(doorMap(k),52,0x6e4e2e)
-  const sky=manhattan(k)
-  // Keep the painted river and towers aligned as daylight leaves the glass.
-  const weather=windowWeather(k,sky)
+  const city=buildLiftCity(car),weather=liftStorm(car)
+  const foyer=buildLiftFoyer(car)
   const release=buildRelease(k,make,lamps)
-  make(()=>{cabin(k,lamps,dial,red);stormWindow(k,sky)})
+  make(()=>{cabin(k,lamps,dial,red);windowFrame(k)})
   const needle=make(()=>{
     k.face([[-.019,-.072],[-.014,.355],[-.036,.346],[0,.475],[.036,.346],[.014,.355],[.019,-.072]],.013,0x4c130e,k.gold,.003)
     k.box(0,.184,.016,.007,.393,.007,0xffdc89,k.gold)
@@ -238,6 +191,7 @@ export function createLift(landing=buildLanding(new T.Scene())){
     for(let i=-1;i<=1;i++){
       k.box(-1.551,3.43*i,1.542,.055,.177,2.38,ink)
       k.box(-1.546,3.43*i+.092,1.542,.053,.022,2.38,bronze,k.gold)
+      for(let n=-4;n<=4;n++)k.cyl(-1.514,3.43*i,1.542+n*.24,.017,.017,bronze,k.gold,7,.017,[0,0,half])
     }
   })
   const ambient=new T.HemisphereLight(0xffe7ce,0xc9978d,.61)
@@ -249,44 +203,35 @@ export function createLift(landing=buildLanding(new T.Scene())){
   const dark=new T.Color(0x927b99),warm=new T.Color(0xffe7da)
   const day=new T.Color(0xffe7bc),rain=new T.Color(0x96cfff)
   function update(s,reduced=false){
-    const t=s.clock,power=Number(t<outageTime&&s.power!==0)
-    const after=Math.max(0,t-outageTime),shake=reduced?0:exp(-4*after)*sin(32*after)
-    const emergency=ease((t-18.85)/.64)
-    const lift=4*Math.min(1,Math.max(0,(t-.35)/17.65))+.013*shake
-    const storm=ease((t-3.25)/12.72)
-    const strike=reduced?0:Math.max(0,.53-Math.abs(t-9.5)*3.1,.74-Math.abs(t-15.6)*4,1-Math.abs(t-17.8)*6)
-    const flicker=reduced?1:1-.64*ease((t-16.7)*8)*(1-ease((t-17.02)*6))
+    const t=s.clock,power=Number(t<rideTimes.outage&&s.power!==0)
+    const {opened,lift,storm,shake,emergency,strike,flash}=rideMotion(t,reduced)
     const {open,exit,pry}=release(s,reduced)
-    weather(t,storm,lift,strike)
+    const through=Math.max(opened,open)
+    const outside=t<rideTimes.start
+    foyer.visible=outside
+    // The lift passes the steel spandrel at each storey, then the view
+    // clears as the window reaches the top. Rain keeps falling at rest.
+    city.update(reduced?0:t,storm,lift,strike,t-rideTimes.outage)
+    weather(city.target,t,storm,strike,flash,power,reduced)
     sill.position.y=.333-3.43*(lift%1)
-    lamps.color.setScalar(.032+power*flicker)
-    dial.color.setScalar(.024+.976*power*flicker+.28*emergency)
-    red.color.setScalar(.041+emergency*1.67)
+    const warning=t-rideTimes.outage+1.94
+    const flicker=reduced?1:1-.49*ease(warning/.17)*(1-ease((warning-.2)/.35))
+    lamps.color.setScalar(.017+power*flicker)
+    dial.color.setScalar(.018+.982*power*flicker+.24*emergency)
+    red.color.setScalar(.034+emergency*1.67)
     ambient.color.copy(dark).lerp(warm,power)
-    ambient.intensity=(.084+(.83-.45*storm)*power*flicker+.24*emergency)*(1-open*.93)
-    lamp.intensity=power*(3.86-storm*1.07)*flicker
+    ambient.intensity=(.066+(.83-.61*storm)*power*flicker+.214*emergency)*(1-open*.93)
+    lamp.intensity=power*(3.86-1.51*storm)*flicker
     windowLight.color.copy(day).lerp(rain,storm)
-    windowLight.intensity=.54+power*(3.66-2.98*storm)+strike*6.42
+    windowLight.intensity=.27+power*(3.89-3.34*storm)+strike*7.1
     alarm.intensity=emergency*1.85
     service.position.x=.882-pry*.648
     service.intensity=emergency*(1.14+.03*sin(t*1.91))*(1-pry*.26)*(1-exit)
     needle.rotation.z=angle(lift)+shake*.073
-    doors[0].position.x=-.925*open;doors[1].position.x=.925*open
+    doors[0].position.x=-.925*through;doors[1].position.x=.925*through
     if(pry>0||open>0)landing.update(s,5,reduced,scene)
-
-    // One steady vantage for the ascent. Ease closer to the brasswork as the
-    // backup lamp comes up, then centre the seam before crossing the threshold.
-    const focus=ease((t-16.45)/4.1)
-    const idle=reduced?0:.004*sin(1.58*t)
-    const walk=reduced?0:sin(exit*PI)*sin(27*exit)
-    camera.position.set(-.13+.89*focus-.66*pry-.1*exit+idle,
-      1.623-.162*focus+.055*pry+.094*exit+.032*shake+.024*walk,
-      frontZ+2.838-1.285*focus+.354*pry-3.637*exit)
-    camera.lookAt(-1.36+2.217*focus-.832*pry-.025*exit,
-      1.791-.295*focus-.01*pry+.1*exit-.041*shake,frontZ+.25-7.5*exit)
-    camera.rotateZ(.014*shake)
-    camera.fov=59-13*focus+8*pry+12*exit
-    camera.updateProjectionMatrix()
+    const cameraClock=s.tour?Math.min(t,rideTimes.outage+.45):t
+    rideCamera(camera,frontZ,cameraClock,reduced,shake,pry,exit)
   }
   return {scene,camera,update}
 }
