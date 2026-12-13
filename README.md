@@ -1,5 +1,5 @@
 # Tandem Arcade
 
-[Play the arcade](https://santiiturriaga.github.io/tandem-arcade/) · [Explore Hotel Meridian](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/)
+[Play the arcade](https://santiiturriaga.github.io/tandem-arcade/) · [Explore Hotel 49](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/) · [If Earth Is Listening](https://santiiturriaga.github.io/tandem-arcade/earth/)
 
 This repository publishes the browser build. Development is maintained separately.
