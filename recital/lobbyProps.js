@@ -1,11 +1,12 @@
 import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {candle} from './lobbyDining.js'
-import {PI,tau,sides} from '../mystery/world/noirKit.js'
+import {PI,tau,sides,surface,oval,noise} from '../mystery/world/noirKit.js'
 
 const {sin,cos}=Math
 const flat=[-PI/2,0,0],front=[PI/2,0,0]
 const brass=0xe4b973,light=0xffdb8c,bronze=0x9b6035,walnut=0x764127,rose=0x421f19,ebony=0x261819
-const black=0x11151b,ivory=0xffe9be,ruby=0x842233,blue=0x183d48
+const black=0x11151b,ivory=0xffe9be,ruby=0x842233,blue=0x24243a
 
 export function palm(k){
   const {cyl,shade,rod,gold,add,matrix,rnd,choose}=k
@@ -31,7 +32,7 @@ export function palm(k){
   }
 }
 
-function suitcase(k,w,h,d,c){
+export function suitcase(k,w,h,d,c){
   const {box,rod,pipe,wood,gold}=k
   box(0,h*.5,0,w,h,d,c,wood)
   for(const s of sides){
@@ -66,25 +67,54 @@ export function cart(k){
 }
 
 function telephone(k){
-  const {ring,cyl,rod,pipe,gold,lacquer,at}=k
-  cyl(0,.052,0,.185,.084,black,lacquer,18,.16)
-  at(0,.131,.064,0,()=>{
-    cyl(0,0,0,.124,.131,black,lacquer,24,.13)
-    cyl(0,.07,0,.103,.02,brass,gold,24)
-    ring(0,.081,0,.051,.005,black,lacquer,flat,tau,24)
+  const {ring,cyl,rod,pipe,ball,gold,lacquer,at,add,matrix}=k
+  const color=0x13111a
+  // Enamel number plate under the finger wheel. Angles match the holes
+  // in the brass ring, leaving a gap for the return stop.
+  const angle=i=>-.54-i*.512
+  k.numberPlate??=k.phong(surface(512,512,(c,w,h)=>{
+    oval(c,256,256,256,256,'#ead7af')
+    for(const [r,col] of [[189,'#312126'],[181,'#aa7944'],[107,'#2c2024'],[93,'#d6a05d'],[84,'#f6e1b4']])oval(c,256,256,r,r,col)
+    c.textAlign='center';c.textBaseline='middle';c.fillStyle='#32191c'
+    c.font='bold 44px Georgia'
+    for(let i=0;i<10;i++)c.fillText(String((i+1)%10),256+218*cos(angle(i)),256+218*sin(angle(i)))
+    c.font='bold 22px Georgia';c.fillText('MERIDIAN',256,229)
+    c.fillRect(198,248,116,3);c.font='bold 27px Georgia';c.fillText('PL 3-707',256,274)
+    c.font='bold 14px Georgia';c.fillText('NEW YORK',256,306)
+    noise(c,w,h,k.rnd,17)
+  }),25)
+  k.shade(0,.023,.682,.567,.002)
+  add(new RoundedBoxGeometry(.356,.064,.325,2,.031),matrix(0,.037,.009,1,1,1),color,lacquer)
+  add(new RoundedBoxGeometry(.337,.079,.302,2,.038),matrix(0,.072,.003,1,1,1),color,lacquer)
+  add(new RoundedBoxGeometry(.265,.141,.179,2,.051),matrix(0,.136,-.059,1,1,1),color,lacquer)
+  for(const [y,r,h,t] of [[.014,.175,.011,.177],[.056,.169,.008,.166]])
+    cyl(0,y,.008,r,h,bronze,gold,32,t)
+  at(0,.127,.065,0,()=>{
+    cyl(0,0,0,.146,.107,color,lacquer,32,.129)
+    cyl(0,.058,0,.129,.017,bronze,gold,32,.117)
+    ring(0,.067,0,.119,.006,brass,gold,flat,tau,32)
+    add(new T.CircleGeometry(.114,40),matrix(0,.069,0,1,1,1,flat),0xffffff,k.numberPlate)
+    for(const r of [.084,.043])ring(0,.071,0,r,.003,brass,gold,flat,tau,28)
     for(let i=0;i<10;i++){
-      const a=i*.558
-      cyl(.077*cos(a),.082,.077*sin(a),.016,.009,black,lacquer,9)
+      const a=angle(i),x=.065*cos(a),z=.065*sin(a)
+      cyl(x,.071,z,.014,.003,color,lacquer,12)
+      ring(x,.073,z,.014,.002,brass,gold,flat,tau,10,4)
     }
-    cyl(0,.083,0,.042,.009,ivory,k.matte,16)
-  },.67)
+    rod([.121,.044,.014],[.097,.091,.015],.006,brass,gold)
+    rod([.097,.091,.015],[.057,.09,.024],.007,brass,gold)
+  },.728)
   for(const s of sides){
-    rod([s*.066,.086,-.064],[s*.103,.244,-.064],.03,black,lacquer)
-    cyl(.164*s,.241,-.064,.069,.09,black,lacquer,12,.046)
-    cyl(.164*s,.198,-.064,.072,.019,bronze,gold,12)
+    for(const t of sides)rod([s*.088,.178,-.08+t*.037],[s*.112,.284,-.08+t*.036],.013,color,lacquer,8,.023)
+    at(s*.175,.237,-.08,0,()=>{
+      for(const [y,r,h,t,c] of [[-.049,.066,.014,.073,color],[-.032,.073,.019,.069,bronze],[-.013,.071,.021,.064,color],[.024,.064,.056,.042,color]]){
+        cyl(0,y,0,r,h,c,c===bronze?gold:lacquer,20,t)
+      }
+      ball(0,.044,0,.046,.038,.046,color,lacquer,12)
+    },0,-s*.28)
   }
-  pipe([[-.169,.246,-.064],[-.121,.298,-.064],[0,.304,-.064],[.121,.298,-.064],[.169,.246,-.064]],.04,black,lacquer,16,8)
-  pipe([[.154,.245,-.047],[.242,.156,-.062],[.29,.022,-.05],[.24,.013,.11],[.161,.029,.098]],.009,black,k.matte,18)
+  pipe([[-.171,.275,-.08],[-.103,.313,-.08],[0,.316,-.08],[.103,.313,-.08],[.171,.275,-.08]],.033,color,lacquer,20,11)
+  pipe([[.195,.252,-.085],[.249,.194,-.089],[.27,.037,-.059],[.283,.012,.072],[.22,.011,.116],[.158,.039,.074]],.009,color,k.matte,24,7)
+  for(let i=0;i<6;i++)ball(.199+i*.005,.247-i*.004,-.087,.012,.012,.012,color,lacquer,6)
 }
 export function switchboard(k){
   const {at,box,cyl,ring,ball,pipe,wood,gold,plane,sign,rnd}=k
@@ -121,8 +151,26 @@ function key(k,x,y,z){
   box(x+.012,y-.133,z,.034,.022,.015,brass,gold)
   box(x-.03,y-.067,z-.008,.044,.082,.011,0xd99542,gold,[0,0,-.372])
 }
-export function keys(k,clock){
+export function keys(k){
   const {box,plane,sign,gold,wood,rnd}=k
+  // One atlas for all forty-eight brass labels, including the seventh floor.
+  const labels=k.phong(surface(1024,384,(c,w,h)=>{
+    c.fillStyle='#e8ca95';c.fillRect(0,0,w,h)
+    c.fillStyle='#38201b';c.font='bold 43px Georgia';c.textAlign='center'
+    for(let j=0;j<6;j++)for(let i=0;i<8;i++)c.fillText(String((7-j)*100+i+1),64+128*i,48+j*64)
+    noise(c,w,h,rnd,14)
+  }),22)
+  k.contact(0,.29,3.242,1.245)
+  box(0,.407,.292,2.591,.804,.498,rose,wood)
+  box(0,.096,.294,2.734,.167,.557,ebony,wood)
+  box(0,.188,.295,2.703,.025,.537,brass,gold)
+  for(const s of sides){
+    box(s*1.279,1.638,.289,.111,2.833,.497,rose,wood)
+    box(s*1.28,1.784,.546,.038,2.071,.03,bronze,gold)
+    box(s*.619,1.579,.016,1.183,2.331,.044,walnut,wood)
+    box(s*.619,1.579,-.017,1.095,2.226,.03,bronze,gold)
+    box(s*.619,1.579,-.035,1.061,2.194,.016,rose,wood)
+  }
   box(0,1.86,.202,2.573,2.266,.349,ebony,wood)
   box(0,1.989,.38,2.395,1.81,.011,0x100d10)
   for(let i=-4;i<=4;i++)box(i*.294,1.993,.423,.029,1.81,.177,walnut,wood)
@@ -133,14 +181,20 @@ export function keys(k,clock){
     if(j===6)continue
     for(let n=0;n<8;n++){
       const x=(n-3.5)*.294
-      box(x,y+.01,.533,.102,.05,.01,0xe4c68b,gold)
+      box(x,y+.01,.533,.129,.057,.01,bronze,gold)
+      const plate=new T.PlaneGeometry(.115,.049),uv=plate.attributes.uv
+      for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)+n)/8,(uv.getY(i)+j)/6)
+      k.add(plate,k.matrix(x,y+.01,.541,1,1,1),0xffffff,labels)
       if(rnd()>.28)key(k,x,y+.201,.48)
       else if(rnd()<.5)box(x,y+.101,.431,.21,.14,.02,ivory,k.matte,[-.26,0,.14])
     }
   }
   for(const y of [.837,2.974])box(0,y,.36,2.74,.122,.442,rose,wood)
   for(const y of [.922,3.052])box(0,y,.369,2.761,.036,.452,brass,gold)
-  plane(0,.838,.592,1.308,.161,0xffffff,sign(clock?'R O O M   K E Y S':'M A I L    &    P A R C E L S',8))
+  plane(0,2.981,.592,1.521,.176,0xffffff,sign('R E C E P T I O N',8.6))
+  box(0,2.857,.587,2.527,.039,.078,0xffdfa8,k.basic)
+  k.pool(0,2.447,.843,1.849,0xffd79d,1.46)
+  plane(0,.838,.592,1.308,.161,0xffffff,sign('R O O M    K E Y S',8))
 }
 
 export function clockFace(k,clock){
@@ -203,33 +257,33 @@ export function banquet(k){
     candle(k,x,y,0)
   }
 }
-export function property(k){
-  const {at,box,plane,sign,wood,gold}=k
-  k.shade(0,0,3.9,2.1,.022)
-  for(const s of sides)box(1.191*s,.939,-.26,.099,1.865,.401,walnut,wood)
-  for(let j=0;j<3;j++){
-    const y=.217+.621*j
-    box(0,y,-.031,2.512,.074,.881,walnut,wood)
-    box(0,y,.411,2.514,.02,.023,brass,gold)
-    for(const s of sides)at(s*.542,y+.047,.037,k.rnd()*.125-.059,()=>suitcase(k,.97,.411,.574,[blue,ruby,walnut,0x9c603b][(j+(s>0?2:0))%4]))
-  }
-  box(0,1.694,.374,1.695,.383,.076,rose,wood)
-  for(let j=-6;j<=6;j++)key(k,.114*j,1.765,.434)
-  plane(0,1.933,.425,1.532,.271,0xffffff,sign('L O S T   P R O P E R T Y',5.6))
-}
 export function counter(k){
-  const {at,box,rod,ring,plane,sign,gold,wood,marble}=k
+  const {at,box,rod,ring,gold,wood,marble}=k
   k.shade(0,0,4.492,2.472,.022)
   k.contact(0,0,3.437,1.62)
   box(0,.449,0,3.003,.837,1.113,rose,wood)
-  for(const [y,w,h,d,c,m] of [[.095,3.166,.136,1.237,black,marble],[.19,3.135,.053,1.171,brass,gold],[.756,3.14,.038,1.181,brass,gold],[.797,3.214,.061,1.221,ebony,wood],[.851,3.275,.018,1.271,brass,gold],[.887,3.29,.047,1.288,0xcab28d,marble]])box(0,y,0,w,h,d,c,m)
+  for(const [y,w,h,d,c,m] of [[.095,3.166,.136,1.237,black,marble],[.19,3.135,.053,1.171,brass,gold],[.756,3.14,.038,1.181,brass,gold],[.797,3.214,.061,1.221,ebony,wood],[.851,3.275,.018,1.271,brass,gold]])box(0,y,0,w,h,d,c,m)
+  k.add(new RoundedBoxGeometry(3.29,.052,1.288,2,.024),k.matrix(0,.885,0,1,1,1),0xd5bd99,marble)
   box(0,.479,.565,2.868,.525,.031,blue,marble)
+  for(const s of sides){
+    box(s*1.511,.476,0,.022,.484,.943,bronze,gold)
+    box(s*1.528,.476,0,.019,.441,.893,walnut,wood)
+    for(let j=-3;j<=3;j++)box(s*1.543,.48,.113*j,.019,.396,.041,j%2?rose:ebony,wood)
+    for(const y of [.235,.727])box(.705*s,y,.592,1.392,.012,.017,brass,gold)
+    for(const y of [.241,.713])for(const x of [1.227,1.46])k.ball(s*x,y,.636,.018,.018,.018,light,gold,6)
+  }
+  k.cyl(0,.49,.611,.224,.038,ebony,k.lacquer,32,.224,front)
   for(const s of sides){
     for(let j=0;j<6;j++)box(s*(1.237+j*.046),.474,.595,.026,.524,.079,j%2?brass:bronze,gold)
     for(let j=0;j<10;j++)rod([s*.208,.268,.598],[s*(.326+.094*j),.707,.598],.009,brass,gold,4)
     for(const t of sides)box(1.478*s,.474,.527*t,.115,.554,.11,bronze,gold)
   }
   ring(0,.49,.621,.222,.016,brass,gold,null,tau,36)
-  plane(0,.487,.625,.334,.304,0xffffff,sign('M',1.11))
-  at(1.214,.913,.145,-.32,()=>telephone(k))
+  ring(0,.49,.635,.189,.005,bronze,gold,null,tau,32)
+  for(const s of sides){
+    rod([s*.113,.401,.642],[s*.108,.579,.642],.014,brass,gold,6)
+    rod([0,.423,.642],[s*.108,.579,.642],.014,brass,gold,6)
+    for(const y of [.401,.579])box(s*.109,y,.642,.063,.013,.019,brass,gold)
+  }
+  at(1.245,.913,.27,-.32,()=>telephone(k))
 }

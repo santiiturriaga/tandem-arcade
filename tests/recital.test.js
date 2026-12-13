@@ -104,6 +104,34 @@ test('The Hotel • shared keyboard surveys need sustained light and credit a re
   assert.equal(s.score,score+280)
 })
 
+test('The Hotel • releasing Space resets the arrival skip and a fresh 1.25 second hold skips',t=>{
+  const {s,wait,step}=keys(t,7,'solo')
+  wait(65)
+  wait(90,'Space')
+  assert.ok(s.skip>0&&s.skip<1)
+  step()
+  assert.equal(s.skip,0)
+  wait(149,'Space')
+  assert.equal(s.view,'intro')
+  step('Space')
+  assert.equal(s.view,'walk')
+  step()
+  assert.equal(s.stage,0)
+})
+
+test('The Hotel • walking through a suite doorway opens it without pressing Space',t=>{
+  const {s,entrance,step,wait,until}=keys(t,7,'solo')
+  entrance()
+  const p=s.p[0],leaf=s.leaves[7]
+  Object.assign(p,{x:0,z:40,yaw:0,offset:0})
+  assert.equal(leaf.open,0)
+  until(()=>p.z<=38,()=>step('KeyW'),2)
+  assert.equal(leaf.open,1)
+  until(()=>p.z<36.5,()=>step('KeyW'),1)
+  wait(180)
+  assert.equal(leaf.open,0)
+})
+
 test('The Hotel • arrival ignores an early tap and brings the detective into the lobby',t=>{
   const {s,wait,tap,until}=keys(t,7,'solo')
   tap()

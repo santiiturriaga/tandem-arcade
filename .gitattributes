@@ -11,3 +11,5 @@ public/ports/** -text
 docs/ports/** -text
 tools/chimpillion/** -text
 *.mp3 binary
+public/stockfish/** -text
+docs/stockfish/** -text

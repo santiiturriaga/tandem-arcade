@@ -233,3 +233,5 @@ h1,h1.long{font-size:clamp(46px,12vw,66px);margin:0 0 8px}.hero-actions{margin-t
 .crew-options button{border-radius:9px;font-size:15px;flex:1;padding:12px 6px;color:#c5c7d4}
 .crew-options [aria-pressed=true]{color:#141320;background:var(--gold)}
 .crew-options .fine{font-size:14px;line-height:1.45}
+.tour-link{display:block;width:fit-content;margin:16px auto 0;color:#edd1a6;text-underline-offset:4px;font-size:15px}
+.tour-link:hover{color:#fff2da}

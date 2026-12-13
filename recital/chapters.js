@@ -36,12 +36,13 @@ export function selectTool(s,p,command,cue,i){
   const next=command===true?(p.slot===1?0:1):command==='prev'||command==='next'?
     slots[(slots.indexOf(p.slot)+(command==='next'?1:-1)+slots.length)%slots.length]:
     Number(command.slice(-1))-1
-  p.inventory=3.25
   if(!slots.includes(next)){
-    p.hint=next===1&&s.checked?'Your partner has the light.':'You haven’t picked that up yet.'
-    p.hintTime=2
+    if(command===true&&s.checked&&p.tool&&!s.solo){
+      p.hint='Your partner has the light.';p.hintTime=2
+    }
     return
   }
+  p.inventory=3.25
   p.slot=next;p.lamp=next===1
   cue(s,next===1?'lamp':'tape',0,i)
 }

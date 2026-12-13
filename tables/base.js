@@ -1,10 +1,12 @@
+import {adjacent,fleetHits,randomFleet,seaSize} from './deploy.js'
+import {startKalah,playKalah,kalahTargets,kalahComputer} from './kalah.js'
 import {startReversi,playReversi,reversiTargets,reversiComputer} from './reversi.js'
 import {rng} from '../lib/kit.js'
 import {startChess,startDraughts,playPiece,pieceTargets,pieceComputer} from './rulesPieces.js'
 let words
 export function installWords(module){words=module}
 
-const sizes = {reversi:[8,8],chess:[8,8],draughts:[8,8],four:[7,6],fleet:[8,8],cards:[5,4],words:[4,4]}
+const sizes = {reversi:[8,8],chess:[8,8],draughts:[8,8],four:[7,6],fleet:[seaSize,seaSize],kalah:[6,2],cards:[5,4],words:[4,4]}
 const indices = n => Array.from({length:n},(_,i)=>i)
 const pick = (list,random) => list[Math.floor(random()*list.length)]
 function shuffled(list,random) {
@@ -23,6 +25,7 @@ export function createTable(id,seed=1) {
   const s = {id,seed,cols,rows,turn:0,moves:0,board:Array(cols*rows).fill(0),
     selected:-1,last:-1,points:[0,0],status:'',result:null}
   switch(id) {
+    case 'kalah': startKalah(s); break
     case 'reversi': startReversi(s); break
     case 'chess': startChess(s); break
     case 'draughts': startDraughts(s); break
@@ -33,7 +36,7 @@ export function createTable(id,seed=1) {
         board:shuffled(indices(20).map(i=>i%10+1),random)})
       break
     case 'fleet':
-      s.fleets = [placeFleet(random),placeFleet(random)]
+      s.fleets = [randomFleet(seed),randomFleet(seed^0x9e3779b1)]
       s.shots = [s.board.slice(),s.board.slice()]
       s.status = 'Pick a square to search'
       break
@@ -45,11 +48,12 @@ export function targets(s) {
   if (s.result) return []
   switch(s.id) {
     case 'chess': case 'draughts': return pieceTargets(s)
+    case 'kalah': return kalahTargets(s)
     case 'reversi': return reversiTargets(s)
     case 'four': return drops(s.board)
     case 'words': return words.wordTargets(s)
     case 'cards': return indices(20).filter(i => !s.matched[i] && s.selected !== i)
-    case 'fleet': return indices(64).filter(i => !s.shots[s.turn][i])
+    case 'fleet': return indices(s.board.length).filter(i => !s.shots[s.turn][i])
   }
 }
 
@@ -58,6 +62,7 @@ export function act(s,i) {
   let changed
   switch(s.id) {
     case 'chess': case 'draughts': changed=playPiece(s,i); break
+    case 'kalah': changed=playKalah(s,i); break
     case 'reversi': changed=playReversi(s,i); break
     case 'four': return drop(s,i%7)
     case 'words': changed=words.playWord(s,i); break
@@ -74,6 +79,7 @@ export function computer(s) {
   const random = rng((s.seed|0)^Math.imul(s.moves+1,0x9e3779b1))
   switch(s.id) {
     case 'chess': case 'draughts': return pieceComputer(s,random)
+    case 'kalah': return kalahComputer(s)
     case 'reversi': return reversiComputer(s)
     case 'four': return fourComputer(s,random)
     case 'words': return words.wordComputer(s)
@@ -178,33 +184,11 @@ function cardComputer(s,random) {
   return pick(legal.filter(i=>!s.memory.includes(i)),random) ?? pick(legal,random)
 }
 
-const sea = indices(64)
-const adjacent = sea.map(i=>sea.filter(j=>Math.abs(i%8-j%8)+Math.abs((i>>3)-(j>>3))===1))
-const lengths = [4,3,3,2,2]
-const placements = lengths.map(size => sea.flatMap(i => {
-  const spans = []
-  if (i%8+size<=8) spans.push(indices(size).map(k=>i+k))
-  if ((i>>3)+size<=8) spans.push(indices(size).map(k=>i+8*k))
-  return spans
-}))
-function placeFleet(random,ships=[],blocked=new Set()) {
-  if (ships.length===lengths.length) return ships
-  const allowed = placements[ships.length].filter(ship=>ship.every(i=>!blocked.has(i)))
-  for (const ship of shuffled(allowed,random)) {
-    const next = new Set(blocked)
-    for (const i of ship) {
-      next.add(i)
-      for (const j of adjacent[i]) next.add(j)
-    }
-    const fleet = placeFleet(random,[...ships,[...ship]],next)
-    if (fleet) return fleet
-  }
-}
 function search(s,i) {
   const grid = s.shots[s.turn]
   if (grid[i]) return false
   const ship = s.fleets[1-s.turn].find(cells=>cells.includes(i))
-  const name = 'ABCDEFGH'[i%8]+(1+(i>>3))
+  const name = 'ABCDEFGHIJ'[i%s.cols]+(1+Math.floor(i/s.cols))
   grid[i] = ship ? 2 : 1
   s.status = name+(ship ? ' · Hit' : ' · Miss')
   if (ship) {
@@ -213,7 +197,7 @@ function search(s,i) {
       for (const j of ship) grid[j]=3
       s.status = name+' · Ship sunk ('+ship.length+')'
     }
-    if (s.points[s.turn]===14) s.result={winner:s.turn,detail:'All five ships sunk'}
+    if (s.points[s.turn]===fleetHits) s.result={winner:s.turn,detail:'All five ships sunk'}
   }
   s.moves++
   s.turn ^= 1
@@ -224,6 +208,6 @@ function fleetComputer(s,random) {
   const grid = s.shots[s.turn]
   const legal = targets(s).filter(i=>!adjacent[i].some(j=>grid[j]===3))
   const near = legal.filter(i=>adjacent[i].some(j=>grid[j]===2))
-  const even = legal.filter(i=>(i%8+(i>>3))%2===0)
+  const even = legal.filter(i=>(i%s.cols+Math.floor(i/s.cols))%2===0)
   return pick(near.length ? near : even.length ? even : legal,random)
 }

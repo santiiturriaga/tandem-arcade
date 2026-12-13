@@ -50,7 +50,7 @@ def capture(browser):
         image.save(path, quality=89, method=6)
         print('Saved', path, flush=True)
 
-    def walk(index, x, z, yaw, pitch, state):
+    def walk(index, x, z, yaw, pitch):
         # The first-person controller owns the camera, even in inspector mode.
         # Turn by dragging the live game canvas, using its mouse sensitivity.
         actor = p.evaluate('window.tandem().state.p[0]')
@@ -61,19 +61,20 @@ def capture(browser):
         p.mouse.move(640 + dx/2, 360 + dy/2)
         p.mouse.up()
         assert p.evaluate("async ([x,z])=>(await import('./recital/game.js')).walkable(x,z)", [x, z])
-        frame(index, f'Object.assign(s.p[0],{{x:{x},z:{z}}});s.t=10.5;s.bolt=0;' + state)
+        frame(index, f'Object.assign(s.p[0],{{x:{x},z:{z},arrival:0}});s.t=10.5;s.bolt=0;')
 
     frame(1, 's.clock=6.14')
-    frame(2, 's.clock=18.95')
-    p.keyboard.press('Space')
+    frame(2, 's.clock=14')
+    frame(3, 's.clock=20')
+    p.keyboard.down('Space')
+    p.clock.run_for(1800)
+    p.keyboard.up('Space')
     p.clock.run_for(32)
     assert p.evaluate("window.tandem().state.view==='walk'")
-    walk(0, -.12, 8.85, .013, .091, 's.stage=0;s.p[0].arrival=0')
-    frame(3, "s.view='dialogue';s.reading=-1;s.clock=1.2;s.line=0")
-    frame(4, "s.view='lift';s.clock=3.65;s.stage=10")
-    p.evaluate("window.tandem().state.view='walk'")
-    walk(5, 13.9, 40, -1.57, .055, 's.stage=6;s.storm=true;s.dark=true;s.backup=90;s.power=1')
-    walk(6, .22, 449.33, -.095, .043, 's.stage=16;s.power=1;s.keys[0]=true')
+    walk(0, -.12, 8.85, .013, .091)  # lobby
+    walk(4, 0, 5, 0, .1)  # reception
+    walk(5, -1.9, -3.4, .43, .035)  # piano
+    walk(6, -13.2, 5, -1.57, .03)  # dining room
     p.close()
 
 
@@ -104,7 +105,7 @@ def play(browser):
 
     wait("s.view==='intro' && s.stage===-1 && s.clock>.5")
     shot('intro')
-    p.keyboard.press('Space')
+    p.keyboard.press('Space', delay=1800)
     wait("s.view==='walk' && s.stage===0 && s.entered && !s.p[0].arrival")
     assert p.evaluate("window.tandem().state.p[0].slot===0")
     shot('entrance')
@@ -136,7 +137,7 @@ def play(browser):
     action('local-go')
     p.locator('.scene-layer').wait_for()
     wait("s.view==='intro' && !s.solo && s.clock>.5")
-    p.keyboard.press('Enter')
+    p.keyboard.press('Enter', delay=1800)
     wait("s.view==='walk'")
     hold('ArrowRight', 's.p[1].yaw>.95')
     hold('w', 's.p[0].z < 5')

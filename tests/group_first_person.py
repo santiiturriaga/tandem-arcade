@@ -41,7 +41,7 @@ with sync_playwright() as pw:
         for p in pages:p.locator('.scene-layer').wait_for()
         a.wait_for_timeout(1230)
         if game in ('recital','alibi'):
-            a.keyboard.press('Space')
+            a.keyboard.press('Space',delay=1800 if game=='recital' else 0)
             a.wait_for_timeout(1100)
             if game=='alibi':
                 a.keyboard.press('Space')

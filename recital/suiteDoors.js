@@ -69,6 +69,7 @@ export function suiteDoors(k,model,scene){
       if(reach<1.57)item.hold=t+.43
       const opening=reach<1.57||item.hold>t
       item.travel=T.MathUtils.clamp(Math.max((1.25-reach)/.68,item.travel+dt*(opening?3.15:-1.91)),0,1)
+      if(state?.leaves)item.travel=state.leaves[6+i].open
       // A closed door occludes the moving props from the corridor.
       if(item.travel>0)visible|=hallMask|1<<i
       else if(state?.p?.some(p=>Math.abs(p.x-pair.position.x)<6&&Math.abs(p.z-suitePositions[i][1])<4.1))visible|=1<<i

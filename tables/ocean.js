@@ -2,8 +2,10 @@ import * as T from 'three'
 import {rng} from '../lib/kit.js'
 import {mesh,range,pi} from './renderKit.js'
 import {coast} from './oceanCoast.js'
+import {spacing} from './fleetVessels.js'
+import {seaSize} from './deploy.js'
 
-export const spacing=.74
+export {spacing}
 
 // Periodic wind ripples. RG holds slopes, B is ridge elevation and A is an
 // independent value-noise lattice for the cloud layer and surface breakup.
@@ -111,8 +113,8 @@ const seaVertex=`
   varying vec3 sea;
   varying vec3 waves;
   void swell(vec2 k,float rate,float amp,vec2 p){
-    float u=dot(p,k)+rate*clock,s=sin(u);
-    waves+=amp*vec3(k*cos(u)*(1.+.55*s),s+.275*s*s);
+    float u=dot(p,k)+rate*clock*.57,s=sin(u);
+    waves+=amp*vec3(k*cos(u)*(1.+.23*s),s+.115*s*s);
   }
   void main(){
     vec2 p=position.xz;
@@ -124,7 +126,7 @@ const seaVertex=`
     swell(vec2(-4.3,17.34),-3.6,.006,p);
     float farSea=smoothstep(3.02,6.,max(abs(p.x),abs(p.y)));
     // The chart follows sea level to keep grazing-angle cell picks accurate.
-    float scale=mix(mix(.31,.085,gridOpacity),1.07,farSea);
+    float scale=mix(mix(.12,.043,gridOpacity),.39,farSea);
     float y=waves.z*scale*(1.-smoothstep(10.,28.,length(p)))-.004;
     if(impact.w>0.){
       float r=length(p-impact.xy)-impact.z;
@@ -151,19 +153,20 @@ const seaFragment=`
     vec3 v=normalize(cameraPosition-sea);
     float dist=length(cameraPosition-sea);
     float chop=1.-smoothstep(16.,56.,dist);
-    vec3 a=texture2D(wind,p*vec2(.117,.209)+clock*vec2(.014,-.052)).rgb-.5;
-    vec3 b=texture2D(wind,p.yx*vec2(.58,.307)+a.b*.06+clock*vec2(-.083,.038)).rgb-.5;
-    vec3 c=texture2D(wind,p*vec2(1.08,2.65)+b.b*.063+clock*vec2(.057,-.23)).rgb-.5;
+    float driftTime=clock*.43;
+    vec3 a=texture2D(wind,p*vec2(.117,.209)+driftTime*vec2(.014,-.052)).rgb-.5;
+    vec3 b=texture2D(wind,p.yx*vec2(.58,.307)+a.b*.06+driftTime*vec2(-.083,.038)).rgb-.5;
+    vec3 c=texture2D(wind,p*vec2(1.08,2.65)+b.b*.063+driftTime*vec2(.057,-.23)).rgb-.5;
     // Fade out undersampled facets before the horizon. Keep a crosswind
     // ripple at that distance so the glint remains broken into fine streaks.
     float nearWave=1.-smoothstep(7.,26.,length(p));
-    vec2 slope=waves.xy*(.08+.38*nearWave)+(vec2(a.r,a.g*1.6)*.196+b.gr*.215+c.rg*.18)*chop;
-    vec3 cap=texture2D(wind,p*vec2(.81,1.87)+clock*vec2(.013,-.136)).rgb-.5;
-    vec3 fine=texture2D(wind,p*vec2(1.94,4.53)+clock*vec2(.21,-.57)+c.b*.078,-.8).rgb-.5;
-    slope+=cap.rg*.085+fine.rg*.13;
+    vec2 slope=waves.xy*(.044+.14*nearWave)+(vec2(a.r,a.g*1.4)*.097+b.gr*.1+c.rg*.061)*chop;
+    vec3 cap=texture2D(wind,p*vec2(.81,1.87)+driftTime*vec2(.013,-.136)).rgb-.5;
+    vec3 fine=texture2D(wind,p*vec2(1.94,4.53)+driftTime*vec2(.21,-.57)+c.b*.078,-.8).rgb-.5;
+    slope+=cap.rg*.033+fine.rg*.043;
     vec2 drift=p*vec2(.97,1.47)+.092*b.bb+.04*c.bg+.014*cap.rg;
-    float lace=texture2D(bubbles,drift+vec2(.013,-.18)*clock).r;
-    float froth=texture2D(bubbles,drift.yx*2.75+.15*b.rg+clock*.29).r;
+    float lace=texture2D(bubbles,drift+vec2(.013,-.18)*driftTime).r;
+    float froth=texture2D(bubbles,drift.yx*2.75+.15*b.rg+driftTime*.29).r;
     float turbulence=clamp(.48+c.b*.92+cap.b*.66+fine.b*.61+.36*lace,.0,1.);
     float wash=0.;
     if(impact.w>.0){
@@ -182,12 +185,12 @@ const seaFragment=`
     float horizon=1.-smoothstep(.0,.64,refl.y);
     vec3 sky=mix(vec3(.076,.266,.448),vec3(.51,.72,.88),horizon*horizon);
     sky=mix(sky,vec3(1.,.57,.26),pow(facing,19.)*.71);
-    float trough=clamp(.31+waves.z*3.07+a.b*.59+slope.y*.62+fine.b*.25,.0,1.);
+    float trough=clamp(.345+waves.z*1.82+a.b*.38+slope.y*.47+fine.b*.11,.0,1.);
     vec3 below=mix(vec3(.001,.017,.049),vec3(.008,.172,.193),trough);
     vec3 color=mix(below,sky,min(.77,fresnel*.82));
     float sunPath=pow(facing,84.)*.26+pow(facing,620.)*1.05+pow(facing,2700.)*4.;
     color+=vec3(1.,.68,.36)*min(1.17,sunPath*.84);
-    float ridge=waves.z+a.b*.054+b.b*.053+c.b*.073;
+    float ridge=waves.z*.78+a.b*.032+b.b*.036+c.b*.038;
     float foam=smoothstep(.087,.168,ridge)*smoothstep(.27,.96,turbulence+.21*lace)*chop;
     foam+=.36*smoothstep(.072,.147,ridge)*smoothstep(.62,1.07,cap.g+b.g+lace*.47);
     // Approximate the broken reflection from the local hull profile and
@@ -200,7 +203,7 @@ const seaFragment=`
         if(h.z<.0){q=vec2(q.y,-q.x);eye=vec2(eye.y,-eye.x);}
         float len=abs(h.z),size=h.w;
         float x=q.x/len,z=abs(q.y)/size;
-        float beam=i==4?.187:(i==0||i==5?.203:.219);
+        float beam=i==3?.133:(i==0||i==5?.205:.176);
         float contour=beam*(1.-smoothstep(.385,1.045,x)*.99-.56*smoothstep(.77,1.03,-x));
         float side=z-contour;
         float fade=smoothstep(-1.08,-.92,x)*(1.-smoothstep(.9,1.04,x));
@@ -217,8 +220,9 @@ const seaFragment=`
         float wave=1.-smoothstep(.016,.139,abs(z-.21-.21*fan+.087*(b.b+c.b)));
         float trail=smoothstep(.76,1.23,-x)*(1.-smoothstep(.04,.39,z+.13*b.b));
         float taper=smoothstep(-2.54,-.93,x);
-        foam+=skirt*(.19+turbulence*.86+.16*lace)+bow*(.23+.75*turbulence);
-        foam+=(trail*1.26+wave*smoothstep(.0,.61,fan))*taper*(.22+turbulence*.68+.32*lace);
+        foam+=skirt*(.17+turbulence*.66+.11*lace)+bow*(.1+.35*turbulence);
+        float wake=(trail*.68+wave*smoothstep(.0,.61,fan))*taper*(.12+turbulence*.49+.15*lace);
+        foam+=wake*(i<5?.54:1.);
       }
     }
     if(wreck.w>0.){
@@ -230,7 +234,7 @@ const seaFragment=`
     // The shoreline field is baked from the same rock footprints as the
     // geometry. Shoaling turquoise water breaks against the ledges in sets.
     float shoal=texture2D(coastMap,p/80.+.5).r;
-    float setWave=sin(9.*shoal-clock*2.78+p.x*.81+p.y*.62+b.b*1.7);
+    float setWave=sin(9.*shoal-clock*1.59+p.x*.81+p.y*.62+b.b*1.7);
     color=mix(color,vec3(.025,.245,.231),shoal*.48);
     foam+=smoothstep(.12,.82,shoal+.13*setWave+.16*b.b)*(.22+turbulence*.69+.17*lace);
     foam+=smoothstep(.09,.4,shoal)*smoothstep(.48,1.,setWave)*(.11+turbulence*.66);
@@ -240,7 +244,7 @@ const seaFragment=`
     color=mix(color,vec3(.45,.64,.745),smoothstep(15.,104.,dist)*.84);
     vec2 g=p/stepSize,aa=max(fwidth(g),vec2(.0001));
     vec2 e=abs(fract(g+.5)-.5)/aa;
-    float r=max(abs(g.x),abs(g.y)),border=(4.-r)/max(fwidth(r),.0001);
+    float r=max(abs(g.x),abs(g.y)),border=(${(seaSize/2).toFixed(1)}-r)/max(fwidth(r),.0001);
     float chart=smoothstep(-1.,1.,border)*gridOpacity;
     float line=(1.-smoothstep(.1,1.03,min(e.x,e.y)))*chart;
     float crosshair=(1.-smoothstep(2.1,3.35,max(e.x,e.y)))*chart;

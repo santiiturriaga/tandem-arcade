@@ -31,7 +31,7 @@ with sync_playwright() as pw:
         elapsed=round(1000*(time.monotonic()-t))
         p.wait_for_timeout(1150)
         if game!='rollmate':
-            p.keyboard.press('Space',delay=40)
+            p.keyboard.press('Space',delay=1800 if game=='recital' else 40)
             p.wait_for_timeout(480)
             if game=='alibi':p.keyboard.press('Space',delay=40)
             p.wait_for_timeout(300)

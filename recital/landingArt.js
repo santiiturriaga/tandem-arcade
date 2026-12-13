@@ -4,11 +4,11 @@ import {surface,noise,path,oval,sides,PI} from '../mystery/world/noirKit.js'
 // Boxwood printing blocks. Each landing has a house colour and a different
 // exhibition poster. The signs share a single atlas and a single draw call.
 const floors=[
-  ['THE PALM COURT','#76ae95','#9d5e4a','PALMS','M I A M I'],
-  ['THE ASTOR GALLERY','#af7592','#665486','MOON','P A R I S'],
-  ['THE EMPIRE CLUB','#b48b67','#428681','SPIRE','N E W   Y O R K'],
-  ['THE EAST GALLERY','#709598','#a53744','OCEAN','A T L A N T I C'],
-  ['THE SKY LOUNGE','#7395bd','#595f95','ALPS','S T   M O R I T Z']
+  ['THE PALM COURT','#ad8066','#802d39','PALMS','M I A M I'],
+  ['THE ASTOR GALLERY','#916c71','#562536','MOON','P A R I S'],
+  ['THE EMPIRE CLUB','#ae8966','#354564','SPIRE','N E W   Y O R K'],
+  ['THE EAST GALLERY','#777991','#8d2635','OCEAN','A T L A N T I C'],
+  ['THE SKY LOUNGE','#867896','#59273d','ALPS','S T   M O R I T Z']
 ]
 const {sin,cos}=Math
 function wallpaper(c,w,h){
@@ -62,7 +62,7 @@ function poster(c,n){
     c.fillStyle='#efc88529';c.fillRect(18,95+i*28,220,20-i*2)
   }
   oval(c,157,116,55,55,'#ffeab1')
-  const dark='#152e39',mid='#275367',lit='#ffc682'
+  const dark='#192137',mid='#384266',lit='#ffc682'
   for(let i=0;i<4;i++){
     const x=18+i*44,y=193+sin(n+i)*40
     path(c,[[x,301],[x+36,y],[x+86,301]],i%2?dark:mid)
@@ -96,28 +96,34 @@ export function landingArt(k){
   },true)
   const paper=k.phong(texture(256,320,wallpaper),6,0x070606)
   const carpet=k.phong(texture(512,512,weave),5,0x080607)
-  const atlas=surface(1024,2560,c=>{
+  const atlas=surface(1024,3200,c=>{
     for(let n=0;n<5;n++){
       const f=n+2
-      c.save();c.translate(0,n*512)
-      function label(x,y,w,h,text,ink='#fce5b3',back='#112328'){
+      c.save();c.translate(0,n*640)
+      function label(x,y,w,h,text,ink='#fce5b3',back='#151829'){
         c.fillStyle=back;c.fillRect(x,y,w,h)
         c.fillStyle=c.strokeStyle=ink;c.textAlign='center';c.textBaseline='middle'
-        c.font='bold '+h*.64+'px Georgia'
+        // Lining figures keep the floor numbers on the same baseline as the caps.
+        c.font='bold '+h*.65+'px "Times New Roman", serif'
         c.lineWidth=2
         c.strokeRect(x+5,y+5,w-10,h-10)
-        c.fillText(text,x+w/2,y+h*.55,w-23)
+        const metrics=c.measureText(text)
+        const dy=(metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)*.5
+        c.fillText(text,x+w/2,y+h*.5+dy,w-31)
       }
       label(0,0,512,92,f+'    •    '+floors[n][0])
-      label(0,92,256,86,'↓   '+(f===2?'LOBBY':f-1),'#fff1be','#274b49')
-      label(256,92,256,86,(f+1)+'   ↑','#fff1be','#274b49')
+      label(0,92,256,86,f===2?'LOBBY':'DOWN   '+(f-1),'#fff1be','#531e2b')
+      label(256,92,256,86,'UP   '+(f+1),'#fff1be','#531e2b')
       for(let i=0;i<6;i++)label(i%3*168,178+Math.floor(i/3)*80,168,80,String(f*100+i+1))
       label(0,338,512,82,'S T A I R S')
       label(0,420,512,88,['K I T C H E N','S W I M M I N G   P O O L','G E N E R A T O R   R O O M','E L E V A T O R','E L E V A T O R'][n])
       label(768,0,256,252,String(f))
-      label(768,252,256,109,'←   STAIRS')
+      label(768,252,256,109,'STAIRS   ›')
       label(768,361,256,90,'L I F T')
-      label(512,384,256,117,'DANGER','#ffedc5','#851e1e')
+      label(512,384,256,117,'7   •   DANGER','#ffedc5','#851e1e')
+      label(768,451,256,60,'‹   STAIRS')
+      label(0,512,384,122,'‹   UP   '+(f+1))
+      label(384,512,384,122,'DOWN   '+f+'   ›')
       poster(c,n)
       c.restore()
     }
@@ -125,14 +131,26 @@ export function landingArt(k){
   const signs=k.unlit(atlas)
   function print(x,y,z,w,h,u,v,a,b){
     const g=new T.PlaneGeometry(),uv=g.attributes.uv
-    for(let i=0;i<4;i++)uv.setXY(i,(u+1+(a-2)*uv.getX(i))/1024,1-(v+1+(b-2)*(1-uv.getY(i)))/2560)
-    k.add(g,k.matrix(x,y,z,w,h),0xffffff,signs)
+    for(let i=0;i<4;i++)uv.setXY(i,(u+1+(a-2)*uv.getX(i))/1024,1-(v+1+(b-2)*(1-uv.getY(i)))/3200)
+    k.add(g,k.matrix(x,y,z,w,h,1),0xffffff,signs)
     g.dispose()
   }
-  function set(f){
-    const [,tint,runner]=floors[f-2]
-    atlas.offset.y=-(f-2)/5
-    paper.color.set(tint);carpet.color.set(runner)
+  // Each level uses its own slice of the print atlas so the signs stay
+  // put while looking through the stairwell to another level.
+  const levels=floors.map(([,tint,runner],n)=>{
+    const map=atlas.clone()
+    map.offset.y=-n/5
+    const ink=signs.clone(),wall=paper.clone(),rug=carpet.clone()
+    ink.map=map;wall.color.set(tint);rug.color.set(runner)
+    return new Map([[signs,ink],[paper,wall],[carpet,rug]])
+  })
+  function dress(group,f){
+    const materials=levels[f-2]
+    group.traverse(o=>{if(materials.has(o.material))o.material=materials.get(o.material)})
+    return group
   }
-  return {paper,carpet,print,set}
+  function exposure(power){
+    for(const map of levels)map.get(signs).color.setScalar(.55+.26*power)
+  }
+  return {paper,carpet,print,dress,exposure}
 }

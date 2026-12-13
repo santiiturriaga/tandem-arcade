@@ -26,42 +26,52 @@ with sync_playwright() as pw:
             if(!act(s,i))throw Error(id+' invalid move '+i)
           }
         }
-        function shot(yaw,pitch,zoom,progress,own=false,close=-1){
+        function shot(yaw,pitch,zoom,progress,own=false,close=-1,tilt=0){
           game.reset()
+          const duration=id==='kalah'
+            ? .84+Math.min(2.4,s.sow.length*.16)+((s.capture||s.result) ? .66 : 0)
+            : undefined
           const options={time:6.3+views.length*2.1,dt:1/60,legal:targets(s),seat:0,own,
-            animation:progress==null?null:{before,index,progress,sunk:id==='fleet'&&s.shots[before.turn][index]===3}}
+            animation:progress==null?null:{before,index,progress,duration,sunk:id==='fleet'&&s.shots[before.turn][index]===3}}
           if(close>=0){
             game.draw(s,options)
             game.focus(close)
           }
           game.orbit(yaw,pitch)
           game.zoom(zoom)
+          game.look(0,tilt)
           game.draw(s,options)
           views.push(game.canvas.toDataURL('image/webp',.92).split(',')[1])
         }
+        if(id==='kalah'){
+          shot(-9,-60,-172,null,false,-1,-22)
+          move(8,10,3)
+          shot(42,-47,-475,.42)
+          shot(-23,64,-195)
+        }
         if(id==='chess'){
           move(52,36,12,28,62,45,1,18,61,34,6,21)
-          shot(-11,-6,-119)
-          shot(80,0,-290,null,false,18)
+          shot(-14,-9,-386)
+          shot(65,-7,-357,null,false,18)
           move(45,28)
-          shot(-88,9,-603,.453)
+          shot(115,-25,-1171,.616)
         }
         if(id==='draughts'){
-          move(42,35,17,26,35,17)
-          shot(-13,-50,15)
-          shot(-45,-87,-37,.55)
-          shot(82,-55,-170)
+          move(42,35,17,26)
+          shot(-6,-54,-84)
+          shot(-32,60,-131)
+          shot(62,-46,-288,.42)
         }
         if(id==='four'){
           move(3,3,3,3,4,2,5,6,3,3,2,4,4,5,6,5,4)
-          shot(-27,21,37)
+          shot(-21,16,-65)
+          shot(-85,40,-172)
           move(1)
-          shot(69,0,37,.27)
-          shot(-75,29,-160)
+          shot(68,5,-45,.344,false,-1,-18)
         }
         if(id==='fleet'){
-          shot(-13,-7,-197,null,true)
-          shot(17,-21,64,null,true,s.fleets[0][0][0])
+          shot(-8,-25,-302,null,true,-1,-17)
+          shot(-63,-9,16,null,true,s.fleets[0][0][0])
           const hits=s.fleets[1][0]
           for(const i of hits.slice(0,-1)){move(i);move(computer(s))}
           move(hits.at(-1))
@@ -99,7 +109,7 @@ with sync_playwright() as pw:
         return views
       }
     }""")
-    for game in sys.argv[2:] or ['chess','four','words','draughts','cards','fleet','reversi']:
+    for game in sys.argv[2:] or ['chess','four','words','draughts','cards','fleet','reversi','kalah']:
         for i,data in enumerate(page.evaluate('id=>shoot(id)',game)):
             path = output/(f'scenes/{game}-{i}.webp' if i else f'{game}.webp')
             path.write_bytes(base64.b64decode(data))

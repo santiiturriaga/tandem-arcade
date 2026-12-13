@@ -10,20 +10,22 @@ import {pieceGame} from './renderPieces.js'
 import {words,cards} from './renderFlat.js'
 import {fleet} from './renderFleet.js'
 import {reversi} from './renderReversi.js'
+import {kalah,buildCoast} from './renderKalah.js'
 import {four} from './renderFour.js'
 
-const games={chess:pieceGame,draughts:pieceGame,cards,words,four,fleet,reversi}
+const games={kalah,chess:pieceGame,draughts:pieceGame,cards,words,four,fleet,reversi}
 const {clamp,lerp,smoothstep}=T.MathUtils
 const {PI,sin,cos}=Math
-const cell=(i,y)=>new T.Vector3((i%8-3.5)*.74,y,((i>>3)-3.5)*.74)
+const square=(i,y)=>new T.Vector3((i%8-3.5)*.74,y,((i>>3)-3.5)*.74)
 const turn=(from,to)=>Math.atan2(sin(to-from),cos(to-from))
 
 function cameraRig(id,camera){
   const chess=id==='chess',sea=id==='fleet',outside=chess||sea,upright=id==='four'
-  const origin=upright?new T.Vector3(0,3.04,-1.25):new T.Vector3(0,chess?.71:sea?.05:.1,0)
-  const base={reversi:9.43,chess:10.1,words:8.5,cards:9.02,draughts:9.02,four:10.54,fleet:8.75}[id]
-  const angle={reversi:.724,chess:.319,words:.645,cards:.67,draughts:.672,four:.109,fleet:.362}[id]
-  const approach={reversi:.32,chess:-.37,words:.15,cards:-.37,draughts:.27,four:-.36,fleet:.35}[id]
+  const cell=sea?(i,y)=>new T.Vector3((i%10-4.5)*.592,y,(Math.floor(i/10)-4.5)*.592):square
+  const origin=upright?new T.Vector3(0,2.86,-1.25):new T.Vector3(0,chess?.71:sea?.05:.1,0)
+  const base={reversi:9.43,chess:10.1,words:8.5,cards:9.02,draughts:10.72,four:11.44,fleet:9.46,kalah:9.4}[id]
+  const angle={reversi:.724,chess:.319,words:.645,cards:.67,draughts:.57,four:.184,fleet:.505,kalah:.72}[id]
+  const approach={reversi:.32,chess:-.37,words:.15,cards:-.37,draughts:.27,four:-.36,fleet:.35,kalah:-.28}[id]
   const heading=chess?-.15:0
   const center=origin.clone()
   let yaw=heading,pitch=angle,radius=base,pan=0,tilt=0,opening=true
@@ -36,14 +38,14 @@ function cameraRig(id,camera){
     const mobile=upright?0:(outside?.48*smoothstep(elevation,.085,angle):.22)*phone*wide
     const a=Math.min(1.492,elevation+mobile)
     const dx=sin(az),dz=cos(az),c=cos(a),s=sin(a)
-    const half=id==='words'?2.89:id==='cards'?3.32:3.25
+    const half=upright?4.84:id==='kalah'?4.35:id==='words'?2.89:id==='cards'?3.32:3.25
     const f=Math.tan(camera.fov*PI/360)
     const span=upright?1:Math.abs(dx)+Math.abs(dz)
     // Fit the whole playing surface on narrow displays. Avoid pulling the
     // camera past the cabin walls, or out over the edge of a location.
     const fit=above?8.61:base
-    const horizontal=half*span/(aspect*f*.936*(fit-(upright?.57:half*c)))
-    const vertical=upright?1:half*s*span/(f*.82*(fit-half*c*span))
+    const horizontal=half*span/(aspect*f*.936*(fit-(upright?2.26:id==='kalah'?1.9*c:half*c)))
+    const vertical=upright||id==='kalah'?1:half*s*span/(f*.82*(fit-half*c*span))
     camera.near=id==='cards'?Math.max(.06,distance-5.77):outside?.019:.06
     camera.zoom=1/lerp(1,Math.max(1,horizontal,vertical),wide)
     camera.position.set(dx*c,s,dz*c).multiplyScalar(distance).add(pivot)
@@ -149,13 +151,13 @@ function cameraRig(id,camera){
       if(parts){
         center.lerpVectors(cell(parts[0],.182),cell(parts.at(-1),.182),.5)
         const preferred=broadside(parts)
-        radius=Math.max(2.22,(parts.length*.74+1.24)/camera.aspect)
+        radius=Math.max(2.22,(parts.length*.592+1.24)/camera.aspect)
         // Keep nearby ships out of the foreground whenever one side of
         // the inspected hull has a clear line of sight.
         const blocked=angle=>last.fleets[seat].flat().filter(j=>{
           const {x,z}=cell(j,0).sub(center)
           const along=x*sin(angle)+z*cos(angle)
-          return along>.25&&along<radius+.18&&Math.abs(x*cos(angle)-z*sin(angle))<parts.length*.37+.28
+          return along>.25&&along<radius+.18&&Math.abs(x*cos(angle)-z*sin(angle))<parts.length*.296+.28
         }).length
         const opposite=own&&blocked(preferred)>blocked(preferred+PI)
         yaw=preferred+(opposite?PI:0)+.204
@@ -185,7 +187,7 @@ function cameraRig(id,camera){
     pivot.y-=.127*sink
     pivot.lerp(center,1-weight)
     const az=broadside(ship)+.31-.48*t
-    const distance=Math.max(2.45,(ship.length*.74+1.06)/camera.aspect)+.36*t
+    const distance=Math.max(2.45,(ship.length*.592+1.06)/camera.aspect)+.36*t
     frame(pivot,yaw+turn(yaw,az)*weight,lerp(pitch,.183+.085*sink,weight),lerp(radius,distance,weight),weight)
   }
   function update(s,o){
@@ -222,7 +224,7 @@ export function createScene(root,id){
   const camera=new T.PerspectiveCamera(outside?52:id==='four'?42:47,1,.06,outside?222:145)
   const rig=cameraRig(id,camera)
   const caster=new T.Raycaster(),ndc=new T.Vector2()
-  const place=id==='chess'?desert(world):id==='fleet'?openSea(world):buildPlace(world,id)
+  const place=id==='chess'?desert(world):id==='fleet'?openSea(world):id==='kalah'?buildCoast(world):buildPlace(world,id)
   if(id!=='fleet'){
     const sun=world.children.find(o=>o.isDirectionalLight)
     sun.castShadow=true
@@ -235,8 +237,8 @@ export function createScene(root,id){
     renderer.shadowMap.type=T.PCFSoftShadowMap
     renderer.shadowMap.autoUpdate=false
   }
-  const hands=id==='fleet'?null:createHands(world,id==='reversi'?'fleet':id)
-  const table=outside?{root:world,world,id}:furniture(world,id==='reversi'?'fleet':id)
+  const hands=id==='fleet'?null:createHands(world,id)
+  const table=outside||id==='kalah'?{root:world,world,id}:furniture(world,id==='reversi'?'fleet':id)
   const game=games[id]({...table,hands})
   let width,height,lastDpr,disposed=false
   function resize(){
@@ -269,6 +271,8 @@ export function createScene(root,id){
   }
   let previousKey
   const floor=new T.Plane(new T.Vector3(0,1,0),0)
+  const rack=new T.Plane(new T.Vector3(0,0,1),1)
+  const groundPoint=pointer=>ray(...pointer).intersectPlane(floor,new T.Vector3())
   function draw(s,options={}){
     if(disposed)return
     quality.sample(options.dt)
@@ -276,13 +280,14 @@ export function createScene(root,id){
     const o={hover:-1,drag:-1,legal:[],time:0,...options}
     if(o.reduced){o.animation=null;o.time=0}
     rig.update(s,o)
-    if(o.drag>=0&&o.pointer)o.point=ray(...o.pointer).intersectPlane(floor,new T.Vector3())
-    hands?.pose(0,0,0,0,0,0)
-    hands?.pose(1,0,0,0,0,0)
+    if((o.drag>=0||o.hover>=0)&&o.pointer)o.point=groundPoint(o.pointer)
+    if(o.fourHeld&&o.pointer)o.fourPoint=ray(...o.pointer).intersectPlane(rack,new T.Vector3())
+    hands?.setView(camera,s,o)
     place.update(o.time)
     game.update(s,o)
-    const key=[s.seed,s.moves,s.selected,s.last,o.hover,o.own,o.seat,!!o.animation,o.drag].join('/')
-    renderer.shadowMap.needsUpdate=key!==previousKey||!!o.animation||o.drag>=0
+    hands?.finish()
+    const key=[s.seed,s.moves,s.selected,s.last,o.hover,o.own,o.seat,!!o.fourHeld,!!o.release,!!o.animation,o.drag].join('/')
+    renderer.shadowMap.needsUpdate=key!==previousKey||!!o.animation||!!o.release||!!o.fourHeld||o.drag>=0
     previousKey=key
     renderer.render(world,camera)
   }
@@ -316,5 +321,5 @@ export function createScene(root,id){
     previousKey=null
   }
   const {orbit,look,zoom,focus,reset,overhead}=rig
-  return {canvas,pick,orbit,look,focus,zoom,reset,overhead,draw,graphics,destroy}
+  return {canvas,pick,groundPoint,orbit,look,focus,zoom,reset,overhead,draw,graphics,destroy}
 }

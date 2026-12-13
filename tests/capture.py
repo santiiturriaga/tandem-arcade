@@ -8,7 +8,7 @@ import sys, base64
 base=Path(__file__).resolve().parents[1]
 out=base/'public'/'shots'
 out.mkdir(exist_ok=True,parents=True)
-games=sorted(x.stem for x in (base/'games').glob('*.js'))
+games=sorted(x.stem for x in (base/'games').glob('*.js') if x.stem not in {'haunt','powder'})
 selected=sys.argv[1:] or [g for g in games if not (base/'scenes'/(g+'.js')).exists()]
 def serve(route):
     path=route.request.url.split('127.0.0.1:4001/')[-1]
@@ -36,10 +36,10 @@ with sync_playwright() as pw:
           const canvas=document.querySelector('canvas'), c=canvas.getContext('2d',{alpha:false})
           const s=g.create(id==='undertow'?13:id==='sprint'?123:327,false)
           const seconds={undertow:3.5,skyline:2.15,starhold:8.58,nightshift:7.6,hollow:2.1,
-            galley:1.16,powder:4.2,volley:3.8,switchyard:2.9,fireflies:1.22,
+            galley:1.16,volley:3.8,switchyard:2.9,fireflies:1.22,
             tempest:8.3,kiln:3.54,pinball:7.25,museum:1.95,orchard:13.2,
             rescue:3.48,rocket:5.64,bulwark:10.46,runes:1.18,bloom:1.55,
-            drift:1.24,bounce:1.7,frost:1.2,haunt:10.2,gold:2.35,
+            drift:1.24,bounce:1.7,frost:1.2,gold:2.35,
             cosmos:2.2,sprint:1.9,beat:11.85,wreck:1.75,dragons:2.3}
           const pad=(i,n)=>{
             const t=n/120,dir=i?1:-1
@@ -60,7 +60,6 @@ with sync_playwright() as pw:
               case 'nightshift': x=t<1.45?dir:t>8.22?-dir:0;y=t<1.35?-1:0;b=t>7.2;break
               case 'hollow': x=dir;y=t<.98?-1:0;a=true;break
               case 'galley': x=dir;y=1;a=true;break
-              case 'powder': ap=n===(i?438:456);b=true;break
               case 'volley':ap=n===(i?396:423);break
               case 'fireflies': x=dir;y=dir;break
               case 'tempest': x=t<1?1:0;y=t<.6?-1:0;break
@@ -74,7 +73,6 @@ with sync_playwright() as pw:
               case 'bloom': x=t<.65?dir:0;y=t<.93?-1:0;a=true;break
               case 'drift':bp=n===60;break
               case 'frost':x=t<.29?dir:0;y=t>.57&&t<.79?dir:0;break
-              case 'haunt':x=t<1.2?1:0;bp=i&&n===1130;break
               case 'gold':ap=n===(i?188:220);break
               case 'sprint':break
               case 'wreck':ap=n===(i?180:187);break

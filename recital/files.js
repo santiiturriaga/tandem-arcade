@@ -67,9 +67,9 @@ export function conversation(s){
   if(s.reading===-1)return {
     ...cast[0],turns:[0,1,0,1],lines:[
       'Welcome to the Meridian. You’re the people I called about the phone?',
-      'That’s us. Which room is having trouble?',
+      s.solo?'That’s me. Which room is having trouble?':'That’s us. Which room is having trouble?',
       'Seven-oh-seven. They’ve called three times since lunch. The last door on that floor is 706.',
-      'We’ll take the elevator up. Can we borrow that flashlight?'
+      s.solo?'I’ll take the elevator up. May I borrow your flashlight?':'We’ll take the elevator up. Can we borrow that flashlight?'
     ]}
   if(s.reading===3)return {name:'A voice on the line',role:'Room 707',turns:[0,2,0],lines:[
     'Hello? I can hear your shoes on the other side of the wall.',
@@ -98,7 +98,7 @@ export function conversation(s){
   ]}
 }
 export function lineSpeaker(s){
-  const info=conversation(s),who=info.turns[s.line]
+  const info=conversation(s),who=s.solo&&info.turns[s.line]?1:info.turns[s.line]
   return who?{name:who===1?'Ellis':'Morgan',role:'Investigator',who}:info
 }
 export const notebook=s=>{

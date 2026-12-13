@@ -2,7 +2,7 @@ import * as T from 'three'
 import {rng} from '../lib/kit.js'
 import {range,pi,tau,mesh,group,ink,material} from './renderKit.js'
 import {sculpt} from './piecesKit.js'
-import {makeShip} from './pieces.js'
+import {makeShip} from './fleetVessels.js'
 import {particles} from './oceanSpray.js'
 
 // A winding, eroded shelf in the foreground, with successively softer
@@ -49,21 +49,23 @@ function headlands(world,rand,wind){
     [-.93,28,1.17,4.94,.081],[.91,44,.92,6.9,.36],[1.04,24,.84,3.4,.075],[1.97,58,1.55,8,.51],
     [2.57,31,1.15,4.2,.14],[-2.57,71,1.8,11,.57],[-1.4,47,1.08,6,.32]])bank(...args)
 
-  // Each stack has its own joint angles, erosion profile and waterline.
+  // Follow a dipping fault across the shelf. Long cracks run all the way
+  // up a face, while the narrower ledges break off at different heights.
   function crag(x,z,w,d,h){
-    const n=8,angles=range(n).map(i=>tau*(i+rand()*.44)/n)
-    const radii=range(n).map(()=>.73+rand()*.42)
-    const lean=(rand()-.5)*.64
-    const stone=new T.Color(rand()<.58?0x4f4940:0x45494b)
-    const levels=[[-.16,1.15],[.11,.98],[.48,.82],[.87,.71],[1,.51],[1.03,.013]]
+    const n=h>.6?14:9,angles=range(n).map(i=>tau*(i+rand()*.51)/n)
+    const radii=range(n).map((_,i)=>(.85+rand()*.25)*(i%4===1?.78:1))
+    const dip=Math.sin(x*.35+z*.26),lean=(rand()-.5)*.31+.22*dip
+    const stone=new T.Color(rand()<.52?0x756658:0x56616a)
+    const cut=.35+rand()*.31
+    const levels=[[-.16,1.15],[.08,.985],[cut-.06,.937],[cut,.801],[.84,.787],[.977,.643],[1,.47],[1.018,.006]]
     for(const [j,[v,scale]] of levels.entries()){
       const start=vertices.length/3
       for(let i=0;i<n;i++){
-        const a=angles[i],r=scale*radii[i]*(.91+rand()*.23)
-        const dx=w*(r*Math.sin(a)+v*lean*1.35),dz=d*r*Math.cos(a)
-        const y=j?h*(v+.15*dx/w+rand()*.064):-.27
-        const tone=stone.clone().multiplyScalar((.62+rand()*.63)*(.47+.8*v))
-        if(j===4&&h>1&&rand()>.27)tone.lerp(new T.Color(0x7c774c),.62)
+        const a=angles[i],r=scale*radii[i]*(.97+rand()*.08)
+        const dx=w*(r*Math.sin(a)+v*lean),dz=d*r*Math.cos(a)
+        const y=j?h*(v+.194*dip*dx/w+.079*dz/d+rand()*.043):-.29
+        const tone=stone.clone().multiplyScalar((.76+rand()*.43)*(.34+.81*v)*(j===3?.61:1))
+        if(j>=5&&h>1&&rand()>.23)tone.lerp(new T.Color(0x80804c),.58)
         tone.lerp(haze,.013+Math.min(.12,Math.max(0,Math.hypot(x,z)-18)*.004))
         if(j===1){
           if(i)strand.lineTo(x+dx,z+dz)
@@ -94,6 +96,9 @@ function headlands(world,rand,wind){
   reef(-1.7,24,5.2,2.8,2.8,31)
   reef(21.8,8.2,3.94,2.3,1.9,29)
   reef(-18.4,4.1,3.25,2.44,1.63,22)
+  for(const [x,z,w,d,h] of [[-15.2,-15.4,1.17,1.52,2.32],[-14.26,-15.1,.84,1.22,1.74],
+    [-13.66,-15.64,.39,.86,1.91],[12.91,-16.4,.89,.97,2.61],[12.16,-16.73,.53,.71,1.78],
+    [14.32,-16.71,1.41,1.33,1.9],[11.67,-17.24,.41,.63,1.27]])crag(x,z,w,d,h)
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -110,18 +115,34 @@ function headlands(world,rand,wind){
     fragmentShader:`
       varying vec3 rock,face,tone;
       uniform sampler2D wind;
+      vec3 relief(vec3 p,vec3 weight){
+        return texture2D(wind,p.xy).rgb*weight.z+
+               texture2D(wind,p.zy).rgb*weight.x+
+               texture2D(wind,p.xz).rgb*weight.y-.5;
+      }
       void main(){
-        vec2 q=vec2(rock.x+.51*rock.z,rock.y-.14*rock.x+.12*rock.z);
-        vec3 coarse=texture2D(wind,q*vec2(.28,.43)).rgb-.5;
-        vec3 grain=texture2D(wind,q*vec2(.91,1.85)+.16*coarse.rb,-.6).rgb-.5;
-        vec3 n=normalize((gl_FrontFacing?face:-face)+.63*coarse+.41*grain);
-        float light=max(.0,dot(n,normalize(vec3(.69,.63,-.57))));
-        float vein=texture2D(wind,q*vec2(.24,.53)+grain.rg*.2).b-.5;
         float detail=1.-smoothstep(24.,62.,length(cameraPosition-rock));
-        vec3 c=tone*(.43+light*.69+.33*n.y+detail*(.48*vein+.74*grain.b+.43*coarse.b));
-        c+=vec3(.105,.085,.048)*smoothstep(.23,.69,coarse.b+grain.b*.45+n.y*.24);
+        vec3 facet=normalize(cross(dFdx(rock),dFdy(rock)));
+        vec3 base=normalize(mix(gl_FrontFacing?face:-face,facet,.48*detail));
+        vec3 weight=base*base;
+        weight*=weight;
+        weight/=dot(weight,vec3(1.));
+        vec3 p=rock;
+        p.y+=rock.x*.223-rock.z*.087+.08*sin(rock.x*3.2);
+        vec3 coarse=relief(p*vec3(.41,.72,.49),weight);
+        vec3 grain=relief(p*vec3(2.2,4.1,2.47)+coarse.b*.09,weight);
+        vec3 n=normalize(base+.46*coarse+.41*grain);
+        float light=max(.0,dot(n,normalize(vec3(.69,.63,-.57))));
+        float strata=p.y*19.+2.2*coarse.b+.62*grain.b;
+        float crack=smoothstep(.63,.99,sin(strata)+grain.b*.41)*(1.-smoothstep(.6,2.,fwidth(strata)));
+        float chips=smoothstep(.21,.46,grain.b+.56*coarse.r);
+        float edge=1.-smoothstep(.0,.17,rock.y+.065*coarse.r+.044*grain.g);
+        vec3 c=tone*(.54+light*.74+.31*n.y+detail*(.81*grain.b+.39*coarse.b-.295*crack));
+        c+=vec3(.109,.085,.062)*chips*detail;
+        c+=vec3(.073,.089,.016)*smoothstep(.35,.78,coarse.b+grain.b*.53+n.y*.34);
+        c=mix(c,c*vec3(.41,.58,.63)+vec3(.012,.023,.034)*max(.0,n.y),edge);
         float distanceToEye=length(cameraPosition-rock);
-        float mist=.23*smoothstep(25.,81.,distanceToEye)+.065*exp(-max(.0,rock.y)*2.);
+        float mist=.23*smoothstep(25.,81.,distanceToEye)+.024*exp(-max(.0,rock.y)*2.);
         c=mix(max(c,vec3(.014,.022,.027)),vec3(.46,.61,.72),mist);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
@@ -149,21 +170,37 @@ function headlands(world,rand,wind){
 
 function lighthouse(world){
   const m=sculpt(),tower=group(world,-11.5,.17,-19)
+  m.rod(0x514c44,[.24,.37,0],[.24,1.165,0],1.04,.875,12)
+  m.rod(0x8a8378,[.24,1.165,0],[.24,1.206,0],.895,.895,12)
   m.rod(0x4b5559,[0,.6,0],[0,1.22,0],.48,.39,12)
   m.rod(0xede6cd,[0,1.2,0],[0,2.97,0],.32,.203,16)
   for(const y of [1.53,2.42])m.rod(0xb64c38,[0,y,0],[0,y+.24,0],.413-y*.065,.394-y*.065,16)
-  for(const y of [1.48,1.94,2.34,2.72])m.box(0x213743,0,y,.393-y*.065,.065,.127,.032)
+  for(const y of [1.45,1.94,2.28,2.8]){
+    const z=.438-y*.076
+    m.box(0x213743,0,y,z,.065,.117,.032)
+    m.box(0xe3e4d5,0,y-.067,z,.101,.017,.038)
+  }
   m.rod(0x1c3845,[0,2.95,0],[0,3.06,0],.325,.325,16)
   m.rod(0xffd46c,[0,3.06,0],[0,3.35,0],.185,.185,12)
   for(let i=0;i<8;i++){
     const x=.185*Math.sin(i*pi/4),z=.185*Math.cos(i*pi/4)
     m.rod(0x283442,[x,3.03,z],[x,3.35,z],.017)
   }
+  for(let i=0;i<16;i++){
+    const rim=(j,y)=>[.316*Math.sin(j*pi/8),y,.316*Math.cos(j*pi/8)]
+    m.rod(0x243340,rim(i,3.06),rim(i,3.224),.008)
+    for(const y of [3.145,3.224])m.rod(0x243340,rim(i,y),rim(i+1,y),.007)
+  }
   m.rod(0x9d3c27,[0,3.35,0],[0,3.58,0],.286,.024,12)
-  m.box(0xdccfb9,.61,1.33,.16,.69,.4,.55)
-  m.box(0x8b4030,.61,1.56,.16,.79,.096,.64)
-  m.box(0x6d4331,.863,1.659,.14,.091,.25,.105)
-  for(const x of [.44,.76])m.box(0x173744,x,1.36,.44,.102,.174,.03)
+  m.rod(0x223443,[0,3.57,0],[0,3.698,0],.021,.009)
+  m.box(0xdccfb9,.61,1.37,.16,.69,.36,.55)
+  for(const s of [-1,1])m.box(0x8b4030,.61,1.624,.16+s*.155,.79,.042,.36,0,.451*s)
+  m.box(0x6d4331,.863,1.714,.14,.091,.25,.105)
+  for(const x of [.47,.76]){
+    m.box(0x173744,x,1.39,.44,.108,.143,.03)
+    m.box(0xe7e2ce,x,1.39,.461,.009,.143,.01)
+    m.box(0xe7e2ce,x,1.39,.461,.108,.009,.01)
+  }
   mesh(tower,m.geometry(),material(0xffffff,{vertexColors:true,roughness:.74}))
   mesh(tower,new T.SphereGeometry(.145,8,6),ink(0xfff8c4),0,3.19,.09)
 }
@@ -186,8 +223,9 @@ export function coast(world,wind){
     left.scale.x=-1
     return {v,left,right,x:rand()*12-6,y:rand()*2.12+1.56,z:-11-rand()*8}
   })
-  const liners=[makeShip(4),makeShip(3)]
-  for(const ship of liners)world.add(ship)
+  const escort=[makeShip(5,0),makeShip(4,1)],portrait=matchMedia('(max-aspect-ratio: 1/1)')
+  world.add(...escort)
+  world.userData.beacon=group(escort[0],...escort[0].userData.signal)
   return {coastMap,update(time){
     for(const [x,z,phase,height] of breakers){
       const u=(time*.42+phase)%1
@@ -206,13 +244,18 @@ export function coast(world,wind){
       v.rotation.y=-time*.16-.88+i*.063
       left.rotation.z=-(right.rotation.z=.13+Math.sin(time*4.46+i*1.83)*.47*Math.max(0,Math.sin(time*.67+i)))
     }
-    for(const [i,ship] of liners.entries()){
-      const x=i?-7.6+Math.sin(time*.044)*1.55:7.1+Math.cos(time*.039)*1.18,z=i?-4.75:-6.85
-      const scale=i?1.05:1.29
+    for(const [i,ship] of escort.entries()){
+      // Stagger the escorts in a narrow viewport so the signal can still
+      // be seen leaving the flagship above the chart.
+      const narrow=portrait.matches
+      const x=i?(narrow?-1.46:-5.71)+Math.sin(time*.044)*.68:(narrow?.78:4.68)+Math.cos(time*.039)*.385
+      const z=narrow?(i?-6.56:-4.85):(i?-5.16:-5.38)
+      const scale=i?1.13:1.38
       ship.scale.setScalar(scale)
-      ship.position.set(x,-.052+.035*Math.sin(time*1.4+i),z)
-      ship.rotation.set(.047*Math.sin(time+i),0,.018*Math.cos(time*1.2+i))
-      world.userData.hulls[5+i].set(x,z,(i?1.065:1.435)*scale,scale)
+      ship.position.set(x,-.047*scale+.012*Math.sin(time*.83+i),z)
+      ship.rotation.set(.019*Math.sin(time+i),0,.008*Math.cos(time*.87+i))
+      ship.userData.radar.rotation.y=time*1.6+i
+      world.userData.hulls[5+i].set(x,z,(i?1.139:1.435)*scale,scale)
     }
   }}
 }

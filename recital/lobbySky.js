@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {boulevard} from './cityTraffic.js'
+import {streetscape} from './cityBlocks.js'
 import {surface,noise,oval,path,radial} from '../mystery/world/noirKit.js'
 
 // A continuous night panorama with its own atmospheric depth, seen through
@@ -144,25 +146,33 @@ export function manhattan(k){
       gl_Position.z=gl_Position.w;`)
     s.fragmentShader='varying vec3 sight; uniform float morning,flash; uniform sampler2D fork;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec3 dir=normalize(sight);
-      vec2 uvCity=vec2(.477+atan(dir.x,-dir.z)*.477465,.374+.726*asin(dir.y));
-      vec3 skyline=texture2D(map,uvCity).rgb;
+      float longitude=.473+atan(dir.x,-dir.z)*.47746483;
+      float latitude=.365+.693*asin(clamp(dir.y,-1.,1.));
+      vec2 uvCity=vec2(.05517578+fract(longitude)*.94482422,latitude);
+      // atan jumps by a full turn at due south. Its analytic derivative
+      // avoids selecting the blurriest mip on those two screen pixels.
+      vec2 tangent=vec2(-dir.z,dir.x)*(.47746483*.94482422)/max(.0001,dot(dir.xz,dir.xz));
+      vec2 dx=vec2(dot(tangent,dFdx(dir.xz)),dFdx(latitude));
+      vec2 dy=vec2(dot(tangent,dFdy(dir.xz)),dFdy(latitude));
+      vec3 skyline=textureGrad(map,uvCity,dx,dy).rgb;
+      skyline=mix(skyline,vec3(.002,.005,.015),smoothstep(.84,1.16,latitude));
       vec3 dusk=vec3(.83,.44,.215)*smoothstep(.35,.55,uvCity.y)*smoothstep(.031,.148,skyline.b);
       if(flash>0.) skyline+=flash*(texture2D(fork,uvCity).rgb*5.+vec3(.125,.216,.346)*smoothstep(.25,.69,uvCity.y));
       diffuseColor.rgb*=skyline+morning*dusk;
     `)
   }
-  const rain=k.unlit(surface(512,512,(c,w,h)=>{
+  const rain=k.unlit(surface(1024,1024,(c,w,h)=>{
     for(let i=0;i<236;i++){
       const x=rnd()*w,y=rnd()*h,a=rnd()
-      path(c,[[x,y],[x+3+a*9,y-12-a*32]],null,'#cceeff57',.3+a*.95)
+      path(c,[[x,y],[x+3+a*9,y-13-a*32]],null,'#cceeff48',.26+a*.81)
     }
   },true),{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
-  const drops=k.unlit(surface(512,512,(c,w,h)=>{
-    for(let i=0;i<1600;i++){
-      const x=rnd()*w,y=rnd()*h,r=.52+rnd()**4*3.2
-      oval(c,x,y,r,r*1.47,'#0b142887',.135)
-      oval(c,x-r*.16,y+r*.81,r*.67,r*.52,'#d4f6ff9c')
-      if(i%11===0)path(c,[[x,y],[x+1,y-9],[x,y-17],[x+3,y-36-rnd()*94]],null,'#c6eeff44',r*.62)
+  const drops=k.unlit(surface(1024,1024,(c,w,h)=>{
+    for(let i=0;i<2240;i++){
+      const x=rnd()*w,y=rnd()*h,r=.54+rnd()**5*3.33
+      oval(c,x,y,r,r*1.47,'#0b14285f',.135)
+      oval(c,x-r*.16,y+r*.81,r*.67,r*.52,'#d4f6ff76')
+      if(i%11===0)path(c,[[x,y],[x+1,y-9],[x,y-17],[x+3,y-36-rnd()*94]],null,'#c6eeff2e',r*.44)
     }
   },true),{transparent:true,depthWrite:false,opacity:.66})
   return {pane,rain,drops,morning,flash}
@@ -171,16 +181,30 @@ export function manhattan(k){
 // One atlas, repeated by storey. Recessed windows, warm apartment interiors
 // and the shapes of half-drawn blinds remain legible from the nearest sill.
 export function cityBlocks(k,house){
-  const {pane,rnd,choose,unlit,box,cyl,at,plane}=k
+  const {pane,rnd,choose,unlit}=k
+  // Overlap the two ends of the painted horizon before wrapping. Using
+  // the same scale on both ends keeps the mip gradients continuous.
+  const map=pane.map
+  map.wrapS=T.ClampToEdgeWrapping
+  const edge=map.image.getContext('2d')
+  const seam=document.createElement('canvas')
+  seam.width=113;seam.height=1024
+  const patch=seam.getContext('2d')
+  patch.drawImage(map.image,0,0)
+  patch.globalCompositeOperation='destination-in'
+  const transition=patch.createLinearGradient(0,0,seam.width,0)
+  transition.addColorStop(0,'#0000');transition.addColorStop(.89,'#000')
+  patch.fillStyle=transition;patch.fillRect(0,0,seam.width,seam.height)
+  edge.drawImage(seam,2048-seam.width,0)
   pane.side=T.BackSide
   pane.vertexColors=false
   pane.depthWrite=false
   const sphere=new T.Mesh(new T.SphereGeometry(32,40,18),pane)
   sphere.frustumCulled=false
   sphere.name='Evening above Lexington Avenue'
-  sphere.renderOrder=2
+  sphere.renderOrder=-5
   house.add(sphere)
-  const blocks=unlit(null,{fog:false})
+
   const facade=unlit(surface(768,768,(c,w,h)=>{
     const rect=(x,y,a,b,ink)=>{c.fillStyle=ink;c.fillRect(x,y,a,b)}
     rect(0,0,w,h,'#293748')
@@ -204,85 +228,12 @@ export function cityBlocks(k,house){
     }
     noise(c,w,h,rnd,13)
   },true),{fog:false})
-  const flat=[-Math.PI/2,0,0],ink=0x111d2a
-  const wet=unlit(surface(512,512,(c,w,h)=>{
-    c.fillStyle='#152434';c.fillRect(0,0,w,h)
-    for(let i=0;i<180;i++){
-      const x=rnd()*w,y=rnd()*h,r=3+rnd()*23
-      oval(c,x,y,r,r*.39,'#7290b210')
-      path(c,[[x-r,y],[x,y-1],[x+r*.93,y+2]],null,'#739aba33',rnd())
-    }
-    noise(c,w,h,rnd,19)
-  },true),{fog:false})
-  plane(0,-.58,0,98,98,0xffffff,wet,flat,13,13)
-  function cab(x,z,color){
-    at(x,-.577,z,0,()=>{
-      box(0,.061,0,4.2,.08,1.76,0x101923,blocks)
-      box(0,.641,0,4.12,.668,1.548,color,blocks)
-      box(-.391,1.166,0,2.131,.503,1.337,0x24364c,blocks)
-      box(-.384,1.469,0,2.078,.12,1.39,color,blocks)
-      for(const dx of [-1.421,-.407,.633])box(dx,1.203,0,.058,.479,1.361,color,blocks)
-      for(const s of [-1,1]){
-        box(0,.698,.784*s,3.975,.043,.028,0xd8c2a1,blocks)
-        box(1.96,.695,s*.608,.244,.187,.114,0xffdb91,blocks)
-        for(const dx of [-1.3,1.296]){
-          cyl(dx,.377,s*.763,.371,.191,0x0d141d,blocks,12,.371,flat)
-          cyl(dx,.377,s*.861,.18,.025,0x9d9b89,blocks,10,.18,flat)
-        }
-      }
-      box(-.38,1.591,0,.448,.132,.354,0xffce79,blocks)
-    })
-  }
-  function block(x,z,w,n){
-    const h=n*2.78
-    box(x,h/2-.58,z-2.42,w,h,4.83,ink,blocks)
-    plane(x,h/2-.58,z,w,h,0xf4f3fb,facade,null,w/10,n/4)
-    for(const s of [-1,1]){
-      plane(x+s*w/2+s*.013,h/2-.58,z-2.42,4.8,h,0x858fa0,facade,[0,s*Math.PI/2,0],.5,n/4)
-      box(x+s*(w/2-.107),h/2-.58,z+.069,.21,h,.217,0x3b4857,blocks)
-    }
-    for(const y of [h-.58,h-.86,2.17])box(x,y,z-2.41,w+.47,.16,5.41,0x455468,blocks)
-    for(let i=0;i<w-2;i+=3.74){
-      const xx=x-w/2+1.775+i
-      box(xx,1.821,z+.347,3.31,.117,1.13,choose([0x334552,0x6d3540,0x203640]),blocks,[.23,0,0])
-      box(xx,1.631,z+.877,3.32,.154,.062,ink,blocks)
-      box(xx,1.612,z+.912,2.95,.033,.027,0xf8c385,blocks)
-    }
-    if(rnd()<.54){
-      for(const s of [-1,1])box(x+s*.61,h+.02,z-1.6,.096,1.37,.097,ink,blocks)
-      cyl(x,h+1.04,z-1.6,1.03,1.59,0x1b2833,blocks,10)
-      cyl(x,h+2.139,z-1.6,1.17,.69,ink,blocks,10,.076)
-      for(const y of [.492,1.458])cyl(x,h+y,z-1.6,1.054,.059,0x46515a,blocks,10)
-    }
-  }
-  for(let j=0;j<4;j++){
-    const length=j%2?20:36
-    at(0,0,0,j*Math.PI/2,()=>{
-      const edge=j%2?18:10
-      box(0,-.471,-edge-12.36,length+19,.22,2.94,0x3a4656,blocks)
-      cab(j%2?-6.7:3.62,-edge-9.26,j%2?0x77372d:0xb57a2a)
-      cab(j%2?4.6:-9.09,-edge-4.21,0x253848)
-      for(let i=-4;i<=4;i++)box(-1.97,-.557,-edge-6.911+i*.785,2.1,.015,.308,0x7c8491,blocks)
-      box(0,-.438,-edge-1.47,length+5.6,.28,3.02,0x344354,blocks)
-      for(let i=-length*.5;i<length*.5;i+=1.63)box(i,-.294,-edge-1.46,.015,.012,2.94,0x172431,blocks)
-      for(let i=-length;i<length;i+=2.65)box(i,-.565,-edge-7.04,1.63,.012,.083,0xa2a698,blocks)
-      for(const s of [-1,1]){
-        block(s*12.62,-edge-13.04,10.23,3+((j+(s<0?2:0))%4))
-        block(s*24.2,-edge-12.65,12.64,2+((j+(s<0?1:0))%3))
-        const x=s*(j%2?3.67:5.3),z=-edge-2.52
-        cyl(x,1.377,z,.081,3.312,ink,blocks,9,.046)
-        for(const [y,r,h] of [[-.008,.155,.574],[.33,.102,.146],[2.92,.14,.117],[3.445,.247,.088],[3.532,.069,.118]])
-          cyl(x,y,z,r,h,ink,blocks,8)
-        cyl(x,3.181,z,.126,.437,0xffe5a2,blocks,8,.213)
-        for(const a of [-1,1])k.rod([x+.108*a,2.96,z+.06],[x+.182*a,3.41,z+.109],.016,ink,blocks,5)
-        if(j%2===0)block(s*18.3,-edge-19.77,9.53,7)
-      }
-    })
-  }
-  return (day,flash,dark)=>{
-    const light=.89+.27*day+.69*flash-.38*dark
-    blocks.color.setRGB(light*(1+.39*day),light,light)
-    facade.color.copy(blocks.color)
-    wet.color.copy(blocks.color)
+  const city=streetscape(k,facade)
+  const traffic=boulevard(k,house)
+  const color=new T.Color()
+  return (day,flash,dark,t)=>{
+    const light=.94+.27*day+.69*flash-.38*dark
+    city(color.setRGB(light*(1+.39*day),light,light))
+    traffic(t,light)
   }
 }

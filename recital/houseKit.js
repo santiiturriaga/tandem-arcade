@@ -27,14 +27,14 @@ export function finishes(k) {
     noise(c,w,h,rnd,16)
   },true),33,0x45352c)
   const paper=phong(surface(256,384,(c,w,h)=>{
-    c.fillStyle='#c7c0ad';c.fillRect(0,0,w,h)
+    c.fillStyle='#e4d5bf';c.fillRect(0,0,w,h)
     for(let i=0;i<1000;i++)oval(c,rnd()*w,rnd()*h,3+rnd()*35,1+rnd()*20,rnd()>.5?'#22160904':'#fffbc906')
     for(let j=-1;j<=4;j++)for(let i=-1;i<=2;i++){
       c.save();c.translate(128*i+64*(j&1),96*j)
       for(let n=-5;n<=5;n++) {
         const a=n*.218
-        path(c,[[0,52],[sin(a)*50,37-cos(a)*59],[sin(a)*60,29-cos(a)*66]],null,'#6e513a82',1.65)
-        oval(c,sin(a)*60,29-cos(a)*66,3,7,'#fff5cf85',a)
+        path(c,[[0,52],[sin(a)*50,37-cos(a)*59],[sin(a)*60,29-cos(a)*66]],null,'#7a4c3759',1.65)
+        oval(c,sin(a)*60,29-cos(a)*66,3,7,'#fff5cf64',a)
       }
       path(c,[[-64,-45],[0,53],[64,-45]],null,'#fcdeb9a8',2.3)
       c.restore()
@@ -50,11 +50,11 @@ export function finishes(k) {
         path(c,[[0,0],[r*.23,r*.59],[0,r],[-r*.23,r*.59]],'#532030','#ce985d',r*.026)
         oval(c,0,r*.56,r*.07,r*.13,'#b77d50')
       }
-      oval(c,0,0,r*.3,r*.3,'#d5aa6d');oval(c,0,0,r*.21,r*.21,'#375055')
+      oval(c,0,0,r*.3,r*.3,'#d5aa6d');oval(c,0,0,r*.21,r*.21,'#434057')
       c.restore()
     }
     for(let j=0;j<15;j++)for(let i=0;i<11;i++)rosette(64+i*64,64+j*64,(i+j)%2?14:28,4)
-    for(const [p,l,a] of [[9,18,'#331b24'],[12,3,'#dea969'],[22,6,'#ca9052'],[47,40,'#253f3f'],[71,4,'#d1a865'],[79,3,'#feb763'],[89,4,'#bf7757']]){
+    for(const [p,l,a] of [[9,18,'#331b24'],[12,3,'#dea969'],[22,6,'#ca9052'],[47,40,'#242435'],[71,4,'#d1a865'],[79,3,'#feb763'],[89,4,'#bf7757']]){
       c.strokeStyle=a;c.lineWidth=l;c.strokeRect(p,p,w-2*p,h-2*p)
     }
     for(let y=48;y<=h-48;y+=32)for(const x of [48,w-48])rosette(x,y,18,6)
@@ -78,7 +78,7 @@ export function finishes(k) {
     noise(c,w,h,rnd,21)
   }),6)
   const signs=new Map()
-  function sign(text,ratio=6,back='#102524',ink='#ffdd97',font='Georgia') {
+  function sign(text,ratio=6,back='#291921',ink='#ffdfae',font='Georgia') {
     if(signs.has(text))return signs.get(text)
     const m=phong(surface(768,Math.ceil(768/ratio),(c,w,h)=>{
       c.fillStyle=back;c.fillRect(0,0,w,h)
@@ -141,7 +141,7 @@ function decor(k){
   const tile=phong(surface(768,768,(c,w,h)=>{
     for(let i=0;i<4;i++)for(let j=0;j<4;j++){
       const x=i*192,y=j*192
-      c.fillStyle=(i+j)%2?'#203840':'#d2c6ac';c.fillRect(x,y,192,192)
+      c.fillStyle=(i+j)%2?'#302634':'#d2c6ac';c.fillRect(x,y,192,192)
       c.strokeStyle='#151b1e';c.strokeRect(x,y,192,192)
       c.strokeStyle='#efccb35a';c.strokeRect(x+3,y+3,186,186)
       for(const s of sides)for(const t of sides){
@@ -161,8 +161,8 @@ function decor(k){
   },true),68,0x807064)
   const seal=phong(surface(768,768,(c,w,h)=>{
     c.translate(384,384)
-    const gold='#f4d193',black='#162c35'
-    for(const [r,ink] of [[384,black],[377,gold],[371,black],[357,gold],[350,black],[302,gold],[298,black],[234,'#21505a']])oval(c,0,0,r,r,ink)
+    const gold='#f4d193',black='#221c2a'
+    for(const [r,ink] of [[384,black],[377,gold],[371,black],[357,gold],[350,black],[302,gold],[298,black],[234,'#54293a']])oval(c,0,0,r,r,ink)
     for(let j=0;j<32;j++){
       c.rotate(tau/32)
       path(c,[[-31,-313],[0,-344],[31,-313],[0,-324]],gold)
@@ -173,7 +173,7 @@ function decor(k){
     crown(c,0,14,84,gold,black);noise(c,w,h,rnd,21)
   }),45,0x534638)
   const marquee=unlit(surface(1536,256,(c,w,h)=>{
-    const ink='#ffda90',bg='#112225'
+    const ink='#ffda90',bg='#261621'
     c.fillStyle=bg;c.fillRect(0,0,w,h);border(c,w,h,'#c89050')
     c.textAlign='center';c.fillStyle=ink;c.shadowColor='#fa9039';c.shadowBlur=16
     c.font='bold 38px Georgia';c.fillText('H   O   T   E   L',768,74)
@@ -182,7 +182,7 @@ function decor(k){
     for(const s of sides)for(let j=0;j<3;j++)c.fillRect(768+s*146,46+j*8,s*(295-j*57),2)
     noise(c,w,h,rnd,12)
   }))
-  const murals=['#18464a','#6a2326','#142e47'].map((field,i)=>phong(surface(512,832,(c,w,h)=>{
+  const murals=['#392433','#6a2326','#142e47'].map((field,i)=>phong(surface(512,832,(c,w,h)=>{
     const ink=['#f9ca75','#fed383','#ffdfa3'][i]
     c.fillStyle=field;c.fillRect(0,0,w,h);border(c,w,h,ink)
     c.save();c.beginPath();c.rect(26,26,460,780);c.clip()

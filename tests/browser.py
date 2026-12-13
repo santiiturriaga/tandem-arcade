@@ -18,16 +18,16 @@ with sync_playwright() as pw:
     ids=p.locator('.card-name [data-game]').evaluate_all('els=>els.map(x=>x.dataset.game)')
     print('Library', len(ids),'games',flush=True)
     print('GPU',p.evaluate("()=>{const gl=document.createElement('canvas').getContext('webgl');return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}"),flush=True)
-    solo={'sunward','fractle','tidefall','joyshift','blina'}
+    solo={'sunward','fractle','tidefall'}
     embedded=solo|{'chimpillion','drivesim','greymere','alpine'}
-    assert len(ids)==len(set(ids))==49 and embedded<=set(ids) and 'deepcut' not in ids
+    assert len(ids)==len(set(ids))==46 and embedded<=set(ids) and not {'deepcut','joyshift','blina','haunt','powder'}.intersection(ids)
     for name,expected in [('Solo only',solo),('Multiplayer',set(ids)-solo)]:
         p.locator(f'[data-genre="{name}"]').click()
         assert set(p.locator('.card-name [data-game]').evaluate_all('els=>els.map(x=>x.dataset.game)'))==expected
     assert '1–2 players' in p.locator('.card:has([data-game="greymere"]) .info').inner_text()
     p.locator('[data-genre="3D"]').click()
     spatial=p.locator('.card-name [data-game]').evaluate_all('els=>els.map(x=>x.dataset.game)')
-    assert 'alibi' in spatial and set(spatial)&embedded=={'drivesim','alpine','fractle','tidefall','joyshift'}
+    assert 'alibi' in spatial and set(spatial)&embedded=={'drivesim','alpine','fractle','tidefall'}
     p.locator('[data-genre="All"]').click()
     p.locator('[data-fav="undertow"]').first.click()
     p.reload(wait_until='networkidle')
@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     stats={}
     testids=sys.argv[2:] or ids
     for n,g in enumerate(testids):
-        if g in embedded|{'chess','reversi','draughts','words','four','cards','fleet'}:continue
+        if g in embedded|{'chess','reversi','draughts','words','four','cards','fleet','kalah'}:continue
         p.locator('[data-game="'+g+'"]:visible').first.click()
         p.locator('[data-action=solo]').click()
         p.locator('#game').wait_for()
@@ -80,13 +80,16 @@ with sync_playwright() as pw:
     # medal or show a score on a game that only reports launches.
     p.evaluate("""()=>{
         const key='tandem.profile.v1',profile=JSON.parse(localStorage.getItem(key))
-        profile.favorites.push('deepcut')
+        profile.favorites.push('deepcut','joyshift','blina','haunt','powder')
+        profile.games.powder={plays:7,duos:5,last:Date.now(),wins:2,best:286,cleared:false}
         profile.games.sunward={plays:1,duos:0,last:Date.now(),wins:0,best:0,cleared:false}
         localStorage.setItem(key,JSON.stringify(profile))
     }""")
     p.reload(wait_until='networkidle')
     p.locator('nav [data-tab=favorites]').click()
     assert p.locator('#grid [data-game=chimpillion]').count()==1
+    assert not set(p.locator('.card-name [data-game]').evaluate_all('a=>a.map(x=>x.dataset.game)')) & {'joyshift','blina','haunt','powder'}
+    assert p.evaluate("JSON.parse(localStorage.getItem('tandem.profile.v1')).games.powder.best")==286
     p.locator('nav [data-tab=progress]').click()
     assert p.locator('.record[data-game=sunward] small').all_inner_texts()==['Plays']
     assert not errors,errors

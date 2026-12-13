@@ -82,3 +82,19 @@ test('The Hotel • street, service aisles, roof and hidden door have reachable 
     assert.deepEqual(waypoint(q.approach,desks[4]),waypoint(q.approach,lift))
   }
 })
+
+test('The Hotel • the expanded dining room has a clear aisle back to the lobby',()=>{
+  const p={x:-24.9,z:5}
+  assert.equal(roomAt(p),3)
+  assert.ok(walkable(p.x,p.z))
+  assert.ok(!walkable(p.x,0))
+  assert.ok(!walkable(-23.46,2.7))
+  assert.ok(!walkable(-23.46,7.3))
+  for(let i=0;i<800&&roomAt(p)!==4;i++){
+    const next=waypoint(p,desks[4]),dx=next.x-p.x,dz=next.z-p.z
+    const k=.04/Math.max(.04,Math.hypot(dx,dz))
+    p.x+=k*dx;p.z+=k*dz
+    assert.ok(walkable(p.x,p.z))
+  }
+  assert.equal(roomAt(p),4)
+})

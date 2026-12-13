@@ -1,3 +1,4 @@
+import { seating, palms, classified } from './office.js'
 import { limestone, brasserie, lawn, cloudBank } from './roomDecor.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -590,20 +591,8 @@ export function oval(k) {
       box(-1.903,3.57,.18,.22,7.2,.29,linen)
     })
   }
-  for(const s of sides)at(s*8.31,-2.9,-4.55,0,()=>{
-    shade(0,0,2.36,2.36)
-    cyl(0,.58,0,.414,1.17,0x385674,undefined,18,.678)
-    cyl(0,1.15,0,.702,.145,brass,gold,22)
-    cyl(0,.068,0,.481,.12,brass,gold,22)
-    cyl(0,1.21,0,.623,.045,0x433129,wood,22)
-    for(let i=0;i<29;i++){
-      const a=i*2.4,h=1.7+rnd()*1.56,w=.45+rnd()*.67
-      rod([0,1.2,0],[w*cos(a),h,w*sin(a)],.026,0x467346)
-      at(w*cos(a),h,w*sin(a),PI/2-a,()=>{
-        ball(0,.07,0,.19,.48,.08,choose([0x497641,0x275c48,0x356542,0x6c933b]),undefined,9,[.64,0,0])
-      })
-    }
-  })
+  seating(k,round)
+  palms(k)
   banner(k,-6.1,-7.18,true)
   banner(k,6.1,-7.18,false)
   at(0,-2.89,-7.22,0,()=>{
@@ -626,15 +615,30 @@ export function oval(k) {
     box(0,1.18,1.193,2.64,1.84,.115,mahogany,wood)
     box(0,1.18,1.263,2.4,1.62,.077,caramel,wood)
     for(let j=-2;j<=2;j++)box(j*.419,1.18,1.319,.05,1.39,.051,mahogany,wood)
+    const escutcheon=k.phong(surface(384,384,(c,w,h)=>{
+      c.translate(w/2,h/2)
+      ellipse(c,0,0,191,191,'#40221b')
+      ellipse(c,0,0,181,181,'#bd8240')
+      ellipse(c,0,0,175,175,'#59311e')
+      for(let i=0;i<40;i++)star(c,155*sin(i*tau/40),155*cos(i*tau/40),6,'#e6b876')
+      eagle(c)
+      noise(c,w,h,rnd,25)
+    }),26,0x704429,{alphaTest:.5})
+    cyl(0,1.18,1.365,.677,.114,mahogany,wood,48,.693,[PI/2,0,0])
+    plane(0,1.18,1.426,1.35,1.35,0xffffff,escutcheon)
+    k.ring(0,1.18,1.437,.684,.024,brass,gold)
     for(const s of sides){
       box(s*1.7,2.56,-.86,.79,.086,.68,0x433029,wood)
       box(s*1.7,2.65,-.86,.742,.087,.632,0x263f4d)
       box(s*1.7,2.701,-.86,.696,.017,.569,brass,gold)
     }
     box(0,2.522,.04,3.45,.039,1.82,0x1e413d)
-    box(0,2.55,.1,1.24,.04,1.56,linen,undefined,[0,.14,0])
-    for(let i=-3;i<=3;i++)box(0,2.574,i*.13,.84,.005,.013,ink,undefined,[0,.14,0])
-    box(.99,2.585,0,.052,.055,.96,brass,gold,[0,-.36,0])
+    for(const s of sides){
+      box(0,2.544,.04+s*.84,3.31,.005,.016,brass,gold)
+      box(s*1.647,2.544,.04,.016,.005,1.68,brass,gold)
+    }
+    classified(k)
+    box(1.409,2.585,0,.052,.055,.96,brass,gold,[0,-.19,0])
     cyl(-2.52,2.58,-.15,.38,.12,brass,gold,24)
     cyl(-2.52,3.09,-.15,.047,1.09,brass,gold)
     cyl(-2.52,3.78,-.15,.51,.64,0xffefc9,basic,26,.336)

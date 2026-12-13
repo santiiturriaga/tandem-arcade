@@ -6,11 +6,38 @@ const {PI,sin,cos,min,max,acos,hypot,atan2}=Math
 const ease=(t,a,b)=>{const f=min(1,max(0,(t-a)/(b-a)));return f*f*(3-2*f)}
 const lerp=(a,b,t)=>a+(b-a)*t
 
+const coats=['#355c83','#964739','#694186','#5b763b','#973961','#216d74']
+const trims=['#96cdff','#ff9a93','#d9afff','#cbef78','#ffabd8','#7be9f9']
+
+// Assign each column a path outside the runner. Pairs fall into single file
+// on their own side of the stairs, then narrow in behind the two door openers.
+function follow(stops,startX,startD,stop,delay,seat,solo){
+  const sign=Math.sign(stop),rank=seat>=6?2:0
+  const order=rank+(solo?0:seat%2)
+  const lane=sign*(1.47+.71*(order%2))-stop
+  const begin=stops[1].time,firstStep=20.88+.74*order-delay
+  const distance=hypot(lane-startX,5.107-startD)
+  const steps=max(5,Math.round(distance/.55))
+  const add=(time,x,d,y=.125)=>stops.push({time,x,d,y})
+  // Travel across the sidewalk, rounding the corner before the balustrade.
+  for(let j=1;j<=steps;j++){
+    const p=j/steps
+    add(lerp(begin,firstStep-.43,p),lerp(startX,lane,p*(1.3-.3*p)),lerp(startD,5.107,order===2?p**3.4:p))
+  }
+  for(let j=0;j<9;j++)add(firstStep+j*.54,lane,5.562+j*4/9,.133+(j+1)*1.2/9)
+  const door=sign*[.87,1.06,.34,1.06][order]-stop
+  for(let j=0;j<4;j++)add(firstStep+4.86+j*.49,lerp(lane,door,((j+1)/4)**(order===2?.56:1)),9.49+.209*j,1.338)
+  for(let j=1;j<=8;j++)add(firstStep+6.33+j*.46,door+sign*.06*max(0,j-3),10.117+.51*j,1.338)
+}
+
 // The cast's single draw per suit uses local matrices for the trunk, pairs
 // of arm segments, then hip/knee/shoe chains. Keep the original face rig
 // for eye movement, and give the clothing a separate set of stunt poses.
-function passenger(index,parent){
-  const actor=createActor(index,true),root=actor.root,rig=root.children[0]
+function passenger(seat,parent,figure,solo,stop,delay){
+  const extra=seat>=2,woman=seat%2===0,closing=solo||!woman
+  const actor=extra?figure(seat,coats[seat-2],trims[seat-2],false,true):createActor(8+seat,true)
+  const root=actor.root,rig=root.children[0]
+  root.name='Investigator '+(seat+1)
   const trunk=rig.children.find(o=>o.isGroup),head=trunk.children[0]
   const shadow=rig.children.find(o=>o.isMesh&&!o.material.userData.woven)
   const cloth=rig.children.find(o=>o.material?.userData.woven).material
@@ -30,7 +57,7 @@ function passenger(index,parent){
   shade.rotation.set(-PI/2,-.25,0,'YXZ')
   shade.renderOrder=1
   parent.add(root,shade)
-  const rotation=new T.Euler(),woman=index===8,scale=rig.scale.y*1000
+  const rotation=new T.Euler(),scale=rig.scale.y*1000
   const joint=(i,p,x,y,z,pitch,yaw=0,roll=0)=>{
     const f=frames[i].makeRotationFromEuler(rotation.set(pitch,yaw,roll,'YXZ')).setPosition(x,y,z)
     if(p>=0)f.premultiply(frames[p])
@@ -57,33 +84,41 @@ function passenger(index,parent){
   // Work in the stopped cab's coordinates. Each mark is a real foot
   // contact, with depth measured up the runner. Opposite shoes stay planted
   // while the moving knee clears the nose of the next stair.
-  const side=woman?-1:1,start=woman?2.656:2.385,startX=woman?-.485:.565
+  const side=woman?-1:1,start=closing?2.385:2.656,startX=closing?.565:-.485
   const marks=[]
-  const mark=(time,d,y=.125)=>marks.push({time,d,y})
-  mark(16.12,start)
-  mark(16.65,start)
-  for(let j=1;j<=5;j++)mark(16.65+j*.525,lerp(start,5.107,j/5))
-  for(let j=0;j<9;j++)mark(19.8+j*.55,5.562+j*4/9,.133+(j+1)*1.2/9)
-  mark(24.75,9.561,1.333)
-  mark(25.26,9.865,1.333)
-  mark(25.72,9.755,1.333)
-  mark(26.48,10.282,1.338)
-  for(let j=1;j<=9;j++)mark(26.48+j*.51,10.282+.543*j,1.338)
+  const begin=extra?(closing?16.82:seat===6?15.08:15.64):16.65
+  const mark=(time,d,y=.125)=>marks.push({time,d,y,x:startX})
+  mark(begin-.53,start)
+  mark(begin,start)
+  if(extra)follow(marks,startX,start,stop,delay,seat,solo)
+  else{
+    for(let j=1;j<=5;j++)mark(16.65+j*.525,lerp(start,5.107,j/5))
+    for(let j=0;j<9;j++)mark(19.8+j*.55,5.562+j*4/9,.133+(j+1)*1.2/9)
+    mark(24.75,9.561,1.333)
+    mark(25.26,9.865,1.333)
+    mark(25.72,9.755,1.333)
+    mark(26.48,10.282,1.338)
+    for(let j=1;j<=9;j++)mark(26.48+j*.51,10.282+.543*j,1.338)
+  }
+  if(extra)for(let j=0;j<marks.length-1;j++){
+    const a=marks[j],b=marks[j+1]
+    a.heading=atan2(b.x-a.x,b.d-a.d)
+  }
   const forward=[0,0],height=[0,0],floor=[0,0],push=new T.Vector3()
   return (t,grip)=>{
     const u=(t-(woman?9.49:12.205))/(woman?1.36:1.498)
     const edge=ease(u,-.27,.67),turn=ease(u,-.4,.47),rise=ease(u,.5,1.35)
     const shuffle=woman?0:ease(u,-.99,-.136)
     const clear=woman?ease(t,11.03,12.71):ease(t,13.98,14.91)
-    const spin=woman?0:ease(t,14.22,15.39),release=ease(t,15.97,16.82)
+    const spin=closing?ease(t,14.22,15.39):0,release=ease(t,15.97,16.82)
     const out=ease(u,.29,1.54)
-    const time=t-(woman?0:.19),walk=time>=16.65
-    const glance=ease(t,12.3,13.88)*(1-ease(t,15.43,16.75))
+    const time=t-(woman||extra?0:.19),walk=time>=begin
+    const glance=extra?0:ease(t,12.3,13.88)*(1-ease(t,solo?13.9:15.43,solo?14.85:16.75))
     let yaw=-1.57-(PI/2)*turn+sin(PI*clear)*(woman?.79:-.48)
-      +(woman?-1.81*glance:PI*spin*(1-release))
+      +(closing?PI*spin*(1-release):-1.81*glance)
     const stance=ease(time,16.65,19.83)
     const arrive=ease(time,19.1,20.2)*(1-ease(time,24.07,24.99))
-    const hands=ease(time,24.66,25.22)*(1-ease(time,25.66,26.18))
+    const hands=extra?0:ease(time,24.66,25.22)*(1-ease(time,25.66,26.18))
     let motion=.94*sin(PI*clear)+.32*sin(PI*rise)+.46*sin(PI*spin)+.38*sin(PI*release)
     let phase=clear*PI*(woman?3:1)+spin*2*PI+release*3*PI+(woman?0:PI)
     let step=sin(phase)*motion
@@ -107,8 +142,16 @@ function passenger(index,parent){
       height[1-swing]=b.y
       forward[swing]=(lerp(a.d,c.d,ease(p,.028,.962))-d)*1000
       forward[1-swing]=(b.d-d)*1000
+      if(extra){
+        // Project heel travel onto the current direction of the stride.
+        x=.5*lerp(a.x+b.x,b.x+c.x,f)
+        const angle=lerp(a.heading,b.heading,ease(p,0,1))
+        yaw=-PI-angle
+        forward[swing]=forward[swing]*cos(angle)+(lerp(a.x,c.x,ease(p,.028,.962))-x)*1000*sin(angle)
+        forward[1-swing]=forward[1-swing]*cos(angle)+(b.x-x)*1000*sin(angle)
+      }
       phase=PI*(j+p+(woman?0:1))
-      motion=ease(time,16.65,17.07)*(1-.85*ease(time,24.82,25.54)*(1-ease(time,25.96,26.51)))
+      motion=ease(time,begin,begin+.42)*(1-.85*ease(time,24.82,25.54)*(1-ease(time,25.96,26.51)))
       step=(forward[1]-forward[0])*.00202
       y=lerp(a.y,b.y,ease(p,0,.81))
       // Limit hip height by the length of both legs, including the
@@ -118,8 +161,10 @@ function passenger(index,parent){
         y=min(y,height[k]+(len-825)*rig.scale.y)
       }
       dip=-4-7*lift*motion
-      x=lerp(startX,.565+side*.558,stance)+.023*motion*sin(phase)+side*.172*ease(time,27,30.2)
-      yaw=-PI-.18*side*sin(PI*stance)+side*.14*hands-.061*side*ease(time,27,29.5)
+      if(!extra){
+        x=lerp(startX,.565+side*.558,stance)+.023*motion*sin(phase)+side*.172*ease(time,27,30.2)
+        yaw=-PI+(solo?.26:-.18*side)*sin(PI*stance)+side*.14*hands-.061*side*ease(time,27,29.5)
+      }
     }
     root.position.set(x,y,-d)
     root.rotation.y=yaw
@@ -128,23 +173,25 @@ function passenger(index,parent){
     shade.visible=rise>.38&&time<19.85
     shade.position.set(x-.808,.133,-d-.278)
     shade.material.opacity=.42*ease(u,.84,1.45)*(1-ease(time,19.19,19.84))
-    actor.animate(t,phase,motion>.05,false)
+    actor.animate?.(t,phase,motion>.05,false)
     const lean=.14*(1-rise)+.64*sin(PI*ease(u,-.09,1.33))+.054*motion+.115*arrive+.127*hands
     const roll=.027*sin(phase)*motion
     trunk.rotation.set(lean,.098*step,roll,'YXZ')
     trunk.position.set(900*roll,dip+900*(1-cos(lean)),-900*sin(lean))
     trunk.updateMatrix();frames[0].copy(trunk.matrix)
-    head.rotation.x+=-.68*lean-.22*ease(t,11.28,12.52)*(1-ease(t,12.65,13.29))
-      -.19*ease(t,16.39,17.23)*(1-ease(t,18.78,19.9))+.134*arrive
-    head.rotation.y+=-.28*turn*(1-rise)+(woman?-.55*glance:.36*sin(PI*spin)-.48*sin(PI*release))
-      +side*.245*sin(PI*ease(time,17.49,18.86))
+    if(head){
+      head.rotation.x+=-.68*lean-.22*ease(t,11.28,12.52)*(1-ease(t,12.65,13.29))
+        -.19*ease(t,16.39,17.23)*(1-ease(t,18.78,19.9))+.134*arrive
+      head.rotation.y+=-.28*turn*(1-rise)+(woman?-.55*glance:.36*sin(PI*spin)-.48*sin(PI*release))
+        +side*.245*sin(PI*ease(time,17.49,18.86))
+    }
     for(let j=0;j<2;j++){
       const s=j*2-1,a=1+j*2,h=5+j*3
       joint(a,0,s*(woman?169:204),1377,-7,-.50*(1-rise)+s*.36*step+.08*rise,0,s*(.098+.078*lean))
       joint(a+1,a,s*15,-299,0,-.26-.69*(1-rise)-.14*max(0,-s*step),0,-s*.051)
       let amount=0
       if(woman&&j===0)amount=ease(t,8.25,8.66)*(1-ease(t,9.39,10.09))
-      if(!woman&&j===1)amount=ease(t,14.94,15.48)*(1-ease(t,15.88,16.33))
+      if(closing&&j===1)amount=ease(t,14.94,15.48)*(1-ease(t,15.88,16.33))
       if(amount>0||s===side&&hands>0){
         // Blend from the animated wrist to the brass rail. The hand lets
         // go while the moving door still has enough momentum to coast.
@@ -169,29 +216,31 @@ function passenger(index,parent){
       const shoe=footprints[j]
       shoe.visible=walk
       if(walk){
-        shoe.position.set(x-s*.102,floor[j]+.004,-d-z*.001-.04)
+        shoe.position.set(x+s*.102*cos(yaw)+z*.001*sin(yaw),floor[j]+.004,-d+z*.001*cos(yaw)-.04)
         shoe.material.opacity=.8*max(0,1-(height[j]-floor[j])*9)
       }
     }
   }
 }
 
-export function investigators(scene,cab,hinge){
+export function investigators(scene,cab,hinge,figure,i,count,stop,delay){
   const pair=new T.Group(),grip=new T.Vector3()
+  const handle=(x,y,z)=>grip.set(x,y,z).applyQuaternion(hinge.quaternion).add(hinge.position)
   pair.name='The investigators';scene.add(pair)
-  const first=passenger(8,pair),last=passenger(9,pair)
+  const solo=count===2*i+1
+  const first=passenger(2*i,pair,figure,solo,stop,delay)
+  const last=solo?null:passenger(2*i+1,pair,figure,false,stop,delay)
   return (t,cinematic)=>{
     pair.visible=cinematic
     if(!pair.visible)return
     if(t<8.02){
       pair.position.copy(cab.position);pair.quaternion.copy(cab.quaternion)
     }else{
-      pair.position.set(-.565,-.125,-35.63)
+      pair.position.set(stop,-.125,-35.63)
       pair.rotation.set(0,0,0)
     }
-    grip.set(-.776,.837,.108).applyQuaternion(hinge.quaternion).add(hinge.position)
-    first(t,grip)
-    grip.set(-1.133,1.304,-.028).applyQuaternion(hinge.quaternion).add(hinge.position)
-    last(t,grip)
+    // A lone passenger takes the closing handoff as well as opening the door.
+    first(t,solo&&t>=12?handle(-1.133,1.304,-.028):handle(-.776,.837,.108))
+    if(last)last(t,handle(-1.133,1.304,-.028))
   }
 }

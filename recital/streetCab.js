@@ -1,10 +1,11 @@
 import * as T from 'three'
-import {PI,surface,sides,noise,oval,path,radial} from '../mystery/world/noirKit.js'
+import {PI,surface,sides,noise,oval,path} from '../mystery/world/noirKit.js'
 import {investigators} from './curbCast.js'
+import {chauffeur,checkMirror} from './curbDriver.js'
 
-const ink=0x12131a,black=0x171824,canary=0xffab12,chrome=0xc0cbce,hide=0x542929
+const ink=0x12131a,canary=0xffab12,chrome=0xc0cbce,hide=0x542929
 const half=PI/2
-export function yellowCab(k,cab,flush,scene){
+export function yellowCab(k,cab,flush,scene,count,figure,roll){
   const {at,box,ball,rod,ring,plane,cyl,face,basic,gold,wood,unlit,phong,pipe,halo,rnd}=k
   const paint=phong(null,65,0x96938e,{emissive:0x411c00}),steel=phong(null,96,0xc9e8fc)
   Object.assign(paint,{envMap:gold.envMap,combine:T.AddOperation,reflectivity:.18})
@@ -26,20 +27,25 @@ export function yellowCab(k,cab,flush,scene){
       c.fillStyle='#edba4e';c.fillRect(j*24,24*(j%2),24,24)
     }
   },true))
-  const sign=(txt,bg,fg)=>unlit(surface(512,128,(c,w,h)=>{
+  const sign=(txt,bg,fg,worn=true)=>unlit(surface(512,128,(c,w,h)=>{
     c.fillStyle=bg;c.fillRect(0,0,w,h)
     c.fillStyle=fg;c.textAlign='center';c.font='bold 99px Georgia'
     c.fillText(txt,w*.5,98,461)
-    c.strokeStyle=fg;c.lineWidth=3;c.strokeRect(4,4,w-8,h-8);noise(c,w,h,rnd,15)
+    c.strokeStyle=fg;c.lineWidth=3;c.strokeRect(4,4,w-8,h-8)
+    if(worn)noise(c,w,h,rnd,15)
   }))
-  const roof=sign('T A X I','#ffdc86','#231d14'),plate=sign('N.Y.  •  38   5T93','#281f1b','#efbf63')
-  const emblem=phong(surface(512,256,(c,w,h)=>{
+  const roof=sign('T A X I','#ffdc86','#231d14')
+  const numbers=['5T93','4B61','8C42','3P17']
+  const plateFor=id=>sign('N.Y.  •  38   '+id,'#281f1b','#efbf63',id===numbers[0])
+  const plate=plateFor(numbers[0])
+  const badgeFor=id=>phong(surface(512,256,(c,w,h)=>{
     c.fillStyle='#ffb51f';c.fillRect(0,0,w,h)
     c.textAlign='center';c.fillStyle='#201d1a'
     c.font='bold 86px Georgia';c.fillText('FIFTH AVE.',256,91,475)
     c.font='bold 34px Georgia';c.fillText('C A B   C O M P A N Y',256,146)
-    c.font='48px Georgia';c.fillText('•  5T93  •',256,218)
+    c.font='48px Georgia';c.fillText('•  '+id+'  •',256,218)
   }))
+  const emblem=badgeFor(numbers[0])
   const side=(x,y,z,w,h,m,repeat=1)=>plane(x,y,z,w,h,0xffffff,m,[0,z<0?PI:0,0],repeat)
   // A separate hinged, glazed coach door closes into the rear quarter.
   function door(s,back){
@@ -65,7 +71,15 @@ export function yellowCab(k,cab,flush,scene){
     const grip=x+(back?-.375:.294)
     rod([grip-.07,.855,s*.922],[grip+.07,.855,s*.922],.016,chrome,steel)
     ball(grip+.066,.855,s*.897,.026,.026,.034,chrome,steel)
-    if(!back)side(x,.682,s*.883,.521,.262,emblem)
+    if(!back){
+      side(x,.682,s*.883,.521,.262,emblem)
+      for(const d of sides){
+        box(x,.682+d*.141,s*.887,.561,.009,.012,0x854822)
+        box(x+d*.284,.682,s*.887,.009,.29,.012,0x854822)
+        ball(x+d*.252,.682,s*.892,.011,.011,.006,chrome,steel)
+      }
+      rod([x-.307,1.048,s*.86],[x-.263,1.589,s*.86],.009,chrome,steel)
+    }
   }
   const hinge=new T.Group()
   hinge.position.set(1.177,0,-.85);cab.add(hinge)
@@ -128,7 +142,7 @@ export function yellowCab(k,cab,flush,scene){
   ball(-2.35,.983,0,.012,.039,.033,0xffd678,gold)
   rod([-2.179,1.054,0],[-2.222,1.149,0],.014,chrome,steel)
   for(const s of sides)rod([-2.222,1.149,0],[-2.14,1.163,s*.105],.022,chrome,steel,8,.006)
-  for(let j=-12;j<=12;j++)box(-2.306,.766,j*.032,.023,.529,.015,chrome,steel)
+  for(let j=-10;j<=10;j++)box(-2.306,.766,j*.038,.011,.529,.012,chrome,steel)
   // Covered spare and the pressed metal luggage rack.
   cyl(2.184,.843,0,.369,.218,ink,steel,32,.369,[0,0,half])
   cyl(2.309,.843,0,.307,.032,canary,paint,32,.307,[0,0,half])
@@ -145,7 +159,16 @@ export function yellowCab(k,cab,flush,scene){
   box(-.318,1.845,0,.353,.095,.751,ink,steel)
   box(-.318,1.977,0,.262,.252,.698,ink,steel)
   for(const s of sides)plane(-.318+s*.133,1.978,0,.683,.236,0xffffff,roof,[0,s*half,0])
-  plane(-.318,1.977,-.352,.252,.205,0xffffff,roof,[0,PI,0])
+  for(const s of sides){
+    plane(-.318,1.977,s*.352,.252,.205,0xffffff,roof,[0,s<0?PI:0,0])
+    box(-.318,2.102,s*.351,.257,.015,.018,chrome,steel)
+    box(-.318,1.865,s*.351,.268,.015,.018,chrome,steel)
+    for(const x of [-.451,-.185])box(x,1.98,s*.351,.014,.245,.014,chrome,steel)
+    // Twin coach lines follow the raised centre ridge down the bonnet.
+    rod([-2.104,1.105,s*.169],[-1.012,1.143,s*.267],.009,chrome,steel)
+    rod([-2.043,1.142,s*.434],[-1.103,1.163,s*.434],.008,ink,steel)
+    rod([-2.043,1.15,s*.434],[-1.103,1.171,s*.434],.006,chrome,steel)
+  }
   // Pleated leather, walnut fascia, a metered fare and the split windshield.
   for(const x of [.038,1.29]){
     box(x,.781,0,.118,.543,1.519,hide,wood,[0,0,-.09])
@@ -173,27 +196,7 @@ export function yellowCab(k,cab,flush,scene){
   box(-.736,1.568,0,.063,.101,.304,ink,steel)
   box(-.705,1.572,0,.013,.083,.273,0x465966,steel)
   rod([-.795,1.664,0],[-.733,1.573,0],.014,chrome,steel)
-  ring(-.634,1.03,.397,.204,.016,ink,wood,[0,half,-.34])
-  rod([-.828,.82,.397],[-.638,1.033,.397],.034,chrome,steel)
-  // Driver in silhouette, with the light just picking out his cap and cuffs.
-  ball(-.178,.993,.425,.177,.31,.248,0x222638)
-  cyl(-.168,1.193,.425,.087,.178,0x915c42)
-  ball(-.191,1.342,.425,.135,.181,.119,0xb37b50,undefined,16)
-  ball(-.147,1.398,.425,.129,.134,.131,0x28191b,undefined,16)
-  cyl(-.174,1.457,.425,.147,.036,0x614438,wood,16)
-  ball(-.192,1.47,.425,.171,.093,.156,0x292934,undefined,16)
-  ball(-.293,1.446,.425,.149,.019,.128,ink,steel,16)
-  ball(-.311,1.327,.425,.036,.038,.027,0xb37b50,undefined,12)
-  ball(-.304,1.282,.425,.017,.014,.062,0x4b261d)
-  for(const s of sides){
-    ball(-.297,1.368,.425+s*.062,.012,.009,.016,ink)
-    ball(-.292,1.389,.425+s*.061,.012,.009,.027,0x37211e)
-    ball(-.176,1.331,.425+s*.114,.031,.051,.021,0x985435)
-    const hand=[-.643,1.123,.417+s*.167]
-    pipe([[-.196,1.078,.425+s*.164],[-.349,.902,.425+s*.23],hand],.059,0x292a36)
-    ball(...hand,.057,.057,.046,0xb77853)
-  }
-  flush(cab)
+  chauffeur(k,cab,flush,steel)
   // Radial bolts and hub faces give the whitewalls a readable roll.
   const hubs=[]
   for(const x of [-1.58,1.55]){
@@ -207,19 +210,48 @@ export function yellowCab(k,cab,flush,scene){
     pair.position.set(x,.399,0)
     cab.add(pair);hubs.push(pair)
   }
-  const cast=investigators(scene,cab,hinge)
   const wiper=new T.Group()
   wiper.position.set(-.963,1.043,-.296)
   rod([0,0,0],[0,.315,0],.009,chrome,steel)
   box(0,.338,0,.017,.278,.018,0x15161d)
   flush(wiper);cab.add(wiper)
   const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)}
-  return (t,cinematic,reduced)=>{
-    wiper.rotation.set(.29+.94*Math.cos(t*4.72),0,-.224,'ZXY')
-    for(const hub of hubs)hub.rotation.z=-cab.position.x/.384
-    const shut=Math.max(0,Math.min(1,(t-15.5)/.85))
-    const open=ease((t-8.65)/.95)-shut*shut*(1.62-.62*shut)
-    hinge.rotation.y=-1.426*open
-    cast(t,cinematic)
+  // Reuse the coachwork, textures and glass, but give every car its own
+  // hinges, axle rotations, mirror glance, braking point and passenger list.
+  const stops=[-.565,4.73,-7.48,10.12],delays=[0,.13,-1.29,.28]
+  const fleet=[]
+  const shadow=new T.Group()
+  if(count>2){
+    k.shade(0,0,6.15,3.69,.014)
+    for(const x of [-1.58,1.55])for(const s of sides)k.shade(x,s*.87,.87,.62,.015)
+    flush(shadow)
   }
+  for(let i=0;i<Math.ceil(count/2);i++){
+    const car=i?cab.clone():cab,stop=stops[i],delay=delays[i]
+    const part=source=>car.children[cab.children.indexOf(source)]
+    const door=part(hinge),blade=part(wiper),axles=hubs.map(part)
+    const driver=car.getObjectByName('Chauffeur')
+    const passengers=investigators(scene,car,door,figure,i,count,stop,delay)
+    if(i){
+      car.name=numbers[i]+' • Fifth Avenue Cab Co.'
+      car.add(shadow.clone())
+      for(const mesh of car.children){
+        if(mesh.material===plate)mesh.material=plateFor(numbers[i])
+        if(mesh.material===emblem)mesh.material=badgeFor(numbers[i])
+      }
+      scene.add(car)
+    }
+    fleet.push((time,cinematic,reduced)=>{
+      const t=time-delay
+      roll(car,t,reduced,stop)
+      checkMirror(driver,t,reduced)
+      blade.rotation.set(.29+.94*Math.cos(t*4.72+i),0,-.224,'ZXY')
+      for(const hub of axles)hub.rotation.z=-car.position.x/.384
+      const shut=Math.max(0,Math.min(1,(t-15.5)/.85))
+      const open=ease((t-8.65)/.95)-shut*shut*(1.62-.62*shut)
+      door.rotation.y=-1.426*open
+      passengers(t,cinematic)
+    })
+  }
+  return (t,cinematic,reduced)=>{for(const ride of fleet)ride(t,cinematic,reduced)}
 }

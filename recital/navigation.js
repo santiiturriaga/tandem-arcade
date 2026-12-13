@@ -1,6 +1,6 @@
 import {amenityWalkable,amenityRoute} from './amenityLayout.js'
 import {cryptWalkable,cryptRoute} from './cryptLayout.js'
-import {lobbyObstacles} from './lobbyLayout.js'
+import {diningWest,lobbyObstacles} from './lobbyLayout.js'
 import {landingWalkable,landingRoute} from './liftLayout.js'
 import {upstairsFloor,hallRoute,upper,lifts,level,extraFloor,serviceRoute} from './hotel.js'
 import {cx,cz,desks,closets,dist} from './game.js'
@@ -10,6 +10,7 @@ import {cx,cz,desks,closets,dist} from './game.js'
 let solids,points,cost
 function floor(){
   solids=lobbyObstacles.map(([x,z,w,d])=>[x-w-.22,x+w+.22,z-d-.22,z+d+.22])
+  solids.push([diningWest,-17.05,-10,.76])
   for(const x of [-6,6])for(const [a,b] of [[-10,-5.83],[-4.17,4.17],[5.83,10]])
     solids.push([x-.8,x+.8,a,b])
   for(const [a,b] of [[-18,-12.83],[-11.17,-6],[6,11.17],[12.83,18]])
@@ -27,7 +28,7 @@ export function walkable(x,z,state){
   if(z< -20||z>=60)return extraFloor(x,z)
   if(z>20)return upstairsFloor(x,z)
   if(!solids)floor()
-  if(Math.abs(x)>17.05||Math.abs(z)>9.07)return false
+  if(x>17.05||x<diningWest+.82||Math.abs(z)>9.07)return false
   for(const [l,r,t,b] of solids)if(x>l&&x<r&&z>t&&z<b)return false
   return true
 }
@@ -92,7 +93,7 @@ export function waypoint(p,target,state){
   if(here<0)return p.z>-40.81&&Math.abs(p.x)>2?{x:0,z:p.z}:{x:0,z:-44.95}
   if(here>=11)return amenityRoute(p,target)
   if(here>=9)return cryptRoute(p,target,state)||target.approach||target
-  if(here>=4)return landingRoute(p,target,state?.cart??p.cart)
+  if(here>=4)return landingRoute(p,target,state?.tour?-1:state?.cart??p.cart)
   if(level(target)!==here)target=lifts[here].approach
   if(here>1)return serviceRoute(p,target)
   if(upper(p)){

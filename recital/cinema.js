@@ -98,13 +98,14 @@ function arrival(c,s,view){
   }
   c.restore()
   if(t>28.75){c.save();c.globalAlpha*=fade((t-28.75)/1.31);rect(c,0,0,1280,720,ink);c.restore()}
-  if(t>2.7&&t<7.1){
+  if((t>2.7&&t<7.1)||s.skip>0){
     c.save()
-    c.globalAlpha*=fade((t-2.7)*2)*fade((7.1-t)*2)
-    const g=c.createRadialGradient(1142,663,30,1142,663,150)
-    g.addColorStop(0,'#030912c0');g.addColorStop(1,'#03091200')
-    rect(c,992,513,288,207,g)
-    next(c,'Skip',view)
+    if(!s.skip)c.globalAlpha*=fade((t-2.7)*2)*fade((7.1-t)*2)
+    const key=view.local?'Space or Enter':'Space'
+    const left=view.local?922:994
+    rect(c,left,627,1231-left,40,'#130d0ed9',4)
+    label(c,'Hold '+key+' to skip',(left+1231)/2,647,18,paper,'center',600)
+    rect(c,left,664,(1231-left)*s.skip,3,gold)
     c.restore()
   }
 }
@@ -126,12 +127,27 @@ function dialogue(c,s,view){
   next(c,s.line+1===lines.length?'Finish':'Next',view)
 }
 function lift(c,s,view){
+  const v=s.lift
   if(s.clock<.46){c.globalAlpha=1-s.clock/.46;rect(c,0,0,1280,720,ink)}
-  if(s.clock>10.3&&s.clock<15.65){
-    c.globalAlpha*=fade(s.clock-10.3)*fade(15.65-s.clock)
-    wash(c,641)
-    serif(c,'“Fifth floor. We’ll have to take the stairs.”',640,627,27)
-    next(c,'Step out',view)
+  if(v.phase==='ride'||v.phase==='exit')return
+  const key=view.local?'Space or Enter':'Space'
+  const prompts={
+    tool:key+'   Take the wrench',
+    bolts:'Hold '+key+'   Loosen '+(v.bolts?'the lower bolt':'the upper bolt'),
+    button:key+'   Press OPEN',
+    pry:'Hold '+key+'   Pull the doors apart'
+  }
+  c.globalAlpha*=fade((v.phase==='tool'?v.age:.5)*3)
+  wash(c,622)
+  const sub=v.phase==='tool'?'“The power’s gone. We’re between floors.”':
+    v.phase==='pry'&&!s.solo?(v.helpers>1?'Keep pulling together.':'A second pair of hands will help.'):''
+  if(sub)serif(c,sub,640,570,26)
+  label(c,prompts[v.phase],640,633,22,gold,'center',600)
+  if(v.phase==='bolts'||v.phase==='pry'){
+    const f=v.phase==='pry'?v.open:(v.bolts+v.progress)/2
+    rect(c,487,665,306,4,'#88725777')
+    rect(c,487,665,306*f,4,paper)
+    if(v.phase==='bolts')rect(c,638,663,4,8,ink)
   }
 }
 function controls(c,s,view,voting){

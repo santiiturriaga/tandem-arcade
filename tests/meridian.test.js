@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {create,update,nearby,currentTask,targetList,stations,walkable,waypoint} from '../recital/game.js'
+import {create,update,move,nearby,currentTask,targetList,stations,walkable,waypoint} from '../recital/game.js'
+import {centerZ,flight,landingHeight} from '../recital/liftLayout.js'
+import {floorAt} from '../recital/routes.js'
 import {level} from '../recital/hotel.js'
 import {hauntSpots} from '../recital/hauntSpots.js'
 import {arrivalDuration} from '../recital/streetLayout.js'
@@ -40,7 +42,7 @@ test('The Hotel • floor five compass leads back around a blocked cart and the 
   const s=scenario()
   Object.assign(s,{stage:11,checked:true,storm:true,dark:true,power:0,cart:1})
   Object.assign(s.p[0],{x:0,z:162})
-  assert.match(currentTask(s,0),/side gallery/i)
+  assert.match(currentTask(s,0),/east gallery/i)
   assert.equal(targetList(s,0)[0],41)
   assert.ok(waypoint(s.p[0],stations[41],s).z>s.p[0].z)
   assert.equal(walkable(0,160,s),false)
@@ -114,4 +116,29 @@ test('The Hotel • the sealed maze stays quiet and the spirit flash sends a gua
   assert.equal(s.crypt.foes[0].fading,true)
   run(s,100)
   assert.equal(s.crypt.foes.length,0)
+})
+
+test('The Hotel • walking up and down each switchback preserves camera height at the half landing',()=>{
+  const s=scenario(),p=s.p[0]
+  const height=()=>floorAt(p)*2*flight.rise+landingHeight(p.x,p.z)
+  for(const dir of [1,-1])for(let floor=dir===1?2:6;floor+dir>=2&&floor+dir<=6;floor+=dir){
+    Object.assign(p,{x:dir,z:centerZ(floor)+flight.start+.5,yaw:0})
+    const start=height()
+    function stride(x,y,done){
+      for(let i=0;i<300&&!done();i++){
+        const before=height()
+        move(p,{x,y},1/120,s)
+        const delta=height()-before
+        assert.ok(Math.abs(delta)<.05&&delta*dir>=-1e-10,JSON.stringify({floor,dir,delta,x:p.x,z:p.z}))
+        assert.ok(walkable(p.x,p.z,s))
+      }
+      assert.ok(done())
+    }
+    stride(0,-1,()=>p.z<centerZ(floor)+flight.end-.8)
+    assert.equal(floorAt(p),floor)
+    stride(-dir,0,()=>p.x*dir<=-1)
+    assert.equal(floorAt(p),floor+dir)
+    stride(0,1,()=>p.z>centerZ(floor+dir)+flight.start)
+    assert.ok(Math.abs(height()-start-dir*2*flight.rise)<1e-8)
+  }
 })

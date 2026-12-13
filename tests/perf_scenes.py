@@ -101,6 +101,9 @@ def run(page, url, game, mode, duration):
     canvas.wait_for()
     page.wait_for_function('window.gameRenderer?.info.render.frame > 5')
     if table:
+        if game == 'fleet' and page.locator('.fleet-ready').count():
+            page.locator('.fleet-ready').click()
+            page.get_by_text('My fleet', exact=True).click()
         page.wait_for_timeout(4100 if game == 'fleet' else 2400)
         canvas.evaluate("""el => el.addEventListener('pointerdown',
             e => window.dragId = e.pointerId, {once:true})""")
@@ -116,12 +119,12 @@ def run(page, url, game, mode, duration):
                     return s.view !== view || s.clock > .6
                 }""", arg=view)
                 if page.evaluate('tandem().state.view') == view:
-                    page.keyboard.press('Space', delay=60)
+                    page.keyboard.press('Space', delay=1800 if game == 'recital' else 60)
                     page.wait_for_function('view => tandem().state.view !== view', arg=view)
             page.wait_for_function("tandem().state.view === 'walk' && tandem().state.clock > .45")
         else:
             page.wait_for_timeout(1100)
-            page.keyboard.press('Space', delay=60)
+            page.keyboard.press('Space', delay=1800 if game == 'recital' else 60)
             if game == 'alibi':
                 page.wait_for_timeout(650)
                 page.keyboard.press('Space', delay=60)
