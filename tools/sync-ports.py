@@ -1,5 +1,6 @@
 """Refresh local browser builds. See PORTS.md for sources and review steps."""
 import argparse
+from hashlib import sha256
 from pathlib import Path
 import subprocess
 import tempfile
@@ -21,8 +22,11 @@ def chimpillion(source, dest):
     body, rest = rest.split('<script>')
     js, end = rest.split('</script>')
     names = 'forest chimp logo audio quiz bank room ui scene'.split()
-    scripts = '\n'.join(f'<script src="./{name}.js"></script>' for name in names)
-    page = head + '<link rel="stylesheet" href="./style.css">' + body + scripts + end
+    # A single release key invalidates the entire frame, including the bank
+    # whose answer indices must match the multiplayer protocol.
+    version = sha256(html.encode() + (EXTRAS/'room.js').read_bytes() + (EXTRAS/'team.patch').read_bytes()).hexdigest()[:12]
+    scripts = '\n'.join(f'<script src="./{name}.js?v={version}"></script>' for name in names)
+    page = head + f'<link rel="stylesheet" href="./style.css?v={version}">' + body + scripts + end
     (dest / 'index.html').write_bytes((page.rstrip() + '\n').encode())
     (dest / 'style.css').write_bytes((css + '\n').encode())
 
@@ -48,8 +52,9 @@ def chimpillion(source, dest):
     line_end = b'\r\n' if room.endswith(b'\r\n') else b'\n'
     with (dest / 'scene.js').open('ab') as scene:
         scene.write(b'trekRoom.init();' + line_end)
-    subprocess.run(['git', 'apply', '--no-index', '--whitespace=nowarn', '-'],
-                   cwd=dest, input=(EXTRAS / 'team.patch').read_bytes(), check=True)
+    if "const party=typeof trekRoom===" not in sections['ui']:
+        subprocess.run(['git', 'apply', '--no-index', '--whitespace=nowarn', '-'],
+                       cwd=dest, input=(EXTRAS / 'team.patch').read_bytes(), check=True)
 
 
 def build(game, source, dest):

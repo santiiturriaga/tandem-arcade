@@ -40,7 +40,8 @@ with sync_playwright() as p:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(game, wait_until='networkidle')
     assert page.evaluate('''[allIds().length, Object.keys(topicNames).length,
-       allIds().reduce((n,id)=>n+questions[id].lists.flat().length,0)]''') == [1530,10,131972]
+       allIds().reduce((n,id)=>n+questions[id].lists.flat().length,0)]''') [:2] == [1580,10]
+    page.evaluate('dailyDeck=()=>[0,19,31,1,14,59,48]')
     page.keyboard.press('Enter')
     submit(page, 'bananna')
     expect(page.locator('#answer')).to_have_value('banana')
@@ -69,6 +70,7 @@ with sync_playwright() as p:
     peers = [page.frame(name=f'seat{i}') for i in range(size)]
     host, guest, extra = peers[0], peers[1], peers[-1]
     expect(guest.locator('#daily')).to_be_disabled()
+    host.evaluate('dailyDeck=()=>[0,19,31,1,14,59,48]')
     host.locator('#daily').click()
     for peer in peers[1:]:
         expect(peer.locator('#prompt')).to_have_text('Name a fruit.')

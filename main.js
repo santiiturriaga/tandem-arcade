@@ -492,6 +492,7 @@ function startGame(id,mode,seed=randomSeed()){
   $('#fps').hidden=!profile.showFPS||!!game.meta.embedded
   $('#touch').hidden=bonus||mode==='local'
   engine=(game.meta.embedded?runEmbedded:game.meta.table?runTable:runArcade)({game,mode,seed,me,size,previousFour,cooperate:crew,relay:!!room?.conn?.relay,send:m=>{if(mode==='online')send(m)},finish,fx,
+    inviteFriend:()=>{if(active?.id==='chimpillion'&&active.mode==='solo'){stopGame();selected='chimpillion';actions.together()}},
     root:$('#bonus'),canvas:$('#game'),touch:$('#touch'),scoreEl:$('#points'),fpsEl:$('#fps')})
   if(id==='alibi'){
     const {cast,tasks}=engine.state
