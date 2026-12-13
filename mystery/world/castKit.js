@@ -93,7 +93,9 @@ export function fabric(map,specular=0x121114,expression,joints){
       outgoingLight+=diffuseColor.rgb*vec3(.26,.159,.091)*rim*fill;
       #include <opaque_fragment>`)
   }
-  mat.customProgramCacheKey=()=>expression?'cast-skin':'cast-cloth'
+  // Extra party members use a simpler rig than the two leads. The matrix
+  // array size is part of the GLSL program, even when the fabrics match.
+  mat.customProgramCacheKey=()=>expression?'cast-skin':'cast-cloth-'+joints.length
   return mat
 }
 

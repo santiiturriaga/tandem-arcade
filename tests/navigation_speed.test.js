@@ -6,12 +6,14 @@ import {lifts,suites,upperClosets,level,outside,service,threshold,lockers} from 
 test('The Hotel • directions follow both endpoints when players move in place',()=>{
   const visitor={x:-14,z:-4},player={x:10,z:-3}
   const first=waypoint(visitor,player)
-  assert.deepEqual(first,{x:7.12,z:-4.03})
-  assert.deepEqual(waypoint(visitor,desks[5]),{x:-4.88,z:-4.03})
+  // The staircase and the extra tables reshape the shortest paths.
+  // Check the new approaches and cache identity, including reverse turns.
+  assert.deepEqual(first,{x:-5.035,z:-4.48})
+  assert.deepEqual(waypoint(visitor,desks[5]),{x:-11.49,z:1.12})
   assert.deepEqual(waypoint(visitor,player),first)
 
   Object.assign(visitor,{x:-12,z:5})
-  assert.deepEqual(waypoint(visitor,player),{x:-4.88,z:4.03})
+  assert.deepEqual(waypoint(visitor,player),{x:-4.88,z:4.49})
   Object.assign(player,{x:-8,z:-6})
   assert.equal(waypoint(visitor,player).x,-9.94)
 

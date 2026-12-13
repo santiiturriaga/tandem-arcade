@@ -6,7 +6,7 @@ import {yellowCab} from './streetCab.js'
 import {arrivalDuration} from './streetLayout.js'
 import {traffic} from './curbTraffic.js'
 
-const {sin,cos,max,min}=Math
+const {sin,max,min}=Math
 const ease=t=>{t=max(0,min(1,t));return t*t*(3-2*t)}
 
 function avenue(k){
@@ -118,7 +118,7 @@ function avenue(k){
 }
 
 export function buildArrival(scene){
-  scene.fog=new T.FogExp2(0xadacaa,.029)
+  scene.fog=new T.FogExp2(0xb4a495,.021)
   scene.background=new T.Color(0x7394ac)
   const cab=new T.Group(),batch=new T.Group()
   cab.name='5T93 • Fifth Avenue Cab Co.'
@@ -140,8 +140,9 @@ export function buildArrival(scene){
   Object.assign(k.gold,{envMap:env,combine:T.AddOperation,reflectivity:.31})
   const ride=yellowCab(k,cab,flush,scene)
   const flow=traffic(k,scene,flush)
+  const enter=meridian(k,scene,flush)
   skyline(k)
-  pavement(k,cab);avenue(k);meridian(k)
+  pavement(k,cab);avenue(k)
   for(const s of sides){
     k.pool(s*2.7,1.59,-41.45,3.88,0xff9d44,1.43)
     k.pool(s*1.45,3.13,-45.285,4.512,0xffb760,1.22)
@@ -157,65 +158,47 @@ export function buildArrival(scene){
   curb.position.set(-2.26,3.431,-38.525);scene.add(curb)
   const inside=new T.PointLight(0xffc37b,.466,1.85,1.36)
   inside.position.set(.417,1.513,-.275);cab.add(inside)
-  let phase=0,last='intro',resume=0
-  function update(t,mode,reduced=false){
-    if(mode==='walk'&&last==='intro')resume=max(11.45,phase)
-    last=mode
-    const time=phase=mode==='intro'?t:resume+t
-    const leave=max(0,time-11.45),brake=max(0,6.2-time)
-    // Cruise at a constant speed until the exterior reverse angle. Match
-    // the derivative at the cut so the last four metres read as braking.
-    const approach=brake>1.6?5.04*(brake-.8):1.575*brake*brake
-    const away=1.968*leave*leave
-    const lane=ease((approach-.13)/10.75),merge=ease(away/13.6)
+  function update(time,mode,reduced=false){
+    const leave=max(0,time-17.65),brake=max(0,7.75-time)
+    // The quadratic comes to rest at the kerb. Match the tangent to
+    // the cruising speed so the wheels never jump a frame under braking.
+    const approach=brake>2.75?3.38*(brake-1.375):3.38*brake*brake/5.5
+    const away=leave>2.6?7.8*(leave-1.3):1.5*leave*leave
+    const lane=ease(approach/14.5),merge=ease(away/16)
     const x=-.565+approach-away
     cab.position.set(x,-.125,-35.63+3.67*lane+2.8*merge)
     const steer=(p,d,w)=>-Math.atan(6*d*p*(1-p)/w)
-    const yaw=steer(min(1,max(0,(approach-.13)/10.75)),3.67,10.75)-steer(min(1,away/13.6),2.8,13.6)
-    const rock=reduced?0:.016*sin(min(1,max(0,(time-5.91)/.56))*PI*2)
+    const yaw=steer(min(1,approach/14.5),3.67,14.5)-steer(min(1,away/16),2.8,16)
+    const rock=reduced?0:.009*sin(min(1,max(0,(time-7.38)/.64))*PI*2)
     cab.rotation.set(0,yaw,rock,'YXZ')
     cab.visible=x> -38
-    inside.intensity=time<11.1?.71:.11
+    inside.intensity=.67-.56*ease((time-15.81)/.54)
     ride(time,mode==='intro',reduced)
-    rain(time,reduced);flow(time)
+    enter(time);rain(time,reduced);flow(time)
   }
   function film(cam,t,reduced=false){
     const shot=(x,y,z,a,b,c,fov)=>{
       cam.position.set(x,y,z);cam.lookAt(a,b,c);cam.fov=fov
     }
-    const {x,z}=cab.position
-    if(t<2.6){
-      // Start out in the rain. The cab comes through the elevated tracks
-      // and grows into frame as the camera descends to headlamp height.
-      const u=t/2.6
-      shot(10.5-3.19*u,3.27-2.36*u,-36.12-2.14*u,
-        x-1.05,1.89-.89*u,z+.87,38+2*u)
-    }else if(t<4.6){
-      const turn=ease((t-2.64)/1.94),roll=reduced?0:.006*sin(t*17.6)
-      cam.position.set(.49-.225*turn,1.231+roll,-.202-.11*turn).applyQuaternion(cab.quaternion).add(cab.position)
-      cam.rotation.set(-.04+.132*turn,1.697-1.00*turn+cab.rotation.y,roll*.53,'YXZ')
-      cam.fov=69-4*turn
-    }else if(t<7.22){
-      const u=(t-4.6)/2.62
-      shot(-5.65+3.12*u,.57+.51*u,-38.44-1.82*u,
-        x-.16+.64*u,1.07-.21*u,z-.37,36+2*u)
-    }else if(t<11.42){
-      // Hold the rear doorway in profile for both footfalls and the latch.
-      const u=(t-7.22)/4.2
-      const dolly=ease((t-7.51)/1.96)
-      shot(-1.46+1.53*dolly+.16*u,1.02+.31*u,-39.68-1.84*dolly,
-        -.19-.25*dolly,.78+.16*u,-36.85-.53*u,41-4*dolly)
-    }else if(t<13.5){
-      const u=(t-11.42)/2.08,p=ease(u)
-      shot(2.68-1.06*u,1.29+.27*u,-40.78-.19*u,
-        -.095-4.37*p,1.03+.27*u,-36.94+.86*u,52+2*u)
+    if(t<8.15){
+      // Establish from across the avenue. The camera is on a high jib,
+      // panning past the lit blade sign to settle on the entrance.
+      const u=1-(1-t/8.15)**2
+      shot(-7.8,16.2-2.5*u,-25.8,9.45-9.45*u,2.99-1.14*u,-35.26-2.49*u,43-4.25*u)
+    }else if(t<15.23){
+      const u=ease((t-8.15)/7.08)
+      shot(-1.34+.77*u,1.16+.23*u,-40.8-1.25*u,-.04-.36*u,.89-.036*u,-36.92-.41*u,37.8+.6*u)
     }else{
-      // Match directly into the walking camera at the foot of the runner.
-      const u=ease((t-13.5)/(arrivalDuration-13.5))
-      const bob=reduced?0:sin(PI*u)*.024*sin(17*u)
-      cam.position.set(-.84+.24*u,1.61+bob,-38.70-1.75*u)
-      cam.rotation.set(.477-.257*u+.082*sin(PI*u),-.102*(1-u),0,'YXZ')
-      cam.fov=61+5*u
+      // A single dolly from the bonnet along the centre of the runner.
+      // Only the lens rises on the stair flight. Keeping it below the
+      // canopy leaves the entire brass doorway in view as it opens.
+      const u=ease((t-17.7)/(arrivalDuration-17.7))
+      const turn=ease((t-16.01)/4.79),climb=ease((t-19.02)/6.33)
+      const stride=ease((t-16.41)/4.13),through=ease((t-25.8)/4.4)
+      const pace=max(0,t-16.86)
+      shot(-3.9*(1-turn),2.51-.57*turn+1.15*climb,-36.19-8.48*u,
+        -.28*(1-turn),.936+.405*stride+.908*climb+.18*through,
+        -37.99-.915*pace+.86*ease((t-24.5)/1.84),39+6*stride+4*ease((t-23.1)/3)-7*through)
     }
   }
   update(0,'intro')

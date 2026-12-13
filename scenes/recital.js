@@ -1,3 +1,15 @@
+import {makeKeeper} from '../recital/keeper.js'
+import {buildLanding,createLift} from '../recital/liftWorld.js'
+import {landingHeight} from '../recital/liftLayout.js'
+import {floors} from '../recital/routes.js'
+import {makeHaunting} from '../recital/haunting.js'
+import {buildGenerator} from '../recital/generator.js'
+import {buildAmenity} from '../recital/amenities.js'
+import {buildCrypt} from '../recital/cryptWorld.js'
+import {cryptHeight} from '../recital/cryptLayout.js'
+import {buildBreach} from '../recital/breach.js'
+import {conversationShot} from '../recital/coverage.js'
+import {conversation,lineSpeaker} from '../recital/files.js'
 import {makeGear} from '../recital/gear.js'
 import {makeSecrets} from '../recital/secretWorld.js'
 import {makeFinder} from '../recital/viewfinder.js'
@@ -41,9 +53,8 @@ function technician(i,swatch){
   b.gem(0,1440,0,70,116,65,skin)
   b.gem(0,1590,0,114,158,122,skin,14,10)
   b.gem(0,1616,-47,124,144,104,ink,12,8)
-  b.gem(0,1708,0,141,91,155,cloth,14,6)
-  b.gem(0,1671,111,137,15,98,dye,12,4)
-  b.gem(0,1710,151,28,24,6,trim)
+  b.gem(0,1701,-29,115,65,126,ink,14,7)
+  b.gem(-48,1686,48,76,45,76,ink,14,6)
   b.gem(0,1588,122,16,28,14,skin)
   b.gem(0,1532,113,28,4,6,'#6b3530')
   const limbs=[]
@@ -105,11 +116,38 @@ export function createScene(_T,renderer,initial){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(67,16/9,.036,62)
 
   const street=new T.Scene(),annex=new T.Scene(),cellar=new T.Scene(),roof=new T.Scene(),loop=new T.Scene()
-  const spaces=[scene,annex,cellar,roof,street,loop]
+  const halls=new T.Scene()
+  const spaces=[scene,annex,cellar,roof,halls,halls,halls,halls,halls,...Array.from({length:4},()=>new T.Scene())]
+  const elevation=(f,x,z)=>f>=4&&f<=8?landingHeight(x,z):f===9?cryptHeight(x,z):0
+  const extra=[],castmates=[],bystanders=[]
+  let landing,lift,generator,breach,keeper
+  const events=[]
+  function ensureLanding(){
+    if(!landing)landing=buildLanding(halls)
+    return landing
+  }
+  function ensureExtra(f){
+    if(!extra[f]){
+      extra[f]=f<11?buildCrypt(spaces[f],f):buildAmenity(spaces[f],f)
+      if(f===10){breach=buildBreach(spaces[f]);keeper=makeKeeper(spaces[f])}
+      if(f>=11){
+        const points=f===11?[[-8.6,444.2],[8.7,441.7]]:[[-9.86,481.6],[9.88,475.24]]
+        bystanders[f]=points.map(([x,z],i)=>{
+          const a=createActor((initial.file+f+i*5)%16,true)
+          a.root.position.set(x,0,z)
+          a.root.rotation.y=x<0?1.06:-1.1
+          spaces[f].add(a.root)
+          return a
+        })
+      }
+    }
+    return extra[f]
+  }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const place=f=>f===-1?street:spaces[f]
   const arrival=buildArrival(street)
   const hall=buildHouse(scene)
+  events[0]=makeHaunting(scene,0)
   const secret=[makeSecrets(scene,0)],finder=makeFinder()
   const motion=initial.p.map(()=>({stride:0,focus:0}))
   let possession,gear,borrowed=-1,lastTime=0
@@ -139,6 +177,12 @@ export function createScene(_T,renderer,initial){
   const visitor=createVisitor(),frights=createFrights(visitor)
   function* presets(){
     yield* people()
+    for(const j of [8,9]){
+      const actor=createActor(j,true)
+      scene.add(actor.root);actor.root.visible=false
+      castmates.push(actor)
+      yield
+    }
     return true
   }
   const constructors=[presets(),prepareBasement(cellar),prepareSuites(annex),prepareCorridor(loop),prepareRoof(roof)]
@@ -149,6 +193,8 @@ export function createScene(_T,renderer,initial){
     if(!next.done)return
     ready[j]=next.value
     if(j===1||j===2)secret[3-j]=makeSecrets(maps[j],3-j)
+    if(j===1)generator=buildGenerator(cellar)
+    if(j===2)events[1]=makeHaunting(annex,1)
     maps[j]?.traverse(o=>{
       if(o.material?.map)textures.add(o.material.map)
       if(o.material?.envMap)textures.add(o.material.envMap)
@@ -165,6 +211,11 @@ export function createScene(_T,renderer,initial){
   function prepare(){
     if(disposed)return
     try{
+      // Reserve expensive geometry batches for still cameras and dialogue.
+      if(initial.view==='walk'&&initial.p.some(p=>p.moving)){
+        pending=window.setTimeout(prepare,200)
+        return
+      }
       const i=constructors.findIndex((_,n)=>!ready[n])
       if(textures.size){
         const t=textures.values().next().value
@@ -174,7 +225,6 @@ export function createScene(_T,renderer,initial){
       schedule()
     }catch(e){warmError=e}
   }
-  schedule()
   const flash=new T.HemisphereLight(0xd6eaff,0x88aee8,0),blue=flash.clone()
   scene.add(flash);annex.add(blue)
   const torch=new T.SpotLight(0xffecd0,0,18,.54,.78,1.28)
@@ -186,12 +236,78 @@ export function createScene(_T,renderer,initial){
   const door=door707()
   annex.add(door)
   const dir=new T.Vector3(),point=new T.Vector3()
-  let fast=false,sound
+  let fast=false,sound,started=false
+  const extraWarm=[]
+  function warmExtra(id){
+    if(extra[id]||extraWarm.includes(id))return
+    extraWarm.push(id)
+    const next=()=>{
+      if(disposed||extra[id])return
+      if(initial.view==='walk'&&initial.p.some(p=>p.moving)){
+        setTimeout(next,380)
+        return
+      }
+      ensureExtra(id)
+    }
+    if(window.requestIdleCallback)window.requestIdleCallback(next,{timeout:1600})
+    else setTimeout(next,300)
+  }
+  async function preload(){
+    // Build and upload the actual camera cuts offscreen, before the first
+    // simulation tick. This also warms the skin, rain and glass programs.
+    const buffer=new T.WebGLRenderTarget(80,45,{depthBuffer:true})
+    const prior=renderer.getRenderTarget()
+    try{
+      load(0)
+      ensureLanding()
+      lift=createLift(landing)
+      gear=makeGear()
+      scene.add(torch,torch.target,fill,portrait)
+      arrival.update(0,'intro',reduced);arrival.film(cam,0,reduced)
+      cam.updateProjectionMatrix()
+      if(renderer.compileAsync)await renderer.compileAsync(street,cam)
+      if(disposed)return
+      renderer.setRenderTarget(buffer)
+      for(const t of [0,10.76,16.47,24.6,27.2,0]){
+        arrival.update(t,'intro',reduced);arrival.film(cam,t,reduced)
+        cam.updateProjectionMatrix();renderer.render(street,cam)
+      }
+      cam.position.set(-.5,1.61,7.12);cam.rotation.set(0,0,0,'YXZ');cam.fov=66
+      cam.updateProjectionMatrix()
+      guests[0].root.visible=true
+      guests[0].animate(0)
+      renderer.render(scene,cam)
+      for(let tool=0;tool<3;tool++){
+        gear.pose(tool,initial.p[0],0,16/9,false,0,0,true)
+        renderer.render(gear.scene,gear.camera)
+      }
+      lift.update({...initial,clock:0},reduced);renderer.render(lift.scene,lift.camera)
+      frights.warm(renderer)
+    }finally{
+      if(!disposed)renderer.setRenderTarget(prior)
+      buffer.dispose()
+    }
+  }
   function draw(s,view,c){
     const walk=s.view==='walk',split=view.local&&walk&&!s.scare,frames=split?2:1
     const W=renderer.domElement.width,H=renderer.domElement.height
     const dt=clamp(view.time-lastTime,0,.1)||0
     lastTime=view.time
+    if(!started&&s.view!=='intro'&&(s.view!=='walk'||s.stage!==0)){
+      started=true
+      schedule()
+    }
+    if(s.stage===6)warmExtra(11)
+    if(s.stage===7)warmExtra(12)
+    if(s.stage===17)warmExtra(9)
+    if(s.stage===9)warmExtra(10)
+    for(const a of castmates)a.root.visible=false
+    if(s.view==='lift'){
+      lift??=createLift(ensureLanding())
+      lift.update(s,reduced)
+      renderer.render(lift.scene,lift.camera)
+      overlay(c,s,view,reduced);return
+    }
     if(s.view==='possession'){
       load(0)
       possession??=createPossession()
@@ -226,48 +342,60 @@ export function createScene(_T,renderer,initial){
       overlay(c,s,view,reduced)
       return
     }
-    const talk=s.view==='dialogue',speaker=s.reading===2?3:s.reading+1
+    const talk=s.view==='dialogue',speaker=s.reading<0?0:s.reading>=2?3:s.reading+1
     const area=i=>walk?level(s.p[i]):talk&&speaker===3?1:s.stage===9||s.view==='result'?3:0
     const here=area(view.me),needed=n=>here===n||split&&area(1)===n
-    const dark=s.dark?smooth(s.night*1.45)*(s.power?.54:.88):0
-    const flicker=reduced||!dark?0:.24*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48))
+    const dark=s.dark?s.power?.93-.48*smooth(s.backup/6):.96:0
+    const flicker=reduced||!dark?0:(s.flicker>0?.55*Math.abs(sin(s.t*28)):0)+.18*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48))
     const bolt=reduced?0:s.bolt
     flash.intensity=blue.intensity=1.04*smooth(bolt/.69)*(1-s.dawn)
     if(needed(-1))arrival.update(s.street,'walk',reduced)
     if(needed(0)){
       const daylight=s.storm?Math.max(0,1-s.stormTime*.52)*.24:.82-.29*s.heard.filter(Boolean).length
-      hall.update(s.t,dark,flicker,fast,s.dawn,bolt,daylight)
-      const t=(s.t+1.48)%7.6
-      const faulty=!reduced&&!s.storm&&(t<.21||t>.55&&t<.65||t>1.24&&t<1.67)
+      hall.update(s.t,dark,flicker,fast,s.dawn,bolt,daylight,s)
+      events[0](s)
+      const t=s.clock-2.53
+      const faulty=!reduced&&s.stage===0&&walk&&t>0&&(t<.21||t>.55&&t<.65||t>1.24&&t<1.67)
       lamp.intensity=s.power?(faulty?.05:1.93):.04
       hall.lamp?.(faulty)
       for(const panel of panels)panel(s)
     }
-    if(needed(1))load(2).update(s.t,dark*.89,flicker,fast,s.dawn,s.signs,bolt,s)
-    if(needed(2))load(1).update(s,fast,reduced)
+    if(needed(1)){
+      load(2).update(s.t,dark*.89,flicker,fast,s.dawn,s.signs,bolt,s,reduced)
+      events[1](s)
+    }
+    if(needed(2)){load(1).update(s,fast,reduced);generator(s,reduced)}
+    for(let f=9;f<=12;f++)if(needed(f)){
+      ensureExtra(f).update(s,fast,reduced)
+      if(bystanders[f])for(const [i,a] of bystanders[f].entries()){
+        a.root.rotation.y=(a.root.position.x<0?1.06:-1.1)+.16*sin(s.t*.36+i)
+        a.animate(s.t*.72+i*.297,0,false,false)
+      }
+    }
     if(needed(3))load(4).update(s,fast,reduced)
     if(needed(0)||talk)load(0)
-    door.visible=s.stage>=7&&s.power===1&&!s.seal
+    door.visible=s.stage===7&&s.power===1&&!s.seal
     const n=s.solo?1:s.p.length
     if(!s.solo)for(let i=0;i<n;i++){
       if(!split&&view.me===i)continue
       const p=s.p[i],f=level(p)
       if(!needed(f)){if(techs[i])techs[i].root.visible=false;continue}
-      const body=techs[i]??=s.circuit?technician(i,swatch):createActor(i+8)
+      const body=techs[i]??=s.circuit&&i>=2?technician(i,swatch):createActor(i+8,true)
       const space=place(f)
       if(body.root.parent!==space)space.add(body.root)
-      body.root.position.set(p.x,f===-1?approachHeight(p.z):0,p.z)
+      body.root.position.set(p.x,elevation(f,p.x,p.z),p.z)
       body.root.rotation.y=Math.PI-p.yaw
       if(walk&&!p.hidden)body.animate(s.t,p.step,p.moving,false)
     }
     for(const [i,a] of guests.entries()){
-      const speaking=talk&&i===speaker
-      a.root.visible=speaking||walk&&i<3&&needed(0)
+      const speaking=talk&&i===speaker&&s.reading!==3
+      a.root.visible=speaking||walk&&i<3&&needed(0)&&(!i||s.slip)
       if(!a.root.visible)continue
       if(i===0)a.root.rotation.y=.02
       else if(i===3)a.root.rotation.y=-.03
       else a.root.rotation.y=-.58
-      a.animate(s.t+i*.265,0,false,speaking&&s.clock<4,speaking&&s.line>0)
+      const speaks=speaking&&!lineSpeaker(s).who
+      a.animate(s.t*.74+i*.265,0,false,speaks&&s.clock<conversation(s).lines[s.line].length*.066,speaks&&s.line>0)
     }
     const g=s.ghost
     visitor.root.visible=false
@@ -275,14 +403,15 @@ export function createScene(_T,renderer,initial){
       const where=place(level(g))
       if(visitor.root.parent!==where)where.add(visitor.root)
       visitor.root.position.set(g.x,0,g.z);visitor.root.rotation.set(0,g.angle,0)
-      visitor.animate(s.t,s.danger**3*.64,g.moving?1:0)
+      visitor.animate(s.t,s.danger**3*.64,g.moving?1:0,s.scares[s.scareNo%s.scares.length],reduced)
     }
     renderer.setScissorTest(split)
     for(let i=0;i<frames;i++){
       const who=split?i:view.me,p=s.p[who],w=1280/frames
-      const [yaw,pitch]=who===view.me&&view.eye?view.eye:[p.yaw,p.pitch]
+      const [yaw,pitch]=who===view.me&&view.eye?[view.eye[0]+p.offset,view.eye[1]]:[p.yaw,p.pitch]
       const f=area(who),floor=place(f),panel=s.panels[who]
-      const lens=motion[who],camera=p.tool===1||s.solo&&!!panel&&panel.view!=='breaker'
+      if(f>=4&&f<=8)ensureLanding().update(s,floors[f],reduced)
+      const lens=motion[who],camera=panel?(p.tool===1||s.solo)&&panel.view!=='breaker':p.slot===2&&(p.tool===1||s.solo)
       const aim=walk&&!panel&&!p.hidden&&p.focus
       lens.focus+=(Number(!!aim)-lens.focus)*(reduced?1:1-Math.exp(-dt*15))
       lens.stride+=(Number(walk&&!panel&&!p.hidden&&p.moving&&!reduced)-lens.stride)*(1-Math.exp(-dt*13))
@@ -290,12 +419,7 @@ export function createScene(_T,renderer,initial){
       if(torch.parent!==floor)floor.add(torch,torch.target,fill,portrait)
       cam.aspect=w/720
       if(talk){
-        const [x,,z]=actorLocation(speaker),a=guests[speaker].root.rotation.y
-        const d=(speaker===0?2.24:1.56)-.098*smooth(s.clock*.28)
-        cut(cam,x+d*sin(a)+.11,1.57,z+d*cos(a),x,1.387,z,speaker===0?31:42)
-      }else if(s.view==='storm'){
-        const r=reduced?.5:smooth(s.clock/7)
-        cut(cam,-2.29+r*.23,1.85,-5.34,-.43,2.62,-10,56)
+        conversationShot(cam,s,castmates,guests[speaker],actorLocation(speaker),floor,reduced)
       }else if(s.view==='choice'&&s.trust===-1){
         cut(cam,-3.64,1.67,7.78,.51,2.34,2,59)
       }else if(s.view==='result'||s.view==='choice'||s.view==='transmit'){
@@ -316,14 +440,15 @@ export function createScene(_T,renderer,initial){
         cam.rotation.set(-.035,Math.PI/2+.34*sin(yaw),0,'YXZ');cam.fov=64
       }else if(p.hidden){
         const q=f===0?closets[roomAt(p)]:lockers[f-2]
-        cam.position.set(q.x,1.43,q.z-.76)
-        cam.rotation.set(-.055,.42+.28*sin(yaw),0,'YXZ');cam.fov=67
+        cam.position.set(q.x,1.43,q.z+(q===closets[1]?.76:-.76))
+        cam.rotation.set(-.055,(q===closets[1]?Math.PI:0)+.42+.28*sin(yaw),0,'YXZ');cam.fov=67
       }else{
         const eye=who===view.me&&view.position||p
-        const sway=lens.stride*(1-lens.focus*.72),side=.029*sway*sin(p.step)
-        const bob=.034*sin(2*p.step)*sway+(reduced?0:.004*sin(s.t*1.67))
-        cam.position.set(eye.x+side*cos(yaw),1.61+bob+(f===-1?approachHeight(eye.z):0),eye.z+side*sin(yaw))
-        cam.rotation.set(pitch+(f===-1?.22:0)+.003*sway*cos(2*p.step),-yaw,.006*sway*sin(p.step),'YXZ')
+        const sway=lens.stride*(1-lens.focus*.72),side=.017*sway*sin(p.step)
+        const bob=.013*sin(2*p.step)*sway+(reduced?0:.004*sin(s.t*1.67))
+        cam.position.set(eye.x+side*cos(yaw),1.61+bob+elevation(f,eye.x,eye.z),eye.z+side*sin(yaw))
+        const bump=reduced?0:(s.aftershock+p.stagger*.68+(f===4&&s.cart>=0?Math.max(0,.82-s.cart):0))
+        cam.rotation.set(pitch+.0017*sway*cos(2*p.step)+bump*.029*sin(s.t*46),-yaw+bump*.027*cos(s.t*42),.003*sway*sin(p.step)+bump*.042*sin(s.t*33),'YXZ')
         cam.fov=(split?74:66)-(camera?14:5)*lens.focus
       }
       cam.updateProjectionMatrix();cam.updateMatrixWorld();cam.getWorldDirection(dir)
@@ -332,9 +457,10 @@ export function createScene(_T,renderer,initial){
       const matched=panel?.view==='survey'?s.panels.find((a,j)=>a?.n===panel.n&&!s.p[j].tool&&a.beam>0)?.beam||0:0
       const uv=matched||(!camera?lens.focus:0),strobe=reduced?0:p.flash
       torch.angle=.51-uv*.18;torch.color.set(uv>.08?0xb5a2ff:0xffe4b4)
-      const beam=panel?4.2+(panel.view==='survey'?matched*11:0):p.lamp?11.8:0
+      const nearbyLight=!s.solo&&s.p.some((q,j)=>j!==who&&q.lamp&&!q.hidden&&visible(p,q)&&dist(p,q)<6)
+      const beam=panel?4.2+(panel.view==='survey'?matched*11:0):p.lamp?14.2:p.slot===3?3.6:0
       torch.intensity=walk&&!p.hidden?(beam+uv*13+strobe*41)*(1-.29*flicker):0
-      fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.45:1.3)
+      fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.18:nearbyLight?1.31:s.power?.62:.16)
       portrait.position.copy(cam.position);portrait.position.y+=.35;portrait.position.x-=.34
       portrait.intensity=talk?(speaker===3?2.02:1.24):0
       visitor.root.visible=!panel&&walk&&g.mode!=='away'&&visible(cam.position,g)
@@ -343,11 +469,12 @@ export function createScene(_T,renderer,initial){
       const start=Math.floor(i*W/frames),width=Math.floor((i+1)*W/frames)-start
       renderer.setViewport(start,0,width,H)
       if(split)renderer.setScissor(start,0,width,H)
+      if(f===10){keeper(s,reduced);breach(s,{me:who,eye:[yaw,pitch],position:cam.position},reduced)}
       renderer.render(floor,cam)
       if(walk){
-        if(s.entered&&!panel&&!p.hidden&&!p.map&&p.arrival<=0){
+        if(s.entered&&p.slot>0&&!panel&&!p.hidden&&!p.map&&p.arrival<=0){
           gear??=makeGear()
-          gear.pose(p.tool,p,s.t,cam.aspect,!!p.focus,lens.focus,strobe,reduced)
+          gear.pose(p.slot===3?2:camera?1:0,p,s.t,cam.aspect,!!p.focus,lens.focus,strobe,reduced)
           const clear=renderer.autoClear
           try{
             renderer.autoClear=false
@@ -371,7 +498,7 @@ export function createScene(_T,renderer,initial){
     if(split){renderer.setScissorTest(false);renderer.setViewport(0,0,W,H)}
     overlay(c,s,view,reduced)
   }
-  return {scene,foreground:frights.scene,inspection:street,annex,get other(){return [cellar,roof,loop,gear?.scene,possession?.scene]},draw,
+  return {scene,foreground:frights.scene,inspection:street,annex,get other(){return [cellar,roof,loop,halls,lift?.scene,...spaces.slice(9),gear?.scene,possession?.scene]},draw,preload,
     sound(s,me){sound??=music(createSound);sound?.update(s,me)},
     performance(on){fast=on},
     pause(on){sound?.pause(on)},

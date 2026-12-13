@@ -1,5 +1,6 @@
 // World-space centers and half extents. Leave both cross aisles clear.
 export const obstacles = [
+  [2.86,76.7,1.13,.62],
   ...[80,120].flatMap(z=>[
     [-7,z-4.28,1.15,.57], [7,z-4.28,1.15,.57], // service stations
     [9,z+6,.71,.52],                           // tool locker

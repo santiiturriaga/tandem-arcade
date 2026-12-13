@@ -29,13 +29,13 @@ const helpKeys='<small>Move with WASD, arrows or a mouse drag. Click or tap A fo
 let selected,room,active,engine,paused=false,finished=false,locked=false,toastId,invited=false,request
 const guest=()=>room?.connected&&!room.host
 const send=m=>{
-  if(group()&&active&&['input','ticks','stop','pause','dc','port','table'].includes(m.type))m.round=deal
+  if(group()&&active&&['input','ticks','stop','pause','dc','port','table','hotelReady'].includes(m.type))m.round=deal
   room?.send(m)
 }
 let venue=-1,caseIndex=-1,deal=null
 const partyKey=()=>new URLSearchParams(location.hash.slice(1)).get('party')
 const partyPanel=()=>room?.party
-const rules=7
+const rules=8
 const group=()=>room instanceof GroupRoom
 const seat=()=>group()?room.me:Number(guest())
 const partySize=()=>group()?room.size:room?.connected?2:1
@@ -128,7 +128,7 @@ function openGame(id,invite=false,preserveVenue=false){
 }
 function localGuide(){
   if(selected==='recital'){
-    show(heading('Split screen')+'<p>Player 1 carries the UV lamp. Use WASD, Q/E, Space and Shift. Player 2 carries the camera. Use the arrows, Enter and slash. F and period toggle your flashlights. Hold Shift or slash for your own map.</p><p>Each of you can enter the hotel and ride the elevator independently. You’ll share the camera during conversations.</p>'+btn('local-go','Start the ride','Play','primary')+textBtn('back','Back'),{cover:selected})
+    show(heading('Split screen')+'<p>Player 1 handles the light. Use WASD, Q/E, Space and Shift. Player 2 handles repairs and the camera. Use arrows, Enter and slash. Scroll or press 1–4 (numpad for Player 2). Hold Shift or slash for your compass.</p><p>Each of you can enter the hotel and ride the elevator independently. You’ll share the camera during conversations.</p>'+btn('local-go','Start the ride','Play','primary')+textBtn('back','Back'),{cover:selected})
     return
   }
   if(selected==='alibi'){
@@ -405,8 +405,8 @@ function receive(m,from=guest()?0:1){
   if(!room?.connected)return
   if(group()){
     if(m.type.startsWith('group'))return groupMessage(m,from)
-    if(room.host&&!['input','pause','stop','dc','port','table'].includes(m.type))return
-    if(!['start','input','ticks','pause','stop','dc','port','table'].includes(m.type))return
+    if(room.host&&!['input','pause','stop','dc','port','table','hotelReady'].includes(m.type))return
+    if(!['start','input','ticks','pause','stop','dc','port','table','hotelReady'].includes(m.type))return
     if(m.type!=='start'&&m.round!==deal)return
     if(room.host&&(m.type==='pause'||m.type==='stop'))send(m)
     if(m.type==='start'&&request===m.game&&deal===m.deal){votes=null;cooperate=m.cooperate===true}
@@ -603,7 +603,7 @@ $('.sound').onclick=toggleSound
 $('#pause').onclick=()=>pause(true)
 $('#expand').onclick=fullscreen
 $('#help').onclick=()=>show(heading('Playing together')+
-  '<p><strong>Online</strong> &nbsp;Create a room, share the link and pick a game. Each game shows its player limit. Start an 8-player party to invite a group. For two players, both can open Party and choose direct play. For three or more, the host can choose One goal or Team Cup for pair games.</p><p><strong>One keyboard</strong> &nbsp;Use WASD, Space and Shift for the first player. Your partner uses the arrow keys, Enter and slash.</p><p><strong>Solo</strong> &nbsp;Play on your own with a helper or a challenge tuned for one.</p><div class="instructions">'+helpKeys+'<small>Use the top right controls to pause or go fullscreen. In The Hotel, F toggles your flashlight. On touchscreens turn sideways for more space.</small></div><p class="fine">Progress and favorites stay on this browser. There are no accounts or ads.</p>'+btn('close','Got it','Check','primary'))
+  '<p><strong>Online</strong> &nbsp;Create a room, share the link and pick a game. Each game shows its player limit. Start an 8-player party to invite a group. For two players, both can open Party and choose direct play. For three or more, the host can choose One goal or Team Cup for pair games.</p><p><strong>One keyboard</strong> &nbsp;Use WASD, Space and Shift for the first player. Your partner uses the arrow keys, Enter and slash.</p><p><strong>Solo</strong> &nbsp;Play on your own with a helper or a challenge tuned for one.</p><div class="instructions">'+helpKeys+'<small>Use the top right controls to pause or go fullscreen. In The Hotel, F toggles the lamp after check-in. Scroll to select an item. On touchscreens turn sideways for more space.</small></div><p class="fine">Progress and favorites stay on this browser. There are no accounts or ads.</p>'+btn('close','Got it','Check','primary'))
 modal.oncancel=e=>{e.preventDefault();if(paused)pause(false);else if(!locked)hide()}
 modal.onclick=e=>{if(e.target===modal&&!locked&&e.target===document.elementFromPoint(e.clientX,e.clientY))hide()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!finished)pause(true)})

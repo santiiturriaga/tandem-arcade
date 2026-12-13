@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {bindInputs,unpack} from '../lib/input.js'
 import {create,update,nearby,waypoint,walkable,desks,stations} from '../recital/game.js'
-import {lifts,suites,level,roundTargets,threshold,service,outside,timeName} from '../recital/hotel.js'
+import {lifts,suites,level,roundTargets,threshold,service,timeName} from '../recital/hotel.js'
 import {conversation,notebook,outcome} from '../recital/files.js'
 
 const dt=1/120
@@ -17,8 +17,9 @@ export function keys(t,seed,mode,size=2){
     const target=globalThis.window=new EventTarget()
     const touch=Object.assign(new EventTarget(),{querySelectorAll:()=>[]})
     const walking=(i=0)=>s.view==='walk'&&!s.panels[local?i:seat]
-    const input=bindInputs(new EventTarget(),touch,local,()=>true,walking)
-    return {target,input}
+    const canvas=new EventTarget()
+    const input=bindInputs(canvas,touch,local,()=>true,walking,true)
+    return {target,input,canvas}
   })
   t.after(()=>{
     for(const pad of pads)pad.input.dispose()
@@ -49,7 +50,7 @@ export function keys(t,seed,mode,size=2){
     const before=s.minutes
     update(s,controls,dt)
     if(s.minutes<before)assert.fail('clock reversed from '+before+' to '+s.minutes+' in '+s.view)
-    for(const p of s.p)assert.ok(walkable(p.x,p.z))
+    for(const p of s.p)assert.ok(walkable(p.x,p.z,s))
   }
   function until(done,act=step,seconds=30){
     for(let i=0;i<seconds/dt&&!s.end&&!done();i++)act()
@@ -57,13 +58,17 @@ export function keys(t,seed,mode,size=2){
   }
   const wait=(ticks,...codes)=>{for(let i=0;i<ticks;i++)step(...codes)}
   const tap=(i=0,key=use[i])=>{const codes=[];codes[i]=key;step(...codes);step()}
+  function scroll(deltaY){
+    pads[0].canvas.dispatchEvent(Object.assign(new Event('wheel'),{deltaY}))
+    step();step()
+  }
   function walk(...sites){
     assert.equal(s.view,'walk')
     const arrived=(q,i)=>!q||(!s.p[i].arrival&&nearby(s.p[i],s)===q)
     until(()=>!s.scare&&sites.every(arrived),()=>step(...sites.map((q,i)=>{
       const p=s.p[i]
       if(s.scare||p.arrival||arrived(q,i))return
-      const a=waypoint(p,q.approach||q)
+      const a=waypoint(p,q,s)
       const d=Math.atan2(a.x-p.x,p.z-a.z)-p.yaw
       const angle=Math.atan2(Math.sin(d),Math.cos(d))
       if(Math.abs(angle)<.018)return forward[i]
@@ -72,14 +77,19 @@ export function keys(t,seed,mode,size=2){
     step()
   }
 
-  function ride(from,to){
-    walk(...all(lifts[from]))
+  const engineer=last?1:0
+  function cross(index,to){
+    walk(...all(stations[index]))
     step(...use)
-    for(let i=0;i<count;i++){
-      assert.equal(level(s.p[i]),to)
-      assert.ok(s.p[i].arrival>0)
+    for(const p of s.p.slice(0,count)){
+      assert.equal(level(p),to)
+      assert.ok(p.arrival>0)
     }
-    until(()=>!s.scare&&s.p.every(p=>!p.arrival))
+    until(()=>!s.scare&&s.p.slice(0,count).every(p=>!p.arrival))
+  }
+  const ride=(from,to)=>cross(lifts[from].index,to)
+  function visit(index,i=0){
+    walk(...all(null).map((_,seat)=>seat===i?stations[index]:null));tap(i)
   }
   function entrance(){
     assert.equal(timeName(s),'5:17 PM')
@@ -89,16 +99,7 @@ export function keys(t,seed,mode,size=2){
     assert.deepEqual(s.p.map(p=>p.tool),s.p.map((_,i)=>i%2))
     wait(65);tap(last)
     assert.equal(s.view,'walk')
-    // Every spawn has a straight route from the taxi to the entrance.
-    until(()=>s.p.slice(0,count).every(p=>nearby(p,s)===outside),()=>step(...forward),5)
-    step()
-    if(last){
-      step(...use.slice(0,last));step()
-      assert.equal(level(s.p[last]),-1)
-      assert.equal(s.stage,-1)
-    }
-    tap(last)
-    until(()=>s.stage===0&&!s.p.some(p=>p.arrival))
+    until(()=>s.stage===0&&s.p.slice(0,count).every(p=>!p.arrival))
     assert.ok(s.p.slice(0,count).every(p=>level(p)===0))
   }
   function dialogue(index,seat){
@@ -112,24 +113,42 @@ export function keys(t,seed,mode,size=2){
     }
     assert.notEqual(s.view,'dialogue')
   }
-  function interviews(){
+  function generator(){
     walk(...all(desks[4]));tap(last)
     dialogue(-1,last)
+    assert.equal(s.stage,10)
+    walk(...all(lifts[0]));tap(last)
+    assert.equal(s.view,'lift')
+    until(()=>s.stage===11)
+    assert.ok(s.storm&&s.dark&&!s.power)
+    assert.ok(s.soundEvents.some(e=>e.kind==='thunder'))
+    cross(41,5)
+    assert.ok(s.cart>=0)
+    visit(43)
+    assert.equal(s.stage,12)
+    cross(42,4);cross(40,8);cross(46,2)
+    if(last){
+      visit(32)
+      assert.ok(!s.kit)
+    }
+    visit(32,engineer)
+    assert.ok(s.kit)
+    assert.equal(s.stage,8)
+  }
+  function interviews(first){
+    ride(1,0)
+    visit(4)
+    dialogue(-2,last)
     assert.equal(s.stage,1)
-    const [a,b]=s.route.map(k=>desks[k])
-    walk(a,last?b:null);tap()
-    dialogue(0,0)
-    assert.deepEqual(s.heard,[true,false])
-    if(!last)walk(b)
-    tap(last?1:0);dialogue(1,last)
+    const second=1-first
+    walk(desks[s.route[first]],last?desks[s.route[second]]:null);tap()
+    dialogue(first,0)
+    assert.deepEqual(s.heard,[first===0,first===1])
+    if(!last)walk(desks[s.route[second]])
+    tap(engineer);dialogue(second,last)
     assert.deepEqual(s.heard,[true,true])
     assert.equal(notebook(s).length,3)
-    assert.equal(s.view,'storm')
-    assert.ok(s.storm&&s.dark)
-    tap()
-    assert.equal(s.view,'storm')
-    wait(155);tap(last)
-    assert.ok(s.soundEvents.some(e=>e.kind==='thunder'))
+    assert.equal(s.view,'choice')
   }
   function vote(choice){
     assert.equal(s.view,'choice')
@@ -146,23 +165,19 @@ export function keys(t,seed,mode,size=2){
     tap(last)
     assert.notEqual(s.view,'choice')
   }
-  function basement(trust){
-    vote(trust)
-    assert.equal(s.trust,trust)
-    assert.equal(s.stage,8)
-    ride(0,2)
-    const reader=last?1:0
+  function power(){
+    generator()
     if(last){
-      walk(service[1],service[0])
-      tap();wait(40)
-      assert.equal(s.panels[0]?.view,'breaker')
-      tap()
+      walk(service[0],service[1])
+      tap(engineer);wait(40)
+      assert.equal(s.panels[engineer]?.view,'breaker')
+      tap(engineer)
       assert.ok(s.breakers.every(value=>!value))
-      assert.ok(s.p[0].hintTime>0)
+      assert.ok(s.p[engineer].hintTime>0)
     }else walk(service[0])
-    tap(reader)
+    tap()
     assert.ok(s.schematic)
-    assert.equal(s.panels[reader]?.view,'chart')
+    assert.equal(s.panels[0]?.view,'chart')
     if(!last){
       wait(36);tap(0,notes[0]);walk(service[1])
       tap();wait(40)
@@ -170,14 +185,28 @@ export function keys(t,seed,mode,size=2){
     }
     for(let j=0;j<4&&s.stage===8;j++){
       assert.equal(s.breakerPick,j)
-      if(s.wiring[j])tap()
-      if(s.stage===8)tap(0,right[0])
+      if(s.wiring[j])tap(engineer)
+      if(s.stage===8)tap(engineer,right[engineer])
     }
     assert.deepEqual(s.breakers,s.wiring)
-    assert.equal(s.power,1)
-    assert.equal(s.stage,6)
+    assert.equal(s.power,0)
+    assert.equal(s.stage,13)
     assert.ok(s.panels.every(v=>!v))
-    ride(2,1)
+    visit(33,engineer)
+    assert.ok(s.starter>0&&s.starter<1)
+    until(()=>s.stage===14,()=>step(...use.map((key,i)=>i===engineer?key:undefined)),3)
+    assert.equal(s.power,1)
+    cross(21,8);cross(49,1)
+    walk(...all(threshold));tap(last)
+    dialogue(3,last)
+    assert.equal(s.stage,15)
+    assert.ok(s.slip)
+  }
+  function beginRounds(trust){
+    entrance();power();interviews(trust);vote(trust)
+    assert.equal(s.trust,trust)
+    assert.equal(s.stage,6)
+    ride(0,1)
   }
   function selectSign(i,n){
     const v=s.panels[i]
@@ -339,10 +368,25 @@ export function keys(t,seed,mode,size=2){
     until(()=>s.view==='dialogue')
     dialogue(2,last)
     assert.equal(notebook(s).length,4)
+    assert.equal(s.stage,16)
+    assert.deepEqual(s.keys,[true,false,false])
+  }
+  function amenities(){
+    ride(1,7);cross(45,11)
+    visit(51,engineer);assert.ok(s.pool.pump)
+    visit(52);until(()=>s.pool.drain===1)
+    visit(53)
+    assert.equal(s.stage,17)
+    assert.deepEqual(s.keys,[true,true,false])
+    cross(50,7);cross(48,6);cross(44,12)
+    visit(55);assert.ok(s.kitchen.oven)
+    visit(56,engineer);until(()=>s.kitchen.open===1)
+    visit(57)
     assert.equal(s.stage,9)
+    assert.deepEqual(s.keys,[true,true,true])
+    cross(54,6);cross(47,3)
   }
   function roof(verdict){
-    ride(1,3)
     if(last){
       walk(...all(service[2]))
       tap()
@@ -362,7 +406,41 @@ export function keys(t,seed,mode,size=2){
     until(()=>s.view==='choice')
     vote(verdict)
     assert.equal(s.verdict,verdict)
-    assert.equal(s.view,'result')
+    assert.equal(s.stage,18)
+  }
+  function crypt(verdict,waitForGuard){
+    ride(3,9)
+    visit(58);until(()=>s.crypt.shelf===1)
+    walk(...all(stations[59]));tap(last)
+    assert.equal(s.stage,19)
+    visit(60);assert.ok(s.crypt.stone)
+    visit(61);until(()=>s.crypt.thrown===1)
+    visit(62);assert.ok(s.projector)
+    walk(...all(stations[63]));tap(last)
+    assert.equal(s.stage,20)
+    until(()=>s.crypt.gate===1)
+    assert.ok(s.p.slice(0,count).every(p=>p.slot===3))
+    for(const j of verdict?[2,1,0]:[0,1,2]){
+      const seat=j%count
+      const posts=all(null),hold=all(null)
+      posts[seat]=stations[64+j]
+      hold[seat]=use[seat]
+      walk(...posts)
+      until(()=>s.crypt.seals[j]===1,()=>step(...hold),8)
+      step()
+      if(waitForGuard&&j===1){
+        // Leave the projector idle until a guard interrupts a partially sealed arena.
+        const seals=s.crypt.seals.slice()
+        until(()=>s.p[0].stagger>0)
+        assert.equal(s.end,null)
+        assert.deepEqual(s.keys,[true,true,true])
+        assert.deepEqual(s.crypt.seals,seals)
+        until(()=>!s.p[0].stagger)
+      }
+    }
+    walk(stations[67])
+    until(()=>s.crypt.closed===1,()=>step(use[0]),8)
+    until(()=>s.view==='result')
     const fate=outcome(s)
     assert.equal(fate.headline,verdict===0?'On the air':'A private line')
     wait(150);tap(last)
@@ -372,12 +450,12 @@ export function keys(t,seed,mode,size=2){
     assert.match(timeName(s),/^6:\d\d AM$/)
     assert.ok(s.dawn>0)
   }
-  function finish(trust,verdict){
-    entrance();interviews();basement(trust);rounds()
+  function finish(trust,verdict,waitForGuard=false){
+    beginRounds(trust);rounds()
     if(trust===0)piano()
     else circuit()
-    possession();hallway();roof(verdict)
+    possession();hallway();amenities();roof(verdict);crypt(verdict,waitForGuard)
     return s
   }
-  return {s,all,use,right,notes,step,until,wait,tap,walk,ride,entrance,interviews,vote,basement,selectSign,rounds,finish}
+  return {s,all,use,right,notes,step,until,wait,tap,scroll,walk,ride,entrance,generator,beginRounds,selectSign,rounds,finish}
 }

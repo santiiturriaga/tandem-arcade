@@ -45,11 +45,15 @@ The interiors, actors and instruments are rendered in real time from the meshes 
 
 [Take the cab to Hotel Meridian](https://santiiturriaga.github.io/tandem-arcade/#game=hotel). It’s 1938 in Manhattan. Your partner and you are private investigators. The hotel keeps getting calls from a room that doesn’t exist.
 
-Walk up the steps, check in with Alma and meet the guests. Whoever gets the spare key changes how you reach Room 707. Investigate the disturbances, restore the lights and resolve the call by sunrise. The night moves forward as you solve the case. There is no death, lives counter or deadline. Scares never reset your work.
+The cab, climb and entrance play automatically. Control starts in the lobby. The opening camera views load before the film starts. An online host waits up to 20 seconds for slower players after loading. A fresh night starts with empty hands and one question for Alma. The story takes you through seven floors, the roof and the archives. Scares never reset your work.
 
-- **Walk** with WASD. Turn with Q/E or drag. Use Space to interact. Hold Shift to walk quietly and see the map. The elevator takes each player to the next objective independently.
-- **Play together** with a UV inspection lamp and a press camera. The lamp operator holds Space to illuminate a disturbance while the photographer chooses what changed and presses Space. On your own, you have both tools. Watch for loose fittings that might open. In split screen Player 2 uses arrows, Enter and slash, with period for the flashlight. During a vote, everyone signs and the host breaks a tie.
+- **Walk** with WASD. Turn with Q/E or drag. Use Space to interact or skip the cab ride. Hold Shift for the compass, time, current assignment, floor plan and notes. The needle points along a walkable route.
+- **Choose equipment** with the scroll wheel or 1–4. Press 1 for empty hands. F toggles the lamp after check-in. The inventory fades between selections. In split screen the second player uses arrows, Enter, slash and the number pad.
+- **Work together.** The first player handles lighting and UV. The second takes care of repairs and photography. Solo players have both jobs. Watch for loose fittings.
+- **Guard the seal.** Tap the action button to repel intruders with the spirit projector. Hold it at each glowing mark. A hit briefly interrupts you. Your keys and completed seals are safe.
 - **Revisit the hotel** to meet six different callers. Your case history and the paths you’ve taken are saved on this browser. No microphone is used. Play at a comfortable volume.
+
+[Audition the five scare sounds and the crypt music](https://santiiturriaga.github.io/tandem-arcade/hotel-sounds/). The preview starts silent, at a low volume setting.
 
 ## Roll a Fat Friend
 
@@ -93,6 +97,7 @@ python tests/tables.py http://127.0.0.1:4381/
 python tests/tables_online.py http://127.0.0.1:4381/
 python tests/ports_online.py --build docs
 python tests/party_modes.py http://127.0.0.1:4381/
+python tests/hotel_sounds.py http://127.0.0.1:4381/
 python tests/pair_link.py http://127.0.0.1:4397/
 python tests/auto_ports.py
 python tests/perf_scenes.py http://127.0.0.1:4381/ chess fleet --dpr 2

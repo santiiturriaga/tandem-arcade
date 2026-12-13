@@ -157,7 +157,7 @@ export function pavement(k,cab){
         reflection+=gold*(door*(.12+.4*(1.-smoothstep(1.5,2.8,abs(hit.y-2.8))))+.38*(1.-smoothstep(0.,.86,abs(abs(hit.x)-3.8))));
         float awn=abs((-42.-p.y)/dir.z);
         vec2 sign=world.xy+dir.xy*awn+roughness*1.3;
-        reflection+=gold*(1.-smoothstep(3.4,3.92,abs(sign.x)))*(1.-smoothstep(.04,.6,abs(sign.y-4.16)));
+        reflection+=gold*(1.-smoothstep(3.4,3.92,abs(sign.x)))*(1.-smoothstep(.04,.6,abs(sign.y-4.99)));
       }else{
         reflection+=vec3(.5,.07,.025)*(1.-smoothstep(0.,1.1,abs(hit.y-3.6)))*(.6+.4*sin(hit.x*1.7));
       }
@@ -186,11 +186,17 @@ export function pavement(k,cab){
       reflection+=vec3(.92,.66,.39)*exp(-abs(lampX+3.4)*.6-lampZ*2.);
       vec2 lamp=vec2(mod(p.x+6.,12.)-6.,p.y+37.5);
       reflection+=gold*exp(-abs(lamp.x+5.48+roughness.x)*2.6-abs(lamp.y)*.28);
+      // Soft contact at the edge of the carpet, colonnade and lampposts.
+      vec2 post=vec2(mod(p.x+11.48,12.)-6.,p.y+37.4);
+      float contact=1.-.81*exp(-3.6*length(post));
+      vec2 stair=max(vec2(0.),vec2(abs(p.x)-3.29,p.y+41.));
+      contact*=1.-.72*exp(-4.15*length(stair));
+      contact*=.48+.52*smoothstep(-45.95,-44.61,p.y);
       float strength=(.08+.58*pow(1.-dir.y,2.))*(.1+wet*.85+.45*rough);
       float shadow=1.-.87*(1.-smoothstep(.85,1.36,d.y))*(1.-smoothstep(1.9,2.7,d.x));
       float tyre=length((d-vec2(1.56,.87))*vec2(1.,1.55));
       shadow*=.23+.77*smoothstep(.07,.36,tyre);
-      diffuseColor.rgb=(ink+strength*reflection*(1.-shade*.44))*shadow;
+      diffuseColor.rgb=(ink+strength*reflection*(1.-shade*.44))*shadow*contact;
     `)
   }
   plane(0,-.125,-29,102,16,0xffffff,road,[-PI/2,0,0])
@@ -223,7 +229,7 @@ export function downpour(scene,k,taxi){
         p.y=len-.12;
         p.x+=len*.156;p.z+=len*.075;
         vec3 d=abs(p-cab);
-        float cover=float(d.x<2.25&&d.z<1.1&&p.y<1.97||abs(p.x)<3.7&&p.z< -41.9&&p.y<4.2);
+        float cover=float(d.x<2.25&&d.z<1.1&&p.y<1.97||abs(p.x)<3.7&&p.z< -41.9&&p.y<5.03);
         vec4 mv=modelViewMatrix*vec4(p,1.);
         light=(1.-cover)*smoothstep(.36,2.,-mv.z)*(1.-smoothstep(7.,18.,-mv.z))*(.058+.054*mod(speed,1.));
         gl_Position=projectionMatrix*mv;

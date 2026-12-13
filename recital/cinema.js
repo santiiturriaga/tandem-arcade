@@ -1,8 +1,8 @@
 import {clamp,rect,line,label,circle} from '../lib/kit.js'
-import {cast,conversation,outcome} from './files.js'
+import {cast,conversation,lineSpeaker,outcome} from './files.js'
 import {colors,per} from './game.js'
-import {arrivalDuration} from './streetLayout.js'
-import {timeName} from './hotel.js'
+
+
 
 const paper='#fff4df',gold='#f8cd89',jade='#94f2d5',ink='#061116'
 const fade=t=>clamp(t,0,1)
@@ -72,19 +72,18 @@ function wrap(c,t,size,w){
 function arrival(c,s,view){
   const t=s.clock
   c.save()
-  if(t<2.6){
-    c.globalAlpha*=fade((t-.25)*3)*fade((2.6-t)*3)
-    wash(c,654)
-    caps(c,'Manhattan   •   1938',70,614,16,gold,'left')
-    serif(c,'Lexington Avenue',68,659,36,paper,'left')
-  }else if(t<6.55){
-    c.globalAlpha*=fade((t-2.6)*5)*fade((6.55-t)*4)
-    wash(c,583)
-    wings(c,640,574,91,66)
-    caps(c,'Cab driver',640,575)
-    serif(c,'“Alma sent for you. Never heard her scared before.”',640,623,30)
-  }else if(t>13.5){
-    c.globalAlpha*=fade((t-13.5)*2.3)*fade((arrivalDuration-t)*2.3)
+  rect(c,0,0,1280,39,'#030406');rect(c,0,681,1280,39,'#030406')
+  if(t<2.45){
+    c.save();c.globalAlpha*=1-fade(t/2.45)**1.45
+    rect(c,0,0,1280,720,'#030406');c.restore()
+  }
+  if(t<7.6){
+    c.globalAlpha*=fade((t-2.6)*1.5)*fade(7.6-t)
+    wash(c,655)
+    caps(c,'Manhattan   •   1938',68,585,15,gold,'left')
+    serif(c,'Lexington Avenue',66,628,34,paper,'left')
+  }else if(t>19.15&&t<25.5){
+    c.globalAlpha*=fade((t-19.15)*.96)*fade((25.5-t)*1.08)
     const g=c.createRadialGradient(270,535,30,270,535,475)
     g.addColorStop(0,'#050a0ff0');g.addColorStop(.48,'#050a0fba');g.addColorStop(1,'#050a0f00')
     rect(c,0,60,750,660,g)
@@ -95,12 +94,13 @@ function arrival(c,s,view){
     foil.addColorStop(0,'#ffebbe');foil.addColorStop(.37,'#fff9ea');foil.addColorStop(1,'#eac083')
     serif(c,'HOTEL',280,522,100,foil)
     c.restore()
-    caps(c,'Hotel Meridian   •   '+timeName(s).replace(':','.'),277,596,16,paper,'center',3)
+    caps(c,'Hotel Meridian',277,596,16,paper,'center',3)
   }
   c.restore()
-  if(t>.45&&t<arrivalDuration-.35){
+  if(t>28.75){c.save();c.globalAlpha*=fade((t-28.75)/1.31);rect(c,0,0,1280,720,ink);c.restore()}
+  if(t>2.7&&t<7.1){
     c.save()
-    c.globalAlpha*=fade((t-.45)*4)*fade((arrivalDuration-.35-t)*4)
+    c.globalAlpha*=fade((t-2.7)*2)*fade((7.1-t)*2)
     const g=c.createRadialGradient(1142,663,30,1142,663,150)
     g.addColorStop(0,'#030912c0');g.addColorStop(1,'#03091200')
     rect(c,992,513,288,207,g)
@@ -109,7 +109,9 @@ function arrival(c,s,view){
   }
 }
 function dialogue(c,s,view){
-  const {name,role,lines}=conversation(s)
+  const {name,role}=lineSpeaker(s),{lines}=conversation(s)
+  rect(c,0,0,1280,32,'#030406')
+  rect(c,0,688,1280,32,'#030406')
   const rows=wrap(c,lines[s.line],29,1040)
   const top=579-(rows.length-1)*19-56
   wash(c,top-5)
@@ -123,14 +125,14 @@ function dialogue(c,s,view){
   rows.forEach((r,i)=>serif(c,r,120,top+56+i*38,29,paper,'left'))
   next(c,s.line+1===lines.length?'Finish':'Next',view)
 }
-function storm(c,s,view){
-  c.globalAlpha*=fade(s.clock*2.5)
-  wash(c,460)
-  wings(c,640,476,191,94)
-  caps(c,'Lexington Avenue   •   10.12 PM',640,478)
-  serif(c,'The river has crossed the avenue.',640,538,48)
-  label(c,'The police have closed the street. You’re stranded at the hotel until dawn.',640,601,23,paper,'center',400)
-  if(s.clock>1.2)next(c,'Take the spare key',view)
+function lift(c,s,view){
+  if(s.clock<.46){c.globalAlpha=1-s.clock/.46;rect(c,0,0,1280,720,ink)}
+  if(s.clock>10.3&&s.clock<15.65){
+    c.globalAlpha*=fade(s.clock-10.3)*fade(15.65-s.clock)
+    wash(c,641)
+    serif(c,'“Fifth floor. We’ll have to take the stairs.”',640,627,27)
+    next(c,'Step out',view)
+  }
 }
 function controls(c,s,view,voting){
   let hint
@@ -260,7 +262,7 @@ function possession(c,s,view){
     ready?'Keep holding Space until the camera flashes':'Lamp   ·   A / D to aim, hold Space for UV'
   label(c,hint,640,660,20,color,'center',600)
 }
-const shots={intro:arrival,dialogue,storm,choice,transmit,result,possession}
+const shots={intro:arrival,dialogue,lift,choice,transmit,result,possession}
 export function cinema(c,s,view){
   c.save()
   shots[s.view](c,s,view)

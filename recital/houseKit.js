@@ -141,24 +141,28 @@ function decor(k){
   const tile=phong(surface(768,768,(c,w,h)=>{
     for(let i=0;i<4;i++)for(let j=0;j<4;j++){
       const x=i*192,y=j*192
-      c.fillStyle=(i+j)%2?'#263337':'#beb094';c.fillRect(x,y,192,192)
+      c.fillStyle=(i+j)%2?'#203840':'#d2c6ac';c.fillRect(x,y,192,192)
       c.strokeStyle='#151b1e';c.strokeRect(x,y,192,192)
-      c.strokeStyle='#f7c38164';c.strokeRect(x+4,y+4,184,184)
-      for(let a=0;a<12;a++){
+      c.strokeStyle='#efccb35a';c.strokeRect(x+3,y+3,186,186)
+      for(const s of sides)for(const t of sides){
+        const u=x+96+s*96,v=y+96+t*96
+        path(c,[[u,v],[u-s*13,v],[u,v-t*13]],'#b69b6d')
+      }
+      for(let a=0;a<22;a++){
         let x0=x+rnd()*192,points=[]
         for(let yy=y;yy<=y+192;yy+=4){
           x0+=(rnd()-.31)*11
           points.push([Math.min(x+192,Math.max(x,x0)),yy])
         }
-        path(c,points,null,a%2?'#fcf3cc21':'#1d1c1b1a',rnd()*2)
+        path(c,points,null,a%2?'#fcf3cc2b':'#1d1c1b21',rnd()*2.3)
       }
     }
     noise(c,w,h,rnd,16)
   },true),68,0x807064)
   const seal=phong(surface(768,768,(c,w,h)=>{
     c.translate(384,384)
-    const gold='#f6c477',black='#17262a'
-    for(const [r,ink] of [[384,black],[377,gold],[371,black],[357,gold],[350,black],[302,gold],[298,black],[234,'#954732']])oval(c,0,0,r,r,ink)
+    const gold='#f4d193',black='#162c35'
+    for(const [r,ink] of [[384,black],[377,gold],[371,black],[357,gold],[350,black],[302,gold],[298,black],[234,'#21505a']])oval(c,0,0,r,r,ink)
     for(let j=0;j<32;j++){
       c.rotate(tau/32)
       path(c,[[-31,-313],[0,-344],[31,-313],[0,-324]],gold)

@@ -1,10 +1,11 @@
 import * as T from 'three'
+import {candle} from './lobbyDining.js'
 import {PI,tau,sides} from '../mystery/world/noirKit.js'
 
 const {sin,cos}=Math
 const flat=[-PI/2,0,0],front=[PI/2,0,0]
-const brass=0xe9ad59,light=0xffdb8c,bronze=0x9b6035,walnut=0x764127,rose=0x421f19,ebony=0x261819
-const black=0x11151b,ivory=0xffe9be,ruby=0x842233,blue=0x204748
+const brass=0xe4b973,light=0xffdb8c,bronze=0x9b6035,walnut=0x764127,rose=0x421f19,ebony=0x261819
+const black=0x11151b,ivory=0xffe9be,ruby=0x842233,blue=0x183d48
 
 export function palm(k){
   const {cyl,shade,rod,gold,add,matrix,rnd,choose}=k
@@ -121,7 +122,7 @@ function key(k,x,y,z){
   box(x-.03,y-.067,z-.008,.044,.082,.011,0xd99542,gold,[0,0,-.372])
 }
 export function keys(k,clock){
-  const {box,plane,sign,cyl,rod,ring,gold,wood,rnd}=k
+  const {box,plane,sign,gold,wood,rnd}=k
   box(0,1.86,.202,2.573,2.266,.349,ebony,wood)
   box(0,1.989,.38,2.395,1.81,.011,0x100d10)
   for(let i=-4;i<=4;i++)box(i*.294,1.993,.423,.029,1.81,.177,walnut,wood)
@@ -140,6 +141,10 @@ export function keys(k,clock){
   for(const y of [.837,2.974])box(0,y,.36,2.74,.122,.442,rose,wood)
   for(const y of [.922,3.052])box(0,y,.369,2.761,.036,.452,brass,gold)
   plane(0,.838,.592,1.308,.161,0xffffff,sign(clock?'R O O M   K E Y S':'M A I L    &    P A R C E L S',8))
+}
+
+export function clockFace(k,clock){
+  const {box,plane,sign,cyl,rod,ring,gold,wood}=k
   const y=3.614
   cyl(0,y,.24,.488,.22,ebony,wood,40,.488,front)
   cyl(0,y,.369,.441,.044,ivory,k.marble,40,.441,front)
@@ -150,8 +155,8 @@ export function keys(k,clock){
   }
   rod([0,y,.408],[-.16,y+.254,.408],.012,black)
   rod([0,y,.414],[clock?-.058:.16,y+.172,.414],.024,black)
-  box(0,3.068,.557,1.167,.201,.108,rose,wood)
-  plane(0,3.068,.615,1.106,.174,0xffffff,sign(clock?'N E W   Y O R K':'L O N D O N',6.35))
+  box(0,3.034,.242,1.167,.208,.301,rose,wood)
+  plane(0,3.034,.397,1.106,.174,0xffffff,sign(clock?'N E W   Y O R K':'L O N D O N',6.35))
 }
 
 export function banquet(k){
@@ -168,7 +173,9 @@ export function banquet(k){
     box(0,.63,.667*s,2.692,.515,.04,ivory,k.velvet)
     box(0,.435,.693*s,2.69,.039,.016,brass,gold)
   }
-  box(0,.909,0,.546,.023,1.417,ruby,k.velvet)
+  box(0,.909,0,.546,.023,1.417,blue,k.velvet)
+  for(const x of [-.231,.231])box(x,.926,0,.016,.008,1.43,brass,gold)
+  k.plane(0,.935,0,2.13,1.358,0xffb768,k.wax,flat)
   for(const s of sides){
     for(const t of sides){
       const x=.819*s,z=.369*t
@@ -193,10 +200,7 @@ export function banquet(k){
   for(let i=-2;i<=2;i++){
     const x=i*.161,y=1.614-Math.abs(i)*.101
     rod([0,.971,0],[x,y-.221,0],.021,brass,gold)
-    cyl(x,y-.198,0,.055,.043,brass,gold)
-    cyl(x,y-.096,0,.024,.193,ivory)
-    ball(x,y+.042,0,.017,.051,.017,0xffeb99,k.basic,7)
-    k.halo(x,y+.05,0,.494,.716,0xffbc4a,.46)
+    candle(k,x,y,0)
   }
 }
 export function property(k){

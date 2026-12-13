@@ -77,7 +77,7 @@ function plumbing(k){
       for(let j=-8;j<9;j+=3)cyl(s*13.629,y,j,.226,.14,coal,metal,12,.226,front)
     }
     // Return lines run in the brick recesses beside the lift.
-    at(s*6.43,0,8.78,PI,()=>{
+    at(s<0?-8.3:6.43,0,8.78,PI,()=>{
       for(let j=0;j<3;j++){
         const x=s*(2.54-j*.287),y=3.413-j*.274
         pipe([[-s*6.89,y,0],[-s*.83,y,0],[x-s*.448,y,0],[x,y-.462,0],[x,1.49,0],[x,.16,0]],.096,j===1?bronze:iron,metal,24,8)
@@ -226,8 +226,8 @@ export function* prepareBasement(scene){
     boilerLight.intensity=15+f*23
     fire.color.setScalar(1+f*2.6)
     ambient.color.copy(night).lerp(day,p*.91)
-    ambient.intensity=.55+.792*p+.76*flash
-    side.intensity=.461+.323*p+2.07*flash
+    ambient.intensity=.16+1.18*p+.76*flash
+    side.intensity=.15+.634*p+2.07*flash
     work.intensity=34*p
     mains.color.setScalar(.06+p)
     scene.fog.density=.059-.022*p

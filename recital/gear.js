@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {projector} from './projector.js'
 import {Batch,group,PI,TAU,sin,cos,gold,edge,oxide,chrome,black,jade,ivory,
   turn,casework,plate,finish,grasp,cameraGrip} from './gearKit.js'
 
@@ -65,6 +66,29 @@ function inspection(root,metal,leather){
   }
 }
 
+function voltmeter(root,m){
+  // Clip-on moving-coil meter on the engineer's camera, dial facing left.
+  const gauge=plate(root,-66.2,11,0,33,31,c=>{
+    c.fillStyle=gold;c.fillRect(-17,-16,34,32)
+    c.fillStyle='#252627';c.fillRect(-15,-14,30,28)
+    c.fillStyle=ivory;c.fillRect(-13,-12,26,19)
+    for(let i=-5;i<=5;i++){
+      c.save();c.translate(0,5);c.rotate(i*.17)
+      c.fillStyle=i>3?'#b53424':black
+      c.fillRect(-.56,-15,1.12,i%2?3.9:2.2)
+      c.restore()
+    }
+    c.font='bold 7px Georgia';c.fillStyle=black;c.fillText('V',0,.4)
+    c.strokeStyle='#a8200d';c.lineWidth=1.2;c.beginPath();c.moveTo(0,6);c.lineTo(-6,-7);c.stroke()
+    for(const x of [-9,9]){
+      c.beginPath();c.arc(x,10,2.2,0,TAU);c.fillStyle=x<0?'#d74724':chrome;c.fill()
+    }
+  })
+  gauge.rotation.y=-PI/2
+  casework(m,-65,11,0,2,32,32,1,oxide)
+  for(const s of [-1,1])m.cord([[-66,1,s*9],[-69,-1,s*9],[-69,-18,s*8],[-67,-24,s*4],[-65,-26,s*4]],1.25,s<0?'#a63422':black,6,12)
+}
+
 function press(root,metal,leather){
   const m=new Batch(),b=new Batch(),knob=new Batch()
   cameraGrip(b,m)
@@ -72,6 +96,7 @@ function press(root,metal,leather){
   casework(m,0,0,0,128,87,58,7,black,2)
   casework(m,0,0,1,129,89,46,7,chrome,2)
   casework(b,0,0,-1,130,82,43,7,'#232524',2)
+  voltmeter(root,m)
   casework(m,0,0,26,126,85,9,6,gold,1.4)
   casework(m,0,0,29,122,81,6,5,black)
   casework(b,0,0,31,111,73,5,3,'#292621')
@@ -160,19 +185,21 @@ function press(root,metal,leather){
 
 export function makeGear(){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(37,16/9,20,1200)
-  const lamp=group(scene),box=group(scene),metal=finish(true),leather=finish(false)
+  const lamp=group(scene),box=group(scene),reels=group(scene),metal=finish(true),leather=finish(false)
   const aim=inspection(lamp,metal,leather),shoot=press(box,metal,leather)
+  const project=projector(reels,metal,leather,bolt)
   const key=new T.DirectionalLight(0xffdeb0,1.52),rim=new T.DirectionalLight(0xb0dcff,1.77)
   key.position.set(-.8,1,.4);rim.position.set(.35,.8,-.9)
   scene.add(key,rim,new T.HemisphereLight(0xcde4ee,0x974f3b,.96))
   function pose(tool,p,t,aspect,on,focus=0,flash=0,reduced=false){
-    lamp.visible=tool===0;box.visible=!lamp.visible
+    lamp.visible=tool===0;box.visible=tool===1;reels.visible=tool===2
     if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix()}
-    const item=lamp.visible?lamp:box
+    const item=lamp.visible?lamp:reels.visible?reels:box
     const split=Math.min(1,Math.max(0,(1.64-aspect)/.75)),k=.89-.345*split
     const walk=p.moving&&!reduced?1-.7*focus:0
     const sway=sin(p.step)*walk,up=cos(p.step*2)*walk,idle=reduced?0:sin(t*1.54)
-    const snap=reduced?0:flash
+    const pulse=reels.visible?p.pulse||0:0
+    const snap=reduced||reels.visible?0:flash
     const half=535*Math.tan(camera.fov*PI/360)
     const right=(tool?97:80)+focus*(tool?15:8)-split*(tool?4:0)
     item.scale.setScalar(k)
@@ -180,9 +207,11 @@ export function makeGear(){
     item.rotation.set((tool?.1:.19)+.012*idle-.019*up+.067*snap,
       (tool?.32:.43)-.17*focus+.027*sway,(tool?-.076:.025)+.024*sway+.012*idle,'YXZ')
     key.color.set(!tool&&on?0xaaa0ff:0xffdeb0)
-    key.intensity=1.24+flash*3.8
-    rim.intensity=1.56+flash*3
-    if(tool)shoot(on,flash)
+    rim.color.set(reels.visible?0x72ffeb:0xb0dcff)
+    key.intensity=1.24+snap*3.8
+    rim.intensity=1.56+snap*3+(reduced?0:1.8*pulse)
+    if(reels.visible)project(t,pulse,focus,reduced)
+    else if(tool)shoot(on,flash)
     else aim(on,focus)
   }
   pose(0,{step:0},0,16/9,false)

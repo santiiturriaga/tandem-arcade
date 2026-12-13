@@ -1,10 +1,12 @@
+import {inventory,drawKeys} from './inventory.js'
+import {accessPoints,stairLabel} from './routes.js'
 import {cinema} from './cinema.js'
 import {drawCorridor} from './corridor.js'
 import {notebook} from './files.js'
 import {secrets,nearestSecret} from './secrets.js'
-import {timeName,upperClosets,lifts,anomalies,suiteAt,level,levelNames,lockers,fixes} from './hotel.js'
+import {timeName,lifts,anomalies,level,levelNames,fixes} from './hotel.js'
 import {clamp,rect,circle,line} from '../lib/kit.js'
-import {targetList,currentTask,goalName,assignment,roomAt,rooms,nearby,stations,dist,closets,waypoint,labels,colors,per,gathered,role} from './game.js'
+import {targetList,currentTask,goalName,assignment,roomAt,rooms,nearby,stations,dist,walkable,waypoint,labels,colors,per,gathered} from './game.js'
 const ivory='#fff2d4',mint='#9ef4d6',amber='#ffd28d',red='#ff9480',shade='#0a171a'
 const mono='Consolas,"Courier New",monospace',serif='Georgia,serif'
 function text(c,t,x,y,size=18,color=ivory,align='left',font='Outfit',bold=600){
@@ -87,14 +89,14 @@ function inspect(c,s,view,i,w,v){
   const mid=w/2,[go,back,turn]=keyFor(view,i),small=w===640
   const chart=v.view==='chart',survey=v.view==='survey',lamp=survey&&!s.solo&&!s.p[i].tool
   const header=survey?'Room '+(701+v.n)+'   /   '+(lamp?'UV lamp':'Press camera'):
-    'Boiler room   /   '+(chart?'Wiring photograph':'Breaker panel')
+    'Generator room   /   '+(chart?'Wiring chart':'Breaker panel')
   margins(c)
   cap(c,header,27,36,amber,15)
   if(!survey){
     const available=s.solo?s.schematic:s.panels.some(q=>q?.view==='chart')
-    const instruction=chart?s.solo?'Photo saved. Go to the breakers on the right.':'Keep the photo open. Read out the switches marked ON.':
-      available?s.solo?'Match the switches to the photograph.':'Match the switches to your partner’s photograph.':
-      s.solo?'Photograph the chart on the left first.':'A camera operator must keep the photograph open.'
+    const instruction=chart?s.solo?'Photo saved. Go to the breakers on the right.':'Keep the chart lit. Read out the switches marked ON.':
+      available?s.solo?'Match the switches to the photograph.':'Match the switches to your partner’s chart.':
+      s.solo?'Photograph the chart on the left first.':'The lamp operator must keep the chart lit.'
     text(c,instruction,27,69,small?17:21)
     const ww=Math.min(w-64,620),x=mid-ww/2,slot=ww/4
     for(let j=0;j<4;j++){
@@ -105,7 +107,7 @@ function inspect(c,s,view,i,w,v){
       text(c,on?'ON':'OFF',X+slot/2,564,22,active?shade:on?mint:'#f1a383','center',mono,700)
     }
     const status=chart?'Wiring chart':s.solo&&available?'Photo    '+s.wiring.map((item,j)=>'ABCD'[j]+' '+(item?'ON':'OFF')).join('     '):
-      available?'Photo connected':'Waiting for photograph'
+      available?'Chart connected':'Waiting for chart'
     text(c,status,mid,616,17,available?mint:amber,'center')
     text(c,chart?back+'   Close':turn+'   Select     '+go+'   Switch     '+back+'   Back',mid,672,19,ivory,'center')
     return
@@ -138,222 +140,250 @@ function inspect(c,s,view,i,w,v){
   }
   if(v.time<.18)rect(c,0,0,w,720,'rgba(15,17,17,'+(.8-v.time*4)+')')
 }
+const floorPlans=new Map()
+// Cache a scale drawing of the actual collision floor, including the narrow
+// crossing behind the cart. The cart changes just one plan during play.
+function plan(c,s,f,x,y,scale,ox,oz){
+  const key=f+':'+(f===4&&s.cart>=0)+':'+(f===9||f===10?[s.crypt.shelf,s.crypt.thrown,s.crypt.gate].map(t=>Number(t>=.92)).join(''):'')
+  let tile=floorPlans.get(key)
+  if(!tile){
+    tile=document.createElement('canvas')
+    tile.width=550;tile.height=292
+    const ctx=tile.getContext('2d')
+    rect(ctx,0,0,550,292,'#0c1c20')
+    for(let v=0;v<292;v+=2){
+      let start=-1
+      for(let u=0;u<=550;u+=2){
+        const free=u<550&&walkable((u+1-275)/scale+ox,(v+1-146)/scale+oz,s)
+        if(free&&start<0)start=u
+        if(!free&&start>=0){rect(ctx,start,v,u-start,2,'#2a4749');start=-1}
+      }
+    }
+    for(let a=0;a<550;a+=24)line(ctx,a,0,a,292,'#ceebde0b')
+    for(let b=0;b<292;b+=24)line(ctx,0,b,550,b,'#ceebde0b')
+    floorPlans.set(key,tile)
+  }
+  c.drawImage(tile,x,y)
+  c.strokeStyle='#a38b5c88';c.lineWidth=1;c.strokeRect(x+.5,y+.5,549,291)
+}
+function needle(c,x,y,angle,size,color){
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size)
+  c.beginPath();c.moveTo(0,-1);c.lineTo(.51,.75);c.lineTo(0,.42);c.lineTo(-.51,.75);c.closePath()
+  c.fillStyle=color;c.fill();c.lineWidth=.09;c.strokeStyle=shade;c.stroke();c.restore()
+}
+function compass(c,x,y,angle){
+  circle(c,x,y,43,'#10262a',amber)
+  circle(c,x,y,39,null,'#c6b38059')
+  for(let n=0;n<32;n++){
+    const sin=Math.sin(n*Math.PI/16),cos=Math.cos(n*Math.PI/16),r=n%8?36:31
+    line(c,x+r*sin,y+r*cos,x+39*sin,y+39*cos,n%8?'#c6b3808a':ivory,n%8?1:2)
+  }
+  if(angle!=null)needle(c,x,y,angle,28,amber)
+  else circle(c,x,y,6,mint)
+}
+function destination(s,q){
+  if(q.stairs)return q.index===43?'Try the door to seven':stairLabel(q)
+  if(q.lift)return q.index===21?'Return to the landing':'Elevator'
+  if(q.index===4&&(s.stage===0||s.stage===15))return 'Alma Reed'
+  if(q.index===28&&s.stage===14)return 'Ringing telephone'
+  if(q.index===33)return 'Generator starter'
+  return q.label||goalName(s,q.index)||rooms[q.room]
+}
 function map(c,s,view,i,w){
-  const p=s.p[i],f=level(p),wide=w>800,m=w/2,x=wide?65:m-270,y=wide?148:109
+  const p=s.p[i],f=level(p),wide=w>800,x=45,y=128
   const [go,back,,flash]=keyFor(view,i)
-  const targets=targetList(s,i).map(n=>stations[n])
-  rect(c,0,0,w,720,'#07151af6')
-  cap(c,'Meridian    /    '+(levelNames[f]||'Street'),x,40,amber,15)
-  cap(c,timeName(s),x+540,40,mint,15,'right')
-  text(c,currentTask(s,i),x,79,22)
-  const X=a=>x+270+a*(f===0||f===1?15:f===-1?35:18)
-  const Z=b=>y+150+(b-f*40)*(f===-1?22:14)
-  const goal=n=>targets.some(q=>q.room===n)
+  const targets=targetList(s,i).map(n=>typeof n==='object'?n:stations[n]?.index===n?stations[n]:
+    stations.find(q=>q?.index===n)||accessPoints.find(q=>q.index===n)).filter(q=>q&&level(q)===f)
+    .sort((a,b)=>dist(p,a)-dist(p,b))
+  const target=targets[0],site=nearby(p,s),arrived=target&&!site?.hide&&site?.index===target.index
+  const via=target&&!arrived?waypoint(p,target.approach||target,s):null
+  const angle=via&&dist(p,via)>.03?Math.atan2(via.x-p.x,p.z-via.z):null
+  const scale=f<0?30:f===2||f===3?15:f>=9?8:14.5,ox=f>=4&&f<=8?1.5:0,oz=f<0?-41.6:f*40-(f>=4&&f<=8?1:0)
+  const X=a=>x+275+(a-ox)*scale,Z=b=>y+146+(b-oz)*scale
+  const floor=levelNames[f]||'Street',room=rooms[roomAt(p)]
+  rect(c,0,0,w,720,'#07151afa')
+  cap(c,(s.solo?'':'P'+(i+1)+'  /  ')+floor+(room&&room!==floor?'   /   '+room:''),x,37,amber,14)
+  cap(c,timeName(s),x+550,37,mint,15,'right')
+  line(c,x,57,x+550,57,'#b4986580')
+  para(c,currentTask(s,i),x,83,550,21,ivory,'Outfit')
+  plan(c,s,f,x,y,scale,ox,oz)
+  const name=(t,a,b,on=false)=>tag(c,t,X(a),Z(b),on?amber:ivory,14)
   if(f===0||f===1){
     for(let j=0;j<6;j++){
-      const n=f*6+j,here=goal(n),seen=f===1?s.fixed.includes(j):s.heard[s.route.indexOf(j)]
-      const xx=x+180*(j%3),yy=y+(j<3?0:f?172:153)
-      rect(c,xx,yy,175,f?126:146,here?'#604829':seen?'#214b45':'#213439',4)
-      text(c,rooms[n],xx+12,yy+26,16,here?amber:ivory)
-      if(seen)text(c,'✓',xx+145,yy+26,17,mint)
-      if(f===1&&seen)para(c,anomalies[s.observed[j]],xx+12,yy+58,144,15,mint,'Outfit')
-      if(!f&&j%3!==2)rect(c,xx+172,yy+51,11,46,'#779384')
-      rect(c,xx+73,j<3?yy+(f?121:141):yy-6,27,12,'#779384')
+      const n=f*6+j,goal=targets.some(q=>q.room===n&&!q.stairs&&!q.lift)
+      const seen=f===1?s.fixed.includes(j):s.heard[s.route.indexOf(j)]
+      const xx=X((j%3-1)*12),yy=Z(f*40+(j<3?(f?-8:-3):8))
+      text(c,rooms[n],xx,yy,15,goal?amber:seen?mint:ivory,'center')
     }
-  }else{
-    rect(c,x+1,y,536,288,'#1a2a2d',4)
-    if(f>=2){
-      for(const j of [-1,1]){
-        const site=stations[(f===2?24:26)+(j===1?1:0)]
-        const mine=targets.includes(site)
-        rect(c,X(site.x)-82,Z(site.z)-38,164,51,mine?'#654d2e':'#273f42',5)
-        text(c,labels[site.index],X(site.x),Z(site.z)-12,16,mine?amber:ivory,'center')
-      }
-    }else title(c,'Hotel Meridian',x+270,y+24,23,amber,'center')
+    if(f===1&&s.stage===7)name('707',-16,40,true)
+  }else if(f===2||f===3){
+    for(const q of stations.slice(f===2?24:26,f===2?26:28))name(labels[q.index],q.x,q.z-2,targets.includes(q))
+    if(f===2&&s.stage===13)name('Starter',2.86,74,true)
+  }else if(f>=4&&f<=8){
+    name('Gallery',9,oz+3)
+    line(c,X(5),Z(oz+3),X(3.6),Z(oz+3),'#bdcbb788')
+    if(f===4&&s.cart>=0){
+      rect(c,X(-1.69),Z(159),scale*4.07,scale*2,'#7c4432')
+      text(c,'Cart',X(.2),Z(160),13,ivory,'center')
+    }
+  }else if(f<0)name('Hotel entrance',0,-43.9,true)
+  else for(const q of targets)if(q.label)name(q.label,clamp(q.x,-22,22),q.z+(q.z>oz?-4:4),true)
+  if(lifts[f])name('Lift',f===0?6.8:f===1?16:0,lifts[f].z-(f===1?1.7:1.2),target===lifts[f])
+  for(const q of accessPoints)if(q.stairs&&level(q)===f){
+    const a=X(q.x),b=Z(q.z),side=q.dir>0?1:-1
+    const xx=f>=4&&f<=8?a+side*47:a,yy=f>=4&&f<=8?b:b+(f===2?-34:33)
+    line(c,a,b,xx,yy,'#dec89998')
+    text(c,q.dir>0?'UP':'DN',xx,yy,14,targets.includes(q)?amber:ivory,'center',mono)
   }
-  if(f>=0){
-    const lift=lifts[f]
-    tag(c,'Lift',X(lift.x)-(f===1?99:f===0?19:66),Z(lift.z),targets.includes(lift)?amber:ivory,14)
+  for(const q of targets){
+    const a=X(q.x),b=Z(q.z)
+    circle(c,a,b,9,'#503915',amber,1.5)
+    circle(c,a,b,4,amber)
   }
-  if(s.stage===7&&f===1)tag(c,'707',x+21,y+150,amber,15)
-  if(f===0)for(const q of targets)if(!q.lift)tag(c,goalName(s,q.index),x+87+180*(q.room%3),Z(q.z)+34,amber,14)
-  if(f===1)for(const n of s.check)if(!s.fixed.includes(n))text(c,'Inspect',x+180*(n%3)+12,y+(n<3?57:229),15,amber)
-  const marks=[]
-  for(let j=0;j<per(s);j++){
-    const k=(i+j+1)%per(s),p=s.p[k]
-    if(f!==level(p))continue
-    let xx=X(p.x),yy=Z(p.z)
-    // Offset overlapping dots so a group arriving together can see each seat.
-    for(let r=0;r<12&&marks.some(a=>Math.hypot(xx-a[0],yy-a[1])<25);r++){
-      const radius=r<6?27:54
-      xx=clamp(X(p.x)+radius*Math.cos(r*Math.PI/3),x+9,x+531)
-      yy=clamp(Z(p.z)+radius*Math.sin(r*Math.PI/3),y+9,y+292)
+  const marks=[[X(p.x),Z(p.z)]]
+  for(let k=0;k<per(s);k++){
+    const mate=s.p[k]
+    if(i===k||f!==level(mate))continue
+    let xx=X(mate.x),yy=Z(mate.z)
+    for(let r=0;r<18&&marks.some(([a,b])=>Math.hypot(xx-a,yy-b)<24);r++){
+      const radius=r<6?26:52
+      xx=clamp(X(mate.x)+radius*Math.cos(r*Math.PI/3),x+11,x+539)
+      yy=clamp(Z(mate.z)+radius*Math.sin(r*Math.PI/3),y+11,y+281)
     }
     marks.push([xx,yy])
-    circle(c,xx,yy,12,colors[k],shade,2)
+    circle(c,xx,yy,11,colors[k],shade,2)
     text(c,String(k+1),xx,yy,14,shade,'center')
-    if(i===k)line(c,xx+13*Math.sin(p.yaw),yy-13*Math.cos(p.yaw),xx+22*Math.sin(p.yaw),yy-22*Math.cos(p.yaw),ivory,3)
   }
-  const found=secrets.filter((_,j)=>s.secrets[j]),notes=s.stage>0?notebook(s):[]
-  const roleName=s.solo?'UV lamp & press camera':p.tool?'Press camera':'UV lamp'
-  const legend=(s.solo?'You':'P'+(i+1))+'   /   '+roleName+'    ·    Gold marks your task'
-  cap(c,legend,x,y+320,colors[i],13)
-  const noteX=wide?680:x,noteW=wide?518:540
-  let yy=wide?109:459
+  if(angle!=null){
+    c.save();c.setLineDash([4,4]);line(c,X(p.x),Z(p.z),X(via.x),Z(via.z),amber,2);c.restore()
+    needle(c,X(via.x),Z(via.z),angle,11,amber)
+  }
+  needle(c,X(p.x),Z(p.z),p.yaw,17,colors[i])
+  compass(c,x+46,481,angle==null?null:angle-p.yaw)
+  cap(c,arrived?'Within reach':angle==null?'Here':'Next turn',x+111,457,amber,13)
+  let next=target?destination(s,target):'Wait for your party'
+  if(target&&s.stage===1&&!target.stairs&&!target.lift)next+='   ·   '+rooms[target.room]
+  if(s.stage===6)next+='   ·   '+s.fixed.length+' / '+s.check.length+' secured'
+  c.font='400 25px '+serif
+  title(c,next,x+111,491,Math.min(25,25*357/Math.max(1,c.measureText(next).width)))
+  const found=secrets.filter((_,j)=>s.secrets[j]),notes=s.kit&&![8,11,12,13,14].includes(s.stage)?notebook(s):[]
+  if(s.trust>=0)notes.push('Spare key   ·   '+(s.trust?'Victor Crane':'Irene March'))
   if(wide){
-    line(c,noteX-40,42,noteX-40,624,'#a68c5a88',1)
-    cap(c,'Field notes',noteX,40)
-    if(s.stage>0)title(c,'Room 707',noteX,82,33)
-    yy=136
+    line(c,640,33,640,626,'#a68c5a88')
+    cap(c,'Hotel Meridian    /    Field notes',688,37)
+    line(c,688,57,1234,57,'#b4986580')
+    let yy=90
     for(const [n,entry] of notes.entries()){
-      text(c,'0'+(n+1),noteX,yy,16,amber,'left',mono)
-      yy=para(c,entry,noteX+42,yy,noteW-42,17,ivory,'Outfit')+11
+      text(c,'0'+(n+1),688,yy,16,amber,'left',mono)
+      yy=para(c,entry,731,yy,502,16,ivory,'Outfit')+12
     }
-    if(s.trust>=0){
-      text(c,'Spare key   ·   '+(s.trust?'Victor Crane':'Irene March'),noteX,yy,17,mint)
-      yy+=35
+    if(!notes.length)yy=para(c,'The gold circles mark your destinations. The needle points toward your next turn.',688,yy,526,18,ivory,'Outfit')+22
+    if(found.length){
+      cap(c,'Discoveries   '+found.length+' / '+secrets.length,688,yy,amber,13)
+      yy+=26
+      for(const clue of found)yy=para(c,clue.clue,688,yy,540,16,mint,'Outfit')+6
     }
-    const directions=targets.map(q=>q.lift?'Lift':goalName(s,q.index))
-    text(c,directions.join('    ·    '),x,505,19,amber)
-    if(!s.solo){
-      const mates=s.p.map((a,j)=>'P'+(j+1)+'  '+rooms[roomAt(a)])
-      para(c,mates.join('     '),x,548,530,16,ivory,'Outfit')
-    }
-  }else if(notes.length)yy=para(c,notes.at(-1),noteX,yy,noteW,16,ivory,'Outfit')+8
-  if(!notes.length)yy=para(c,f<0?'Walk straight up the steps to the hotel entrance.':'Alma Reed is waiting at the front desk.',noteX,yy,noteW,18,ivory,'Outfit')+14
-  if(found.length){
-    cap(c,'Discoveries   '+found.length+' / '+secrets.length,noteX,yy,amber,13)
-    yy+=wide?29:23
-    for(const clue of found)yy=para(c,clue.clue,noteX,yy,noteW,wide?17:15,mint,'Outfit')+(wide?10:4)
+    if(!s.solo)s.p.forEach((a,j)=>{
+      const xx=x+j%4*139,yy=553+Math.floor(j/4)*26
+      text(c,'P'+(j+1),xx,yy,14,colors[j])
+      text(c,rooms[roomAt(a)]||levelNames[level(a)],xx+25,yy,14,ivory)
+    })
+  }else{
+    const entry=found.find(q=>q.level===f)?.clue||notes.at(-1)
+    if(entry)para(c,entry,x,546,550,15,mint,'Outfit')
   }
-  const control=s.stage>0?'Hold '+go+'   '+(p.tool?'Focus camera':'Focus UV')+'      ':go+'   Interact      '
-  const light=s.entered?flash+'   Flashlight      ':''
-  text(c,control+light+'Release '+back+'   Close',m,682,wide?18:16,ivory,'center')
-}
-function direction(s,p,q){
-  const via=waypoint(p,q.approach||q)
-  const angle=Math.atan2(via.x-p.x,p.z-via.z)-p.yaw
-  const dir=Math.atan2(Math.sin(angle),Math.cos(angle))
-  const label=q.lift?'Lift':s.stage===0?'Check in with Alma':s.stage===1?goalName(s,q.index)+'   ·   '+rooms[q.room]:
-    s.stage===2?'Ballroom piano':q.index===28?'Room 707':q.index>=24?labels[q.index]:rooms[q.room]
-  return (dir<-.38?'‹   ':'')+label+'   '+Math.ceil(dist(p,q))+' m'+(dir>.38?'   ›':'')
+  const second=view.local&&i,keys=second?'Numpad ':'',tool=s.solo?'Camera + UV':p.tool?'Camera + kit':'UV lamp'
+  const light=s.checked&&(s.solo||!p.tool)
+  const kit=keys+'1  Free hands'+(light?'      2  Flashlight':'')+(s.kit?'      3  '+tool:'')+(s.projector?'     4  Projector':'')
+  drawKeys(c,s,x+519,483)
+  line(c,x,616,w-x,616,'#b4986580')
+  text(c,kit,w/2,641,16,amber,'center')
+  text(c,go+'  Interact'+(s.kit?' / Focus':'')+(light?'     '+flash+'  Light':'')+'      Release '+back+'  Close',w/2,678,17,ivory,'center')
 }
 function arrival(c,p,w){
-  const amount=Math.sin(Math.PI*p.arrival/.93)**.45,half=w*.501*amount
-  for(const x of [0,w-half]){
-    rect(c,x,0,half,720,'#101718')
-    for(const side of [8,13,22])line(c,x===0?half-side:x+side,0,x===0?half-side:x+side,720,'#8e7340')
-  }
-  if(p.arrival>.18&&p.arrival<.78){
-    rect(c,w/2-128,308,256,104,'#0c1212')
-    cap(c,'Meridian',w/2,336,amber,14,'center')
-    title(c,levelNames[level(p)],w/2,376,31,ivory,'center')
-  }
+  const t=clamp(p.arrival/.66,0,1)
+  c.save();c.globalAlpha*=t*t*(3-2*t);rect(c,0,0,w,720,'#05090a');c.restore()
 }
-function action(s,i,site,key,goals){
+function action(s,i,site,key){
   const p=s.p[i],k=site.index
-  if(s.stage===-1&&level(p)!==-1)return 'Waiting for everyone to come inside'
-  if(site.hide)return key+'   Hide'
-  if(s.stage===8&&(k===24||k===25)){
-    if(!s.solo&&p.tool!==Number(k===24))return p.tool?'Take the camera to the wiring chart':'Take the lamp to the breakers'
-    if(k===25&&!s.schematic&&s.solo)return 'Photograph the wiring chart first'
+  if(site.hide&&(!s.kit||(!s.danger&&s.ghost.mode==='away')))return ''
+  if(site.stairs){
+    if(k===40&&s.stage===11)return 'The stairs to seven are on the right'
+    if(k===43&&s.stage!==11)return 'The way up is blocked'
+    return key+'   '+assignment(s,site,i)
   }
+  if(k>=64&&k<=67)return 'Hold '+key+'   '+site.label
+  if(site.lift){
+    if(site.index!==21&&s.stage!==10&&!targetList(s,i).includes(site.index))return ''
+    if(s.stage===10&&!s.solo){
+      const here=s.p.filter(q=>gathered(q,site)).length
+      if(here<per(s))return 'Waiting at the lift   ·   '+here+' / '+per(s)
+    }
+    return key+'   '+assignment(s,site,i)
+  }
+  if(site.hide)return key+'   Hide'
+  if(k===32&&!s.solo&&!p.tool)return 'Your partner can take the engineer’s case'
+  if(k===33&&!s.solo&&!p.tool)return 'Your partner can start the engine'
+  if(k===24&&s.stage===8&&!s.solo&&p.tool)return 'The engineer’s panel is on the right'
+  if(k===25&&s.stage===8&&!s.solo&&!p.tool)return 'Illuminate the chart on the left'
+  if(s.stage===0&&k===4)return key+'   Check in'
+  if(s.stage===13&&k===33)return 'Hold '+key+'   Start generator'
   if(s.stage===3&&(s.circuit||s.route.slice(2)).includes(k)){
-    if(!s.solo&&!goals.includes(k))return role(i)+'   ·   Go to '+rooms[stations[goals[0]].room]
-    if(s.solo&&k===s.route[2])return s.cable?'Power connected   ·   Go to '+rooms[s.route[3]]:key+'   Connect power'
-    if(s.solo&&!s.cable)return 'Connect power in '+rooms[s.route[2]]+' first'
-    const task=s.solo?1:i
-    return 'Hold '+key+'   '+['Supply power','Trace the call','Close the relay'][Math.min(2,task)]
+    if(!targetList(s,i).includes(k))return ''
+    if(s.solo&&k===s.route[2])return key+'   Connect power'
+    return 'Hold '+key+'   '+['Supply power','Trace the call','Close the relay'][Math.min(2,s.solo?1:i)]
   }
   if(!s.solo&&(s.stage===2&&k===1||s.stage===7&&k===28)){
     const count=s.p.filter(a=>gathered(a,site)).length
     if(count<per(s))return 'Gather here   ·   '+count+' / '+per(s)
   }
-  if(s.stage===9&&!s.solo&&(k===26||k===27)&&!goals.includes(k))return 'Go to the '+labels[goals[0]].toLowerCase()
-  return key+'   '+assignment(s,site,i)
+  if([0,10].includes(s.stage)&&k!==4)return ''
+  if(s.stage===10&&k===4)return ''
+  if(!s.solo&&s.stage===14&&k===28&&!s.p.every(q=>gathered(q,site)))return 'Meet at the telephone'
+  if(s.stage===19&&k===61&&!s.crypt.stone)return 'A loose stone could hold the plate down'
+  if(s.stage===20&&k===67)return 'Hold '+key+'   Close the breach'
+  const task=site.label||assignment(s,site,i)
+  return task?key+'   '+task:''
 }
-function markers(c,s,i,w,project,target){
-  const p=s.p[i],f=level(p),r=roomAt(p)
-  if(target&&f>=0&&dist(p,target)<13){
-    const at=project(target.x,target.lift||target.index===28?2.52:1.71,target.z)
-    if(at&&at[1]>124&&at[1]<526){
-      circle(c,...at,6,'#391c0866',amber,1.5)
-      circle(c,...at,2,amber)
-    }
-  }
-  if(s.danger>.18&&r!==12&&f>=0&&level(s.ghost)===f){
-    const q=f>1?lockers[f-2]:f===1?upperClosets[suiteAt(p)]:closets[r]
-    const at=project(q.x,1.96,q.z)
-    if(at&&at[1]>109&&at[1]<526)tag(c,'Hide',clamp(at[0],40,w-40),at[1],ivory,14)
-  }
-  const placed=[]
-  for(let j=0;j<per(s);j++){
-    const other=s.p[j]
-    if(i===j||other.hidden||dist(other,p)<.68||f!==level(other))continue
-    const pt=project(other.x,f<0?2.03+clamp((-41-other.z)*.3,0,1.2):2.03,other.z)
-    if(!pt)continue
-    pt[0]=clamp(pt[0],27,w-27)
-    while(placed.some(([x,y])=>Math.abs(pt[0]-x)<48&&Math.abs(pt[1]-y)<35))pt[1]-=35
-    if(pt[1]>96&&pt[1]<546)tag(c,'P'+(j+1),pt[0],pt[1],colors[j],14)
-    placed.push(pt)
-  }
-}
-export function drawWalk(c,s,view,i,w,project){
-  const p=s.p[i],mid=w/2,split=w===640,[key,back,,flash]=keyFor(view,i)
+export function drawWalk(c,s,view,i,w){
+  const p=s.p[i],mid=w/2,[key,back,,flash]=keyFor(view,i)
+  if(s.scare||s.view!=='walk')return
   if(s.panels[i])return inspect(c,s,view,i,w,s.panels[i])
   if(p.arrival>0)return arrival(c,p,w)
   if(p.map)return map(c,s,view,i,w)
   if(p.hidden)shutters(c,w)
-  margins(c)
-  const site=nearby(p,s),goals=targetList(s,i)
-  const target=goals.map(k=>stations[k]).sort((a,b)=>dist(p,a)-dist(p,b))[0]
-  const find=s.entered&&!site?nearestSecret(s,p):-1
-  const active=s.stage===3&&(s.cable>0||s.copy>0||s.p.some(a=>a.hold))
-  const street=level(p)===-1
-  const location=(s.solo?'':'P'+(i+1)+'   /   ')+rooms[roomAt(p)]+'   ·   '+timeName(s)
-  cap(c,location,29,36,colors[i],14)
-  if(!p.hidden&&!p.focus){
-    markers(c,s,i,w,project,site===target?null:target)
-    if(!site&&find<0)circle(c,mid,360,1.8,ivory,'#051014',1.2)
-  }
-  let task=currentTask(s,i)
-  if(active){
-    if(s.solo&&s.cable>0)task+='   ·   '+Math.ceil(s.cable)+' s'
-    else if(!s.solo)task+='   ·   '+s.p.filter(a=>a.hold>0).length+' / '+per(s)+' holding'
-  }else if(s.stage===6&&level(p)===1)task+='   ·   '+s.fixed.length+' / '+s.check.length
-  if(p.hidden)task=s.ghost.mode==='away'?'It’s quiet again.':'Stay quiet.'
-  else if(p.hintTime>0)task=p.hint.replace('Shift',back)
-  else if(s.messageTime>0&&s.stage!==3)task=s.message.replace('Shift',back)
-  else if(target&&site!==target&&!street&&s.stage!==-1&&s.stage!==3&&s.stage!==6&&s.stage!==8)
-    task=direction(s,p,target)
-  if(!p.focus||active)para(c,task,29,70,w-67,split?17:20,ivory,'Outfit')
-  if(p.notice>0){
-    const note=secrets[p.secret]
-    c.save();c.globalAlpha*=clamp(p.notice*2,0,1)
-    const width=Math.min(w-56,700),x=mid-width/2
-    rect(c,x,119,width,98,'#071219e6',4)
-    cap(c,note.name+'    /    Added to notes',x+21,143,amber,13)
-    para(c,note.clue,x+21,174,width-42,split?16:17,ivory,'Outfit')
-    c.restore()
-  }
+  const site=nearby(p,s),find=s.entered&&!site?nearestSecret(s,p):-1
+  const starter=s.stage===13&&site?.index===33
   let prompt=''
-  if(p.hidden)prompt=key+'   Come out'
-  else if(site)prompt=action(s,i,site,key,goals)
+  if(p.stagger>0)prompt='Interrupted   ·   Tap '+key+' to repel the guard'
+  else if(p.hidden)prompt=key+'   Come out'
+  else if(p.notice>0)prompt=secrets[p.secret].name+'   ·   Added to notes'
+  else if(p.hintTime>0)prompt=p.hint
+  else if(starter)prompt=action(s,i,site,key)
+  else if(s.messageTime>0)prompt=s.message
+  else if(site)prompt=action(s,i,site,key)
   else if(find>=0)prompt=key+'   '+secrets[find].verb
-  else if(street)prompt=(split&&i?'↑':'W')+'   Walk up the steps'
-  else if(!p.focus&&target&&(s.stage===3||s.stage===6||s.stage===8))prompt=direction(s,p,target)
-  if(prompt)tag(c,prompt,mid,608,find>=0?amber:ivory,split?18:20)
-  if(active)gauge(c,s.copy,mid-116,635,232)
-  if(!p.hidden&&!street&&!p.focus){
-    const controls=split&&i?'↑ ↓   Walk     ← →   Look':'WASD   Walk     Drag or Q/E   Look'
-    const tool=s.stage>0?'Hold '+key+'   '+(p.tool?'Focus press camera':'Focus UV lamp'):controls
-    c.save();c.globalAlpha*=clamp(s.brief,0,1)
-    text(c,tool+'      '+(s.entered?flash+'   Flashlight      ':'')+back+'   Map & notes',mid,673,split?16:18,ivory,'center')
-    c.restore()
-    c.save();c.globalAlpha*=clamp(1-s.brief,0,1)
-    text(c,back+'   Map & notes',29,678,15,'#f2e4c9cc')
+  else if(s.stage===11&&s.checked&&!p.tool&&!p.lamp&&level(p)===4&&p.z>165)prompt=flash+'   Flashlight'
+  else if(s.stage===11&&s.checked&&p.tool&&!s.solo&&level(p)===4&&p.z>165)prompt='Follow your partner’s light'
+  if(prompt){
+    prompt=prompt.replaceAll('Shift',back).replace(/\bF\b/g,flash).replaceAll('Space',key)
+    c.save()
+    const size=w===640?16:18
+    c.font='600 '+size+'px Outfit,sans-serif'
+    tag(c,prompt,mid,609,ivory,Math.min(size,size*(w-52)/Math.max(1,c.measureText(prompt).width)))
     c.restore()
   }
+  if(s.stage===20&&site?.index>=64&&site.index<=67){
+    const fill=site.index===67?s.crypt.closed:s.crypt.seals[site.index-64]
+    gauge(c,fill,mid-103,634,206,amber)
+  }
+  if(starter&&s.starter>0)gauge(c,s.starter,mid-103,634,206,amber)
+  if(s.stage===3&&p.hold)gauge(c,s.copy,mid-103,634,206)
+  if(s.stage===20&&s.crypt.closed<1){
+    for(let j=0;j<3;j++)circle(c,mid-18+18*j,577,4,s.crypt.seals[j]>=1?amber:'#1e2935',amber,1)
+    if(p.slot===3&&!site)circle(c,mid,360,4,'#10202288','#91e9dccb',1.4)
+  }
+  if(!p.hidden&&!p.focus&&p.inventory>0)inventory(c,s,p,mid)
 }
 export function overlay(c,s,view){
   if(s.view==='walk'){if(view.local)line(c,640,0,640,720,shade,4);return}
@@ -363,6 +393,9 @@ export function overlay(c,s,view){
 }
 export function draw(c,s,view){
   rect(c,0,0,1280,720,'#0b1517')
-  title(c,'The Hotel',640,315,61,ivory,'center')
-  text(c,view.failed?'WebGL 2 is unavailable. Press Esc to exit.':'Lexington Avenue   ·   New York City',640,402,20,amber,'center')
+  cap(c,'M E R I D I A N',640,252,amber,17,'center')
+  title(c,'The Hotel',640,319,60,ivory,'center')
+  line(c,537,372,743,372,'#b6986177')
+  if(!view.failed)circle(c,640,372,4,amber)
+  text(c,view.failed?'WebGL 2 is unavailable. Press Esc to exit.':view.waiting?'Waiting for the party…':'Preparing Lexington Avenue…',640,416,20,amber,'center')
 }

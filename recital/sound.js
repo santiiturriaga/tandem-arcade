@@ -1,5 +1,6 @@
 import {clamp,rng,TAU} from '../lib/kit.js'
 import {createScenes,location} from './audioScenes.js'
+import {createStrikes} from './audioStrikes.js'
 import {approachHeight} from './streetLayout.js'
 
 const keys=[60,62,64,67,69]
@@ -152,8 +153,8 @@ export function createSound(ctx,master){
   room.normalize=false
   room.buffer=hall(ctx,random)
   room.connect(wet)
-  const world=gain(direct,1)
-  world.connect(room)
+  const stage=gain(direct,1),world=gain(stage,1)
+  stage.connect(room)
   const weather=filter(world,'lowpass',5900)
   const rainL=gain(pan(weather,-.82),0),rainR=gain(pan(weather,.82),0)
   const recordPan=pan(world,0),recordGain=gain(recordPan,0)
@@ -164,12 +165,13 @@ export function createSound(ctx,master){
   let paused=false,disposed=false,started=false,skip=false,lastTime=-1,lastEvent=-1
   let nextBar=0,bar=0,weatherAt=0,heartbeatAt=0,creakAt=0,updateAt=0,clueUntil=0
   let wasDark=false,scare=0,view='',previousSteps=[],place='',corridorStep=0
+  const strike=createStrikes({ctx,world:stage,direct,play,gain,pan,filter,tone,breath,random:()=>random()})
   const scenes=createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter,tone,breath,whisper,slam,
     resin,bass,reed,piano,random:()=>random()})
 
   function release(){
     if(!disposed||sources.size)return
-    for(const node of [world,room,wet,direct,safety,output])node.disconnect()
+    for(const node of [world,stage,room,wet,direct,safety,output])node.disconnect()
   }
   function play(src,parent,t,length,offset=0,onRecord=false){
     sources.add(src)
@@ -436,6 +438,7 @@ export function createSound(ctx,master){
     if(!p)return
     const dark=!!s.dark,hidden=!!p.hidden,danger=clamp(s.danger||0,0,1)
     const zone=location(s,p),playing=s.view==='walk'||s.view==='corridor'
+    const below=zone==='archive'||zone==='crypt'
     const musicOn=zone==='lobby'&&!dark&&s.power!==0&&s.view!=='result'
     const remaining=s.scare||0
     if(lastTime<0||s.t<lastTime-.5||view==='result'&&s.view!=='result'){
@@ -459,18 +462,23 @@ export function createSound(ctx,master){
     for(const event of s.soundEvents||[]){
       if(event.id<=lastEvent||event.t>s.t+.016)continue
       lastEvent=event.id
-      if(!skip&&s.t-event.t<.51)cue(event,me,t)
+      if(!skip&&s.t-event.t<.51){
+        // The ride has its own timed relays, brakes and storm.
+        if(zone==='lift'&&['lift','thunder','power'].includes(event.kind))continue
+        cue(event,me,t)
+      }
     }
-    if(!skip&&remaining>scare+.15&&remaining>1.06)scenes.strike(t,s.scareKind??0,s.scareSide||1)
+    if(!skip&&remaining>scare+.15&&remaining>1.06)strike(now+.003,s.scareKind??0,s.scareSide||1,1.65-remaining)
     if(dark&&!wasDark&&!skip&&place==='lobby')runDown(t)
     if(!dark&&wasDark)nextBar=bar=0
     if(musicOn&&now+.105>=nextBar)measure(Math.max(t,nextBar))
-    if(t>=weatherAt&&(s.storm||dark))storm(t)
+    if(!below&&!remaining&&zone!=='lift'&&t>=weatherAt&&(s.storm||dark))storm(t)
     const ghost=g&&location(s,g)===zone?bearing(p,g.x,g.z):null
     if(playing&&!remaining){
       for(const [i,actor] of [...s.p,g].entries()){
         if(!actor||zone==='corridor')continue
         const step=Math.floor(actor.step/Math.PI)
+        if(zone==='suites'&&Math.round(actor.z/40)!==Math.round(p.z/40))continue
         if(actor.moving&&step!==previousSteps[i]&&previousSteps[i]!==undefined&&!skip&&location(s,actor)===zone){
           if(actor===g){
             const weight=1/(1+.14*ghost.d+.011*ghost.d**2)
@@ -486,7 +494,7 @@ export function createSound(ctx,master){
         previousSteps[i]=step
       }
       if(t>=heartbeatAt&&danger>.17)pulse(t,danger)
-      if(dark&&t>=creakAt&&!s.dawn){
+      if(!below&&dark&&t>=creakAt&&!s.dawn){
         scenes.creak(t)
         creakAt=t+6+random()*13
       }
@@ -495,17 +503,19 @@ export function createSound(ctx,master){
     // automation at a fixed ceiling even on high-refresh displays.
     if(t>=updateAt||s.view!==view||wasDark!==dark||!!remaining!==!!scare||place!==zone){
       const target=(param,value,lag=.056)=>param.setTargetAtTime(value,t,lag)
-      const outside=zone==='street'||zone==='roof',cab=zone==='taxi'
-      const localZ=p.z-(zone==='suites'?40:0)
+      // Duck already-playing thunder and machinery as well as continuous rain.
+      if(!view||!!remaining!==!!scare)target(world.gain,remaining?.09:1,remaining?.014:.17)
+      const outside=zone==='street'||zone==='roof',lift=zone==='lift'
+      const localZ=p.z-40*Math.round(p.z/40)
       const window=clamp(Math.max(Math.abs(p.x)-13,Math.abs(localZ)-5)/5,0,1)
       const wind=.95+.14*Math.sin(now*.78)+.1*Math.sin(now*1.42)
-      const shelter=zone==='boiler'?.006:zone==='corridor'?.023:cab?.123:outside?.178:.063+.078*window
-      const intensity=s.storm?1.22:dark?1:cab?.69:.48
+      const shelter=below?0:zone==='pool'||zone==='kitchen'?.012:zone==='boiler'?.006:zone==='corridor'?.023:lift?.019:outside?.178:.063+.078*window
+      const intensity=s.storm?1.22:dark?1:.48
       const rainVol=shelter*wind*intensity*(1-.78*(s.dawn||0))*(hidden?.48:1)*(remaining?.14:zone==='possession'?.32:1)
-      const lean=outside||cab?0:.32*window*(Math.abs(p.x)>13?Math.sign(p.x)*Math.cos(p.yaw):Math.sign(localZ)*Math.sin(p.yaw))
+      const lean=outside||lift?0:.32*window*(Math.abs(p.x)>13?Math.sign(p.x)*Math.cos(p.yaw):Math.sign(localZ)*Math.sin(p.yaw))
       target(rainL.gain,rainVol*(1-lean),.18)
       target(rainR.gain,rainVol*(1+lean),.18)
-      target(weather.frequency,hidden?740:zone==='boiler'?380:cab?1850:outside?9800:2800+window*4100)
+      target(weather.frequency,below?123:hidden?740:zone==='boiler'?380:lift?710:outside?9800:2800+window*4100)
       const source=bearing(p,0,2.55)
       const focus=s.view==='piano'||s.view==='report'||clueUntil>t
       const volume=(s.view==='dialogue'?.26:s.view==='record'?.43:.81)/(1+.071*source.d)
@@ -513,7 +523,7 @@ export function createSound(ctx,master){
       target(recordPan.pan,source.side*.62)
       target(horn.frequency,hidden?630:3400/(1+.052*source.d))
       target(menace.gain,dark&&!s.dawn&&playing&&!remaining&&!focus?.51+danger*.46:0,.19)
-      target(wet.gain,hidden?.21:outside||cab?.14:zone==='corridor'?.72:zone==='boiler'?.58:.46)
+      target(wet.gain,hidden?.21:below||zone==='pool'?.79:outside||lift?.14:zone==='corridor'?.72:zone==='boiler'?.58:.46)
       scenes.update(s,zone,t,target,focus||remaining||hidden,me)
       if(ghost){
         target(bootPan.pan,ghost.side*.93,.025)
