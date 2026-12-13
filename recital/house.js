@@ -573,7 +573,7 @@ export function buildHouse(scene){
     for(const [m,r] of glints)m.reflectivity=r*(.076+.924*live)
   }
   update(0)
-  return {update}
+  return {update,lamp(out){if(out)k.enamel.emissiveIntensity=0}}
 }
 
 // A blurred cubemap supplies broad amber lamp and moonlit window reflections

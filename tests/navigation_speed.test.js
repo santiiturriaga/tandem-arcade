@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {desks,closets,waypoint,walkable,nearby,visible,roomAt,stations} from '../recital/game.js'
-import {lifts,suites,upperClosets} from '../recital/hotel.js'
+import {lifts,suites,upperClosets,level,outside,service,threshold,lockers} from '../recital/hotel.js'
 
 test('The Hotel • directions follow both endpoints when players move in place',()=>{
   const visitor={x:-14,z:-4},player={x:10,z:-3}
@@ -51,5 +51,32 @@ test('The Hotel • the lobby elevator cannot reach the relay through the wall',
   for(const lift of lifts){
     assert.ok(walkable(lift.approach.x,lift.approach.z))
     assert.equal(nearby(lift.approach,s),lift)
+  }
+})
+
+test('The Hotel • street, service aisles, roof and hidden door have reachable interaction points',()=>{
+  for(const q of [outside,...service,threshold,...lockers]){
+    const p=q.approach
+    assert.ok(walkable(p.x,p.z))
+    assert.equal(roomAt(p),q.room)
+    assert.equal(nearby(p),q)
+    if(!q.hide)assert.equal(stations[q.index],q)
+    for(const lift of lifts)if(level(lift)!==level(q)){
+      assert.equal(visible(p,lift.approach),false)
+      assert.equal(visible(lift.approach,p),false)
+    }
+  }
+  for(const q of [...service,...lockers]){
+    const lift=lifts[level(q)]
+    // Take the shortest clear path, including direct approaches from the lift.
+    const p={...lift.approach}
+    for(let j=0;j<700&&nearby(p)!==q;j++){
+      const next=waypoint(p,q),dx=next.x-p.x,dz=next.z-p.z
+      const k=.04/Math.max(.04,Math.hypot(dx,dz))
+      p.x+=k*dx;p.z+=k*dz
+      assert.ok(walkable(p.x,p.z))
+    }
+    assert.equal(nearby(p),q)
+    assert.deepEqual(waypoint(q.approach,desks[4]),waypoint(q.approach,lift))
   }
 })

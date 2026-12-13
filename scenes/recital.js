@@ -1,5 +1,11 @@
+import {buildArrival} from '../recital/arrival.js'
+import {approachHeight} from '../recital/streetLayout.js'
+import {prepareBasement,prepareRoof} from '../recital/service.js'
+import {prepareCorridor} from '../recital/corridorWorld.js'
+import {createFrights} from '../recital/frights.js'
+import {cast,files} from '../recital/files.js'
 import {prepareSuites} from '../recital/suites.js'
-import {upper,suites,suiteAt,upperClosets} from '../recital/hotel.js'
+import {level,lockers,suites,suiteAt,upperClosets} from '../recital/hotel.js'
 import * as T from 'three'
 import {clamp} from '../lib/kit.js'
 import {music} from '../lib/audio.js'
@@ -92,168 +98,213 @@ function switches(scene,circuit){
 }
 export function createScene(_T,renderer,initial){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(67,16/9,.036,62)
-  const hall=buildHouse(scene),visitor=createVisitor(),mask=new T.Scene(),annex=new T.Scene()
-  // Build rooms and upload their textures between frames while the party
-  // is downstairs. An early elevator ride can finish the same iterator.
-  const construction=prepareSuites(annex)
-  let upperHall,pending,disposed=false,buildError
-  const textures=new Set()
-  function advance(){
-    const step=construction.next()
-    if(step.done){
-      upperHall=step.value
-      annex.traverse(obj=>{
-        const m=obj.material
-        if(m?.map)textures.add(m.map)
-        if(m?.envMap)textures.add(m.envMap)
-      })
+
+  const street=new T.Scene(),annex=new T.Scene(),cellar=new T.Scene(),roof=new T.Scene(),loop=new T.Scene()
+  const spaces=[scene,annex,cellar,roof,street,loop]
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const place=f=>f===-1?street:spaces[f]
+  const arrival=buildArrival(street)
+  const hall=buildHouse(scene)
+  const techs=[],guests=[],swatch=new T.DataTexture(new Uint8Array([204,204,204,255]),1,1)
+  swatch.needsUpdate=true
+  const panels=switches(scene,initial.circuit)
+  const mapRegion=(n)=>n<0?4:initial.route[n]
+  const actorLocation=j=>{
+    if(j===3)return [0,0,33.7]
+    if(!j)return [.08,0,1.56]
+    const q=stations[mapRegion(j-1)]
+    return [q.x+2.07,0,q.z+.52]
+  }
+  // Group construction is spread across idle frames. Arriving early advances
+  // just the iterator needed for the next camera shot.
+  function* people(){
+    for(let j=0;j<4;j++){
+      const actor=createActor(j<3?cast[j].actor:files[initial.file].actor)
+      guests[j]=actor
+      actor.root.position.set(...actorLocation(j))
+      ;(j===3?annex:scene).add(actor.root)
+      actor.root.visible=false
+      yield
     }
+    return true
+  }
+  const visitor=createVisitor(),frights=createFrights(visitor)
+  function* presets(){
+    yield* people()
+    return true
+  }
+  const constructors=[presets(),prepareBasement(cellar),prepareSuites(annex),prepareCorridor(loop),prepareRoof(roof)]
+  const ready=[],textures=new Set(),maps=[null,cellar,annex,loop,roof]
+  let pending,disposed=false,warmError
+  function advance(j){
+    const next=constructors[j].next()
+    if(!next.done)return
+    ready[j]=next.value
+    maps[j]?.traverse(o=>{
+      if(o.material?.map)textures.add(o.material.map)
+      if(o.material?.envMap)textures.add(o.material.envMap)
+    })
+  }
+  function load(j){
+    if(warmError)throw warmError
+    while(!ready[j])advance(j)
+    return ready[j]
   }
   function schedule(){
-    pending=window.requestIdleCallback?window.requestIdleCallback(prepare,{timeout:125}):setTimeout(prepare,46)
+    pending=window.requestIdleCallback?window.requestIdleCallback(prepare,{timeout:165}):setTimeout(prepare,56)
   }
   function prepare(){
     if(disposed)return
     try{
-      if(!upperHall)advance()
-      else if(textures.size){
-        const texture=textures.values().next().value
-        textures.delete(texture)
-        renderer.initTexture(texture)
-      }else return
+      const i=constructors.findIndex((_,n)=>!ready[n])
+      if(textures.size){
+        const t=textures.values().next().value
+        textures.delete(t);renderer.initTexture(t)
+      }else if(i>=0)advance(i)
+      else return
       schedule()
-    }catch(e){if(!upperHall)buildError=e}
+    }catch(e){warmError=e}
   }
   schedule()
-  const flash=new T.HemisphereLight(0xd6eaff,0x88aee8,0)
-  const windowLight=flash.clone()
-  scene.add(flash);annex.add(windowLight)
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-  const panels=switches(scene,initial.circuit)
-  const techs=initial.solo||initial.circuit?[]:[createActor(8),createActor(9)]
-  let swatch
-  for(const body of techs)scene.add(body.root)
-  scene.add(visitor.root)
+  const flash=new T.HemisphereLight(0xd6eaff,0x88aee8,0),blue=flash.clone()
+  scene.add(flash);annex.add(blue)
   const torch=new T.SpotLight(0xffecd0,0,18,.54,.78,1.28)
   const fill=new T.PointLight(0xa3cada,0,5,1.5)
-  const key=new T.DirectionalLight(0xffdbb3,.81),edge=new T.DirectionalLight(0x8bbecf,.89)
-  key.position.set(-.55,.6,1);edge.position.set(1,1,-1)
-  scene.add(torch,torch.target,fill)
-  mask.background=new T.Color(0x07090c)
-  mask.add(new T.HemisphereLight(0xfff9fa,0x724461,.25),key,edge)
-  const dir=new T.Vector3(),point=new T.Vector3(),focus=new T.Vector3()
+  const lamp=new T.PointLight(0xffdd92,1,3.35,1.67)
+  lamp.position.set(-1.017,1.27,2.77)
+  scene.add(lamp)
+  const portrait=new T.PointLight(0xffddba,0,4,1.55)
+  const door=door707()
+  annex.add(door)
+  const dir=new T.Vector3(),point=new T.Vector3()
   let fast=false,sound
   function draw(s,view,c){
-    const split=view.local&&s.view==='walk'&&!s.scare,frames=split?2:1
+    const walk=s.view==='walk',split=view.local&&walk&&!s.scare,frames=split?2:1
     const W=renderer.domElement.width,H=renderer.domElement.height
-    const dark=s.dark?smooth(s.night*1.45)*(s.storm?.85:.34):0
-    const flicker=reduced||!dark?0:Math.max(.55*(1-smooth(s.night*1.6)),.35*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48)))
-    const bolt=reduced?0:s.bolt
-    flash.intensity=windowLight.intensity=1.24*smooth(bolt/.69)*(1-s.dawn)
-    const upstairs=p=>upper(p)&&s.view==='walk'
-    const needUpper=upstairs(s.p[view.me])||split&&upstairs(s.p[1])
-    if(needUpper){
-      if(buildError)throw buildError
-      while(!upperHall)advance()
-      textures.clear()
-      upperHall.update(s.t,dark*.83,flicker,fast,s.dawn,s.signs,bolt)
-    }
-    if(!needUpper||split)hall.update(s.t,dark,flicker,fast,s.dawn,bolt)
-    if(s.circuit&&!swatch){
-      swatch=new T.DataTexture(new Uint8Array([204,204,204,255]),1,1)
-      swatch.needsUpdate=true
-      for(let i=0;i<s.p.length;i++)if(i!==view.me){
-        techs[i]=technician(i,swatch)
-        scene.add(techs[i].root)
-      }
-    }
-    for(const panel of panels)panel(s)
-    for(const [i,body] of techs.entries()){
-      if(!body)continue
-      const p=s.p[i]
-      const space=upstairs(p)?annex:scene
-      if(body.root.parent!==space)space.add(body.root)
-      body.root.position.set(p.x,0,p.z)
-      body.root.rotation.y=Math.PI-p.yaw
-      if(!s.scare&&s.view==='walk'&&!p.hidden&&(split||view.me!==i))body.animate(s.t,p.step,p.moving,false)
-    }
     if(s.scare){
-      // A single scene cuts across both local views. Do not use network
-      // arrival times for the camera, the face animation or the soundtrack.
-      if(visitor.root.parent!==mask)mask.add(visitor.root)
-      const dt=1.65-s.scare,roll=s.scareSide
-      const cutNo=(s.seed+s.scareNo)%3
-      const rush=smooth((dt-[.06,.17,.025][cutNo])*[5,6,8][cutNo])
-      visitor.root.visible=true
-      visitor.root.position.set(0,0,0);visitor.root.rotation.y=0
-      visitor.animate(dt+.43+cutNo*1.17,rush,0)
-      visitor.focus.getWorldPosition(focus)
-      const shake=reduced?0:.012*Math.sin(37*dt)*Math.exp(-dt*2)
-      const d=.222+(reduced?.19:cutNo===2?.29:1.36)*(1-rush)+.034*sin(dt*13)+.08*smooth((dt-1)*5)
-      cam.aspect=16/9
-      const hook=reduced?0:cutNo===1?.76*(1-rush):cutNo===2?.09*Math.sin(5*dt):0
-      cut(cam,focus.x+shake+roll*hook,focus.y+shake*.5,focus.z+d,focus.x,focus.y,focus.z,62)
-      cam.rotateZ(roll*((reduced?0:.08*sin(17*dt))+.07)+(cutNo===2?Math.PI:0))
-      key.color.setHex([0xffdbb3,0xc9edff,0xffc9a9][cutNo])
-      key.intensity=.96-.45*smooth((dt-.57)*2)
-      cam.updateProjectionMatrix()
-      renderer.render(mask,cam)
-      overlay(c,s,view);return
+      frights.update(s,reduced)
+      renderer.render(frights.scene,frights.camera)
+      return
     }
-    const g=s.ghost,place=upper(g)?annex:scene
-    if(visitor.root.parent!==place)place.add(visitor.root)
-    visitor.root.position.set(g.x,0,g.z);visitor.root.rotation.y=g.angle
-    if(g.mode!=='away')visitor.animate(s.t,s.danger**3*.64,g.moving?1:0)
+    if(s.view==='intro'){
+      cam.aspect=16/9
+      arrival.update(s.clock,'intro',reduced);arrival.film(cam,s.clock,reduced)
+      cam.updateProjectionMatrix();renderer.render(street,cam)
+      overlay(c,s,view,reduced);return
+    }
+    if(s.view==='corridor'){
+      load(3).update(s,cam,view,reduced,fast)
+      renderer.render(loop,cam);overlay(c,s,view,reduced)
+      return
+    }
+    const talk=s.view==='dialogue',speaker=s.reading===2?3:s.reading+1
+    const area=i=>walk?level(s.p[i]):talk&&speaker===3?1:s.stage===9||s.view==='result'?3:0
+    const here=area(view.me),needed=n=>here===n||split&&area(1)===n
+    const dark=s.dark?smooth(s.night*1.45)*(s.power?.54:.88):0
+    const flicker=reduced||!dark?0:.24*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48))
+    const bolt=reduced?0:s.bolt
+    flash.intensity=blue.intensity=1.04*smooth(bolt/.69)*(1-s.dawn)
+    if(needed(-1))arrival.update(s.street,'walk',reduced)
+    if(needed(0)){
+      hall.update(s.t,dark,flicker,fast,s.dawn,bolt)
+      const t=(s.t+1.48)%7.6
+      const faulty=!reduced&&!s.storm&&(t<.21||t>.55&&t<.65||t>1.24&&t<1.67)
+      lamp.intensity=s.power?(faulty?.05:1.93):.04
+      hall.lamp?.(faulty)
+      for(const panel of panels)panel(s)
+    }
+    if(needed(1))load(2).update(s.t,dark*.89,flicker,fast,s.dawn,s.signs,bolt,s)
+    if(needed(2))load(1).update(s,fast,reduced)
+    if(needed(3))load(4).update(s,fast,reduced)
+    if(needed(0)||talk)load(0)
+    door.visible=s.stage>=7&&s.power===1&&!s.seal
+    const n=s.solo?1:s.p.length
+    if(!s.solo)for(let i=0;i<n;i++){
+      if(!split&&view.me===i)continue
+      const p=s.p[i],f=level(p)
+      if(!needed(f)){if(techs[i])techs[i].root.visible=false;continue}
+      const body=techs[i]??=s.circuit?technician(i,swatch):createActor(i+8)
+      const space=place(f)
+      if(body.root.parent!==space)space.add(body.root)
+      body.root.position.set(p.x,f===-1?approachHeight(p.z):0,p.z)
+      body.root.rotation.y=Math.PI-p.yaw
+      if(walk&&!p.hidden)body.animate(s.t,p.step,p.moving,false)
+    }
+    for(const [i,a] of guests.entries()){
+      const speaking=talk&&i===speaker
+      a.root.visible=speaking||walk&&i<3&&needed(0)
+      if(!a.root.visible)continue
+      if(i===0)a.root.rotation.y=.02
+      else if(i===3)a.root.rotation.y=-.03
+      else a.root.rotation.y=-.58
+      a.animate(s.t+i*.265,0,false,speaking&&s.clock<4,speaking&&s.line>0)
+    }
+    const g=s.ghost
+    visitor.root.visible=false
+    if(walk&&g.mode!=='away'){
+      const where=place(level(g))
+      if(visitor.root.parent!==where)where.add(visitor.root)
+      visitor.root.position.set(g.x,0,g.z);visitor.root.rotation.set(0,g.angle,0)
+      visitor.animate(s.t,s.danger**3*.64,g.moving?1:0)
+    }
     renderer.setScissorTest(split)
     for(let i=0;i<frames;i++){
       const who=split?i:view.me,p=s.p[who],w=1280/frames
       const [yaw,pitch]=who===view.me&&view.eye?view.eye:[p.yaw,p.pitch]
+      const f=area(who),floor=place(f),panel=s.panels[who]
+      if(torch.parent!==floor)floor.add(torch,torch.target,fill,portrait)
       cam.aspect=w/720
-      const floor=upstairs(p)?annex:scene
-      if(torch.parent!==floor)floor.add(torch,torch.target,fill)
-      const panel=s.panels[who]
-      if(s.view==='intro'){
-        const t=reduced?.54:smooth(s.clock/9)
-        cut(cam,-4.02+.62*t,1.67,8.06-.44*t,.51,2.34,2,59)
+      if(talk){
+        const [x,,z]=actorLocation(speaker),a=guests[speaker].root.rotation.y
+        const d=(speaker===0?2.24:1.56)-.098*smooth(s.clock*.28)
+        cut(cam,x+d*sin(a)+.11,1.57,z+d*cos(a),x,1.387,z,speaker===0?31:42)
       }else if(s.view==='storm'){
         const r=reduced?.5:smooth(s.clock/7)
         cut(cam,-2.29+r*.23,1.85,-5.34,-.43,2.62,-10,56)
-      }else if(s.view==='result'){
-        cut(cam,3.2,1.64,3.8,0,1.52,9.55,62)
-      }else if(panel){
+      }else if(s.view==='choice'&&s.trust===-1){
+        cut(cam,-3.64,1.67,7.78,.51,2.34,2,59)
+      }else if(s.view==='result'||s.view==='choice'||s.view==='transmit'){
+        const t=reduced?0:smooth(s.clock/6)
+        cut(cam,-.48+t,1.61+t*.33,126.4-t*1.8,0,2.98,114,65)
+      }else if(panel?.view==='survey'){
         const q=suites[panel.n]
         const dolly=reduced?0:.11*(1-smooth(panel.time*3))
         cut(cam,q.x,1.5,q.z+q.side*(.85+dolly),q.x,1.48,q.z-q.side*2.9,split?97:63)
+      }else if(panel){
+        const x=panel.view==='chart'?-7:7
+        cut(cam,x,1.60,77.98,x,1.43,76,split?71:53)
       }else if(s.view==='piano'){
         cut(cam,-.57,1.91,-5.28,.9,.92,-7.27,48)
-      }else if(p.hidden&&upper(p)){
+      }else if(p.hidden&&f===1){
         const q=upperClosets[suiteAt(p)]
-        cam.position.set(q.x-.93,1.41,q.z)
+        cam.position.set(q.x-.93,1.43,q.z)
         cam.rotation.set(-.035,Math.PI/2+.34*sin(yaw),0,'YXZ');cam.fov=64
       }else if(p.hidden){
-        const q=closets[roomAt(p)]
-        cam.position.set(q.x,1.43,q.z-.74)
-        cam.rotation.set(-.055,.42+.28*Math.sin(yaw),0,'YXZ');cam.fov=67
+        const q=f===0?closets[roomAt(p)]:lockers[f-2]
+        cam.position.set(q.x,1.43,q.z-.76)
+        cam.rotation.set(-.055,.42+.28*sin(yaw),0,'YXZ');cam.fov=67
       }else{
         const move=p.moving&&!reduced
-        const eye=who===view.me&&s.view==='walk'&&view.position||p
-        cam.position.set(eye.x,1.61+(move?.018*sin(2*p.step):0),eye.z)
-        cam.rotation.set(pitch,-yaw,move?.003*sin(p.step):0,'YXZ')
+        const eye=who===view.me&&view.position||p
+        cam.position.set(eye.x,1.61+(move?.018*sin(2*p.step):0)+(f===-1?approachHeight(eye.z):0),eye.z)
+        cam.rotation.set(pitch+(f===-1?.15:0),-yaw,move?.003*sin(p.step):0,'YXZ')
         cam.fov=split?74:66
       }
       cam.updateProjectionMatrix();cam.updateMatrixWorld();cam.getWorldDirection(dir)
       torch.position.copy(cam.position);torch.position.y-=.18
       torch.target.position.copy(cam.position).addScaledVector(dir,5)
-      torch.intensity=dark*(p.hidden?.3:panel?4:s.view==='storm'?0:13.8)*(1-.44*flicker)*(1-s.dawn)
+      torch.intensity=(f===2&&!s.power?1:dark)*(p.hidden?.3:panel?3.4:!walk?0:12.8)*(1-.44*flicker)*(1-s.dawn)
       fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.45:1.3)
-      visitor.root.visible=!panel&&s.view==='walk'&&g.mode!=='away'&&visible(cam.position,g)
+      portrait.position.copy(cam.position);portrait.position.y+=.35;portrait.position.x-=.34
+      portrait.intensity=talk?(speaker===3?2.02:1.24):0
+      visitor.root.visible=!panel&&walk&&g.mode!=='away'&&visible(cam.position,g)
       for(const [j,body] of techs.entries())if(body)
-        body.root.visible=!panel&&who!==j&&!s.p[j].hidden&&s.view==='walk'&&dist(p,s.p[j])>.46&&(!s.circuit||visible(cam.position,s.p[j]))
+        body.root.visible=!panel&&who!==j&&!s.p[j].hidden&&walk&&dist(p,s.p[j])>.46&&visible(cam.position,s.p[j])
       const start=Math.floor(i*W/frames),width=Math.floor((i+1)*W/frames)-start
       renderer.setViewport(start,0,width,H)
       if(split)renderer.setScissor(start,0,width,H)
       renderer.render(floor,cam)
-      if(s.view==='walk'){
+      if(walk){
         const project=(x,y,z)=>{
           point.set(x,y,z)
           if(!visible(cam.position,point))return null
@@ -266,9 +317,9 @@ export function createScene(_T,renderer,initial){
       }
     }
     if(split){renderer.setScissorTest(false);renderer.setViewport(0,0,W,H)}
-    overlay(c,s,view)
+    overlay(c,s,view,reduced)
   }
-  return {scene,annex,foreground:mask,draw,
+  return {scene,foreground:frights.scene,inspection:street,annex,other:[cellar,roof,loop],draw,
     sound(s,me){sound??=music(createSound);sound?.update(s,me)},
     performance(on){fast=on},
     pause(on){sound?.pause(on)},
@@ -276,7 +327,33 @@ export function createScene(_T,renderer,initial){
       disposed=true
       if(window.requestIdleCallback)window.cancelIdleCallback(pending)
       else clearTimeout(pending)
-      textures.clear();sound?.dispose()
+      textures.clear();swatch.dispose();sound?.dispose()
     }
   }
+}
+function door707(){
+  const root=new T.Group()
+  root.position.set(-17.46,0,40);root.rotation.y=Math.PI/2
+  const brass=new T.MeshPhongMaterial({color:0xc99854,specular:0xebbf87,shininess:31})
+  const dark=new T.MeshPhongMaterial({color:0x39191a})
+  function box(x,y,z,w,h,d,m){
+    const a=new T.Mesh(new T.BoxGeometry(w,h,d),m);a.position.set(x,y,z);root.add(a)
+  }
+  box(0,1.59,0,2.06,3.18,.18,dark)
+  for(const side of [-1,1]){
+    box(side*1.01,1.59,.126,.115,3.18,.14,brass)
+    box(side*.86,1.59,.114,.025,2.99,.05,brass)
+  }
+  for(const y of [.14,1.35,3.04,3.18])box(0,y,.113,1.89,.052,.06,brass)
+  const handle=new T.Mesh(new T.SphereGeometry(.082,14,9),brass)
+  handle.position.set(.73,1.15,.18);root.add(handle)
+  const canvas=document.createElement('canvas')
+  canvas.width=384;canvas.height=166
+  const c=canvas.getContext('2d')
+  c.fillStyle='#161e1f';c.fillRect(0,0,384,166);c.strokeStyle='#cda76d';c.lineWidth=7;c.strokeRect(9,9,366,148)
+  c.fillStyle='#ffdeb1';c.font='bold 111px Georgia';c.textAlign='center';c.fillText('707',192,120)
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  const plaque=new T.Mesh(new T.PlaneGeometry(.72,.31),new T.MeshBasicMaterial({map}))
+  plaque.position.set(0,2.14,.14);root.add(plaque)
+  return root
 }

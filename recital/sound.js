@@ -1,4 +1,6 @@
 import {clamp,rng,TAU} from '../lib/kit.js'
+import {createScenes,location} from './audioScenes.js'
+import {approachHeight} from './streetLayout.js'
 
 const keys=[60,62,64,67,69]
 const roots=[62,67]
@@ -106,7 +108,8 @@ function rain(ctx,random){
 }
 
 export function createSound(ctx,master){
-  const random=rng(1927),sources=new Set(),recordVoices=new Set()
+  const sources=new Set(),recordVoices=new Set()
+  let random=rng(1927)
   // The two pitches played by the combination lock stay at native speed.
   const pianoSamples=roots.map(key=>upright(ctx,key,random))
   const rainSample=rain(ctx,random)
@@ -160,7 +163,9 @@ export function createSound(ctx,master){
   const menace=gain(world,0),keysBus=gain(world,1)
   let paused=false,disposed=false,started=false,skip=false,lastTime=-1,lastEvent=-1
   let nextBar=0,bar=0,weatherAt=0,heartbeatAt=0,creakAt=0,updateAt=0,clueUntil=0
-  let wasDark=false,scare=0,view='',previousSteps=[]
+  let wasDark=false,scare=0,view='',previousSteps=[],place='',corridorStep=0
+  const scenes=createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter,tone,breath,whisper,slam,
+    resin,bass,reed,piano,random:()=>random()})
 
   function release(){
     if(!disposed||sources.size)return
@@ -288,12 +293,17 @@ export function createSound(ctx,master){
     const cos=Math.cos(p.yaw),sin=Math.sin(p.yaw)
     return {d,side:(cos*dx+sin*dz)/Math.max(.68,d),behind:sin*dx-cos*dz<0}
   }
-  function footstep(t,index,heavy,level,side){
+  function footstep(t,index,heavy,level,side,zone){
     const odd=index%2!==0,k=.954+random()*.091
     if(!heavy){
-      breath(world,t,690,248,.21,level*.18,side,.009)
-      tone(world,t+.006,134*k,78,.18,level*.044,side)
-      breath(world,t+.049,1410,540,.21,level*.086,side,.018)
+      const soft=zone==='suites'||zone==='corridor',wet=zone==='street'||zone==='roof'
+      const heel=zone==='boiler'?189:zone==='stairs'?163:soft?108:134
+      breath(world,t,(soft?460:920)*k,248,.21,level*(soft?.106:.17),side,.009)
+      tone(world,t+.006,heel*k,78,.18,level*.044,side)
+      breath(world,t+.039+random()*.024,1410*k,540,.21,level*(soft?.051:.086),side,.018)
+      if(wet)breath(world,t+.015,3170*k,1120,.31,level*(.062+random()*.065),side,.025,1.2,.078)
+      if(zone==='stairs')breath(world,t+.054,2190*k,780,.12,level*.128,side,.004)
+      if(zone==='boiler')tone(world,t+.004,598*k,572*k,.32,level*.019,side)
       return
     }
     // One hard heel and a second, much slower contact. Only the left shoe
@@ -335,23 +345,6 @@ export function createSound(ctx,master){
       tone(bus,t,f,f*.9,.67,a*level,side)
     }
     breath(bus,t+.099,1470,550,.23,.19*level,side)
-  }
-  function strike(t){
-    // Near-field slam, a piano falling down the scale and three bowed
-    // strings diverging into a short, ragged scream. Let the room ring out.
-    slam(direct,t,1.04,0)
-    tone(direct,t+.007,134,33,1.33,.156,0,.012,bass,.24)
-    for(const [i,key] of [39,52,53,65,41,40].entries()){
-      piano(world,t+.014+i*.021,key,1.48,.116,(i%2?.67:-.67))
-    }
-    for(const [i,f] of [357,381,721].entries()){
-      const side=[-.64,.64,.02][i],at=t+.032+i*.011
-      tone(world,at,f*.76,f*1.62,.49,.083,side,.039,resin,.33)
-      tone(world,at+.34,f*1.36,f*.39,1.04,.054,side,.09,resin,.44)
-      breath(world,at,790+i*310,3700-i*760,.86,.163,side,.069,2,.48)
-    }
-    breath(direct,t+.094,4230,288,.91,.18,0,.024,1.1,.25)
-    breath(world,t+.62,351,62,1.34,.27,0,.16,.92,.66)
   }
   function cue(event,me,t){
     const {who,n,kind}=event
@@ -431,6 +424,10 @@ export function createSound(ctx,master){
         break
       case 'bang': slam(world,t,.93,random()<.5?-.75:.75); break
       case 'whisper': whisper(direct,t,random()<.5?-.9:.9,1); break
+      case 'foot':
+        footstep(t,++corridorStep,false,1,corridorStep%2?.19:-.19,'corridor')
+        break
+      default: scenes.cue(kind,t)
     }
   }
   function update(s,me){
@@ -438,16 +435,25 @@ export function createSound(ctx,master){
     const now=ctx.currentTime,t=now+.008,p=s.p[me],g=s.ghost
     if(!p)return
     const dark=!!s.dark,hidden=!!p.hidden,danger=clamp(s.danger||0,0,1)
-    const playing=s.view==='walk'
+    const zone=location(s,p),playing=s.view==='walk'||s.view==='corridor'
+    const musicOn=zone==='lobby'&&!dark&&s.power!==0&&s.view!=='result'
     const remaining=s.scare||0
+    if(lastTime<0||s.t<lastTime-.5||view==='result'&&s.view!=='result'){
+      if(started){
+        pause(true)
+        pause(false)
+        skip=false
+      }
+      random=rng(s.seed^0x273819)
+      lastEvent=-1
+      nextBar=bar=clueUntil=corridorStep=scare=0
+      place=view=''
+      wasDark=false
+      previousSteps=[]
+    }
     if(!started){
       startRain(t)
       output.gain.setTargetAtTime(1,now,.044)
-    }
-    if(s.t<lastTime-.5||view==='result'&&s.view!=='result'){
-      lastEvent=-1
-      nextBar=bar=clueUntil=0
-      previousSteps=[]
     }
     lastTime=s.t
     for(const event of s.soundEvents||[]){
@@ -455,56 +461,59 @@ export function createSound(ctx,master){
       lastEvent=event.id
       if(!skip&&s.t-event.t<.51)cue(event,me,t)
     }
-    if(!skip&&remaining>scare+.15&&remaining>1.06)strike(t)
-    if(dark&&!wasDark&&!skip&&view)runDown(t)
+    if(!skip&&remaining>scare+.15&&remaining>1.06)scenes.strike(t,s.scareKind??0,s.scareSide||1)
+    if(dark&&!wasDark&&!skip&&place==='lobby')runDown(t)
     if(!dark&&wasDark)nextBar=bar=0
-    if(!dark&&now+.105>=nextBar)measure(Math.max(t,nextBar))
+    if(musicOn&&now+.105>=nextBar)measure(Math.max(t,nextBar))
     if(t>=weatherAt)storm(t)
-    const ghost=g?bearing(p,g.x,g.z):null
+    const ghost=g&&location(s,g)===zone?bearing(p,g.x,g.z):null
     if(playing&&!remaining){
       for(const [i,actor] of [...s.p,g].entries()){
-        if(!actor)continue
+        if(!actor||zone==='corridor')continue
         const step=Math.floor(actor.step/Math.PI)
-        if(actor.moving&&step!==previousSteps[i]&&previousSteps[i]!==undefined&&!skip){
+        if(actor.moving&&step!==previousSteps[i]&&previousSteps[i]!==undefined&&!skip&&location(s,actor)===zone){
           if(actor===g){
             const weight=1/(1+.14*ghost.d+.011*ghost.d**2)
             footstep(t,step,true,weight*(hidden?.85:1),0)
           }else if(!actor.hidden){
             const other=i===me?null:bearing(p,actor.x,actor.z)
-            if(!other||!s.circuit||other.d<9)
-              footstep(t,step,false,other?(s.circuit?.33:.67)/(1+.39*other.d):.85,other?other.side*.74:(step%2?.16:-.16))
+            if(!other||!s.circuit||other.d<9){
+              const floor=zone==='street'&&approachHeight(actor.z)>0?'stairs':zone
+              footstep(t,step,false,other?(s.circuit?.33:.67)/(1+.39*other.d):.85,other?other.side*.74:(step%2?.16:-.16),floor)
+            }
           }
         }
         previousSteps[i]=step
       }
       if(t>=heartbeatAt&&danger>.17)pulse(t,danger)
-      if(dark&&t>=creakAt){
-        const side=random()<.5?-.65:.65
-        tone(menace,t,77,69,6.5,.048,-side,1.17,bass,3.34)
-        tone(menace,t+.42,152,142,5.1,.019,side,1.61,resin,2.76)
-        breath(menace,t+.37,562,113,4.91,.126,side,1.19,2.6,3.21)
-        creakAt=t+5+random()*9
+      if(dark&&t>=creakAt&&!s.dawn){
+        scenes.creak(t)
+        creakAt=t+6+random()*13
       }
     }
     // Keep the stereo path live as the listener turns mid-stride. Update
     // automation at a fixed ceiling even on high-refresh displays.
-    if(t>=updateAt||s.view!==view||wasDark!==dark||!!remaining!==!!scare){
+    if(t>=updateAt||s.view!==view||wasDark!==dark||!!remaining!==!!scare||place!==zone){
       const target=(param,value,lag=.056)=>param.setTargetAtTime(value,t,lag)
-      const window=clamp(Math.max(Math.abs(p.x)-13,Math.abs(p.z)-5)/5,0,1)
+      const outside=zone==='street'||zone==='roof',cab=zone==='taxi'
+      const localZ=p.z-(zone==='suites'?40:0)
+      const window=clamp(Math.max(Math.abs(p.x)-13,Math.abs(localZ)-5)/5,0,1)
       const wind=.95+.14*Math.sin(now*.78)+.1*Math.sin(now*1.42)
-      const rainVol=(.075+.072*window)*wind*(s.storm?1.32:1)*(1-.78*s.dawn)*(hidden?.48:1)*(remaining?.14:1)
-      const lean=.32*window*(Math.abs(p.x)>13?Math.sign(p.x)*Math.cos(p.yaw):Math.sign(p.z)*Math.sin(p.yaw))
+      const shelter=zone==='boiler'?.006:zone==='corridor'?.023:cab?.123:outside?.178:.063+.078*window
+      const rainVol=shelter*wind*(s.storm?1.22:1)*(1-.78*(s.dawn||0))*(hidden?.48:1)*(remaining?.14:1)
+      const lean=outside||cab?0:.32*window*(Math.abs(p.x)>13?Math.sign(p.x)*Math.cos(p.yaw):Math.sign(localZ)*Math.sin(p.yaw))
       target(rainL.gain,rainVol*(1-lean),.18)
       target(rainR.gain,rainVol*(1+lean),.18)
-      target(weather.frequency,hidden?740:3900+window*4100)
-      const source=bearing(p,0,2.55),intro=s.view==='intro'
+      target(weather.frequency,hidden?740:zone==='boiler'?380:cab?1850:outside?9800:2800+window*4100)
+      const source=bearing(p,0,2.55)
       const focus=s.view==='piano'||s.view==='report'||clueUntil>t
-      const volume=intro?.91:(s.view==='record'?.43:.81)/(1+.071*source.d)
-      target(recordGain.gain,dark||focus||s.view==='result'?0:volume*(hidden?.32:1),focus?.028:dark?.47:.23)
-      target(recordPan.pan,intro?0:source.side*.62)
+      const volume=(s.view==='dialogue'?.26:s.view==='record'?.43:.81)/(1+.071*source.d)
+      target(recordGain.gain,!musicOn||focus||remaining?0:volume*(hidden?.32:1),focus||remaining?.028:dark?.47:.23)
+      target(recordPan.pan,source.side*.62)
       target(horn.frequency,hidden?630:3400/(1+.052*source.d))
       target(menace.gain,dark&&!s.dawn&&playing&&!remaining&&!focus?.51+danger*.46:0,.19)
-      target(wet.gain,hidden?.21:.46)
+      target(wet.gain,hidden?.21:outside||cab?.14:zone==='corridor'?.72:zone==='boiler'?.58:.46)
+      scenes.update(s,zone,t,target,focus||remaining||hidden)
       if(ghost){
         target(bootPan.pan,ghost.side*.93,.025)
         target(boots.frequency,(hidden?920:6500)/(1+.1*ghost.d)*(ghost.behind?.71:1),.031)
@@ -512,6 +521,7 @@ export function createSound(ctx,master){
       updateAt=t+.033
     }
     view=s.view
+    place=zone
     wasDark=dark
     scare=remaining
     skip=false
@@ -524,6 +534,7 @@ export function createSound(ctx,master){
       output.gain.setTargetAtTime(0,t,.011)
       for(const src of sources)src.stop(t+.075)
       started=false
+      scenes.reset()
       skip=true
       nextBar=weatherAt=heartbeatAt=creakAt=updateAt=clueUntil=0
       previousSteps=[]

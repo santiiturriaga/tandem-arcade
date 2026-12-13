@@ -2,7 +2,7 @@
 
 [Open Tandem](https://santiiturriaga.github.io/tandem-arcade/)
 
-A co-op arcade with 34 games for one to eight players. Scroll the cabinet or use the arrow keys. Select **Play now** to pick a mode. **All games** opens the searchable library with a 3D filter.
+A co-op arcade with 34 games for one to eight players. Scroll the cabinet or use the arrow keys. Select **Play now** to pick a mode. **All games** opens the searchable library with a 3D filter. The arcade, library and game details rotate among 111 real gameplay captures. Pause the slideshow or use **Next scene** to browse manually. Automatic rotation stops during play, offscreen or when reduced motion or data saving is enabled.
 
 - **Online** — Create a room and copy the invite. Your friend opens it and chooses Join room. Either player can suggest a game and the other confirms. Keep both tabs open, especially the host's. You can switch games without making another room.
 - **Shared keyboard** — Player 1 uses WASD, Space and Left Shift. Player 2 uses the arrows, Enter and slash. Deep Cut passes the keyboard between turns.
@@ -40,11 +40,13 @@ The interiors, actors and instruments are rendered in real time from the meshes 
 
 ## The Hotel
 
-[Check in at Hotel Meridian](https://santiiturriaga.github.io/tandem-arcade/#game=hotel). You’re investigating strange guest complaints in 1938 Manhattan when a storm closes the streets. Follow one of six original cases from the evening through sunrise. Progress moves the clock forward, so you never need to wait for an hour to pass.
+[Take the cab to Hotel Meridian](https://santiiturriaga.github.io/tandem-arcade/#game=hotel). It’s 1938 in Manhattan. Your partner and you are private investigators. The hotel keeps getting calls from a room that doesn’t exist.
 
-Start at the register. Hold **Shift** for the map and your notes, then use **Space** at the marked locations. The elevator beside the lobby counter takes you to six guest rooms. Compare the scene with your notes when you revisit a room. A teammate can check a different room at the same time. File the report together and meet at the front doors.
+Walk up the steps, check in with Alma and meet the guests. Whoever gets the spare key changes how you reach Room 707. Investigate the disturbances, restore the lights and resolve the call by sunrise. The night moves forward as you solve the case. There is no death, lives counter or deadline. Scares never reset your work.
 
-Use headphones at a comfortable volume. No microphone is needed. On one keyboard, Player 2 uses arrows, Enter and slash. Performance mode is available from pause. Hotel reports have their own save history. Existing scores and favorites carry over.
+- **Walk** with WASD. Turn with Q/E or drag. Use Space to interact. Hold Shift to walk quietly and see the map. The elevator takes each player to the next objective independently.
+- **Play together** by sharing clues and coordinating the repairs. In split screen Player 2 uses arrows, Enter and slash. During a vote, everyone signs and the host breaks a tie.
+- **Revisit the hotel** to meet six different callers. Your case history and the paths you’ve taken are saved on this browser. No microphone is used. Play at a comfortable volume.
 
 ## Roll a Fat Friend
 
@@ -77,6 +79,6 @@ python tests/trivia.py http://127.0.0.1:4381/
 
 For a full simulated two-browser case, pass the development server URL to `python tests/case_online.py`. Add `--party` to test a fresh two-person relay link. It uses the development inspector to time real keyboard events and read the discovered evidence. `tests/render_rate.py` samples uncapped browser callbacks, which can differ substantially from displayed frame rate.
 
-To refresh the game captures, run `python tests/capture.py` with a production preview on port 4381, and `python tests/scenes.py` with the Vite dev server on port 4397. Use `python tests/first_person.py --capture` and `python tests/recital.py --capture` for the two first-person games with that Vite server and Pillow. To check the two-browser investigation flow with staged travel, run `python tests/recital_online.py`. Rebuild afterward. The 3D studio harness draws the same game state, scene and in-game HUD used during play. The browser menu, pause controls and shared score are outside the captured canvas.
+To refresh the game captures, run `python tests/capture.py` with a production preview on port 4381, and `python tests/scenes.py` with the Vite dev server on port 4397. Use `python tests/first_person.py --capture` and `python tests/recital.py --capture` for the two first-person games with that Vite server and Pillow. To check the two-browser investigation flow with travel shortcuts, run `python tests/recital_online.py`. Use `python tests/gallery.py` to check the rotating gameplay frames. Rebuild afterward. The 3D studio harness draws the same game state, scene and in-game HUD used during play. The browser menu, pause controls and shared score are outside the captured canvas.
 
 Third-party notices are included in [NOTICES.txt](public/NOTICES.txt).
