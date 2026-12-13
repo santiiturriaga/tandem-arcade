@@ -100,6 +100,45 @@ function dustTrail(root){
   }
 }
 
+// A soft ambient footprint and tighter contacts share one decal. The tiny
+// soles and hooves are narrower than the sun's filtered shadow map.
+function footprint(role){
+  const horse=role==='N',rook=role==='R'
+  const map=surface(192,192,(c,w)=>{
+    c.translate(w/2,w/2)
+    c.scale(w/820,w/820)
+    const patch=(x,z,rx,rz,alpha)=>{
+      c.save()
+      c.translate(x,z)
+      c.scale(rx,rz)
+      c.globalAlpha=alpha
+      radial(c,0,0,1,[[0,'#fff'],[.34,'#ffffffb0'],[1,'#ffffff00']])
+      c.restore()
+    }
+    if(rook){
+      c.shadowColor='white'
+      c.shadowBlur=9
+      c.fillStyle='white'
+      c.fillRect(-181,-181,362,362)
+      return
+    }
+    patch(0,0,horse?203:161,horse?360:190,.53)
+    for(const s of sides){
+      if(horse){
+        for(const front of sides){
+          const x=s*(front>0?46:48),z=(front>0?138:-191)+s*front*14
+          patch(x,z,68,76,.63)
+          patch(x,z,34,43,1)
+        }
+      }else{
+        patch(46*s,34*s+21,49,81,.75)
+        patch(46*s,34*s+21,24,55,1)
+      }
+    }
+  })
+  return ink(0x201415,{transparent:true,depthWrite:false,map,opacity:.91})
+}
+
 export function pieceGame(k){
   const {root,hands}=k, chess=k.id==='chess'
   const {cells,pick}=cellGrid(8,8,step)
@@ -116,6 +155,7 @@ export function pieceGame(k){
     return g
   })
   const pools=new Map(),targets=[]
+  const contacts=new Map()
   const glint=ink(0xffdb76)
   const sparks=range(14).map(()=>mesh(root,new T.OctahedronGeometry(.054),glint))
   const sideOf=code=>chess ? +(code[0]==='b') : (code-1)%2
@@ -127,7 +167,9 @@ export function pieceGame(k){
     if(n===pool.items.length){
       const obj=chess?makeChess(code):checker(k,code)
       root.add(obj)
-      const shadow=top(root,shade,0,0,0,chess?(code[1]==='R'?.64:.43):.88,chess&&code[1]==='N'?.82:chess?.55:.88)
+      const role=chess?code[1]:null
+      if(chess&&!contacts.has(role))contacts.set(role,footprint(role))
+      const shadow=top(root,shade,0,0,0,chess?.82:.88)
       pool.items.push({obj,shadow})
     }
     const {obj,shadow}=pool.items[n]
@@ -136,8 +178,13 @@ export function pieceGame(k){
     obj.rotation.set(0,chess&&code[0]==='w'?pi:0,0)
     obj.scale.setScalar(scale)
     shadow.visible=pos.y<.65
-    shadow.scale.setScalar(scale)
-    shadow.position.set(pos.x,Math.abs(pos.x)>3.35?-.018:.01,pos.z)
+    shadow.scale.setScalar(scale*(obj.userData.footprintScale??1))
+    if(chess){
+      shadow.material=pos.y>.025?shade:contacts.get(code[1])
+      shadow.rotation.z=obj.rotation.y
+      obj.userData.contact=shadow
+    }
+    shadow.position.set(pos.x,Math.abs(pos.x)>3.35?-.018:chess?.001:.01,pos.z)
     if(i>=0) {
       obj.userData.cell=i
       targets.push(obj)
@@ -171,7 +218,7 @@ export function pieceGame(k){
       }
       if(!code)continue
       const p=cell.clone()
-      p.y=.005
+      p.y=chess?.0004:.005
       let display=code
       const held=drag===i&&point
       if(held){
@@ -182,7 +229,7 @@ export function pieceGame(k){
       }else if(moving&&i===to){
         const v=chess?ease(t,.09,.87):ease(t,.22,.77)
         p.lerpVectors(cells[from],cell,v)
-        p.y=.005+(chess?0:.52)*Math.sin(pi*ease(t,.18,.82))
+        p.y=chess?.0004:.005+.52*Math.sin(pi*ease(t,.18,.82))
         if(duel){
           const u=ease(t,.06,.46),strike=ease(t,.52,.84)
           p.lerpVectors(cells[from],cell,u).addScaledVector(axis,-.52*u*(1-strike))
@@ -201,7 +248,7 @@ export function pieceGame(k){
       }
       const piece=take(display,p,1,held?-1:i)
       if(chess){
-        if(code[1]==='N')piece.rotation.y+=Math.sign(p.x)*(code[0]==='w'?1:-1)*.42
+        if(code[1]==='N')piece.rotation.y+=Math.sign(p.x)*(code[0]==='w'?1:-1)*.105
         const going=moving&&i===to
         const stride=going?ease(t,.04,.18)*(1-ease(t,.74,.94)):0
         const rear=going&&duel?Math.sin(pi*ease(t,.31,.61)):0
@@ -215,6 +262,9 @@ export function pieceGame(k){
           }
         }
         piece.userData.pose?.(phase,stride,rear)
+        const contact=piece.userData.contact
+        contact.rotation.z=piece.rotation.y
+        if(stride>.1)contact.material=shade
       }
     }
     while(d<dots.length)dots[d++].visible=false

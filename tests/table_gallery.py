@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         if(id==='chess'){
           move(52,36,12,28,62,45,1,18,61,34,6,21)
           shot(-11,-6,-119)
-          shot(-98,-9,4,null,false,45)
+          shot(80,0,-290,null,false,18)
           move(45,28)
           shot(-88,9,-603,.453)
         }
@@ -65,7 +65,7 @@ with sync_playwright() as pw:
           const hits=s.fleets[1][0]
           for(const i of hits.slice(0,-1)){move(i);move(computer(s))}
           move(hits.at(-1))
-          shot(0,0,0,.43)
+          shot(0,0,0,.60)
         }
         if(id==='words'){
           for(let n=0;n<2;n++)move(computer(s))

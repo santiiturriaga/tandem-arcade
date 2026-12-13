@@ -1,57 +1,10 @@
+import {particles} from './oceanSpray.js'
 import * as T from 'three'
 import {makeShip} from './pieces.js'
-import {sculpt} from './piecesKit.js'
-import {surface,noise,radial} from '../mystery/world/noirKit.js'
+import {surface,radial} from '../mystery/world/noirKit.js'
 import {rng} from '../lib/kit.js'
 import {spacing} from './ocean.js'
-import {pi,tau,range,ease,material,mesh,group,cellGrid,highlights} from './renderKit.js'
-
-// Keep the steamers' curved hulls, deckhouses and rigging. Extend the keel
-// below sea level so it becomes visible as a ship rolls and goes down.
-function steamer(root,n,length){
-  const ship=makeShip(length),body=ship.children[0],rand=rng(79+n)
-  const g=body.geometry.clone(),{position,color}=g.attributes,uv=[]
-  const half=(spacing*length-.09)/2
-  const paint=new T.Color([0xb93024,0xd05a29,0x9c3628,0xf0a132,0x09879a][n])
-  const stack=new T.Color(length===4?0xb93024:length===3?0xd05a29:0xf0a132)
-  const tint=new T.Color()
-  for(let i=0;i<position.count;i++){
-    const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
-    uv.push(.5+.49*x/half,.015+1.35*y+.038*z)
-    tint.fromBufferAttribute(color,i)
-    if(Math.abs(tint.r-stack.r)+Math.abs(tint.g-stack.g)+Math.abs(tint.b-stack.b)<.001)tint.copy(paint)
-    tint.multiplyScalar(.81+rand()*.22).toArray(color.array,i*3)
-  }
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  const map=surface(1024,256,(c,w,h)=>{
-    c.fillStyle='#fff'
-    c.fillRect(0,0,w,h)
-    for(let i=0;i<550;i++){
-      const x=rand()*w,y=h*(rand()>.7?.55:.79)+rand()*8
-      const d=rand()*rand()*57,gradient=c.createLinearGradient(x,y,x,y+d+.01)
-      gradient.addColorStop(0,'rgba(101,51,27,'+rand()*.57+')')
-      gradient.addColorStop(1,'rgba(110,60,28,0)')
-      c.fillStyle=gradient
-      c.fillRect(x,y,.35+rand()**3*6,d)
-    }
-    c.fillStyle='#39220e47'
-    for(let x=0;x<w;x+=43)c.fillRect(x,h*.8,1,h*.19)
-    for(let i=0;i<3;i++)c.fillRect(0,h*(.83+.063*i),w,.74)
-    noise(c,w,h,rand,38)
-  })
-  body.geometry=g
-  body.material=material(0xffffff,{vertexColors:true,map,roughness:.67,metalness:.08})
-  const keel=sculpt()
-  const contour=[[-1,.15],[-.96,.55],[-.86,.85],[-.68,.99],[-.48,1],[.389,1],[.571,.945],[.718,.79],[.834,.559],[.923,.275],[1,.017]]
-  function row(y,w,l){
-    const side=contour.map(([x,z])=>[x*half*l,y+.04*Math.max(0,x)**4,z*.24*w])
-    return side.concat(side.slice().reverse().map(([x,y,z])=>[x,y,-z]))
-  }
-  keel.loft(0x6b2520,[row(-.17,.28,.76),row(-.11,.68,.92),row(.002,.843,.958)])
-  mesh(ship,keel.geometry(),material(0xffffff,{vertexColors:true}))
-  root.add(ship)
-  return ship
-}
+import {pi,tau,range,ease,group,cellGrid,highlights} from './renderKit.js'
 
 function symbol(draw){
   const map=surface(128,128,c=>{
@@ -118,58 +71,10 @@ function chart(root,cells){
   }
 }
 
-// A single dynamic cloud handles funnels, drifting distress smoke, the light
-// trail and the impact spray. Size is in world units for the close-up camera.
-function particles(root){
-  const count=460,points=new Float32Array(count*3),colors=new Float32Array(count*4),radii=new Float32Array(count)
-  const g=new T.BufferGeometry()
-  for(const [key,arr,size] of [['position',points,3],['shade',colors,4],['radius',radii,1]])
-    g.setAttribute(key,new T.BufferAttribute(arr,size).setUsage(T.DynamicDrawUsage))
-  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,
-    vertexShader:`
-      attribute vec4 shade;
-      attribute float radius;
-      varying vec4 tint;
-      uniform float height;
-      void main(){
-        tint=shade;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_PointSize=clamp(height*projectionMatrix[1][1]*radius/gl_Position.w,1.,240.);
-      }`,
-    fragmentShader:`
-      varying vec4 tint;
-      void main(){
-        float r=length(gl_PointCoord-.5)*2.;
-        gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(.1,1.,r)));
-        #include <colorspace_fragment>
-      }`,
-    uniforms:{height:{value:800}}
-  })
-  const cloud=new T.Points(g,m),size=new T.Vector2()
-  cloud.frustumCulled=false
-  cloud.renderOrder=3
-  cloud.onBeforeRender=renderer=>{m.uniforms.height.value=renderer.getDrawingBufferSize(size).y}
-  root.add(cloud)
-  let n=0
-  return {
-    dot(x,y,z,r,red,green,blue,alpha){
-      points[n*3]=x;points[n*3+1]=y;points[n*3+2]=z
-      radii[n]=r
-      colors[n*4]=red;colors[n*4+1]=green;colors[n*4+2]=blue;colors[n*4+3]=alpha
-      n++
-    },
-    end(){
-      g.setDrawRange(0,n)
-      for(const a of Object.values(g.attributes))a.needsUpdate=true
-      n=0
-    }
-  }
-}
-
 function action(root,dot,impact){
   const glow=sprite(root,symbol(c=>radial(c,0,0,63,[[0,'#fffae4'],[.21,'#ffc348de'],[.54,'#ff602057'],[1,'#ff450000']])),0,0,0,1)
   glow.material.blending=T.AdditiveBlending
-  const random=rng(182),spray=range(165).map(()=>[random()*tau,random(),random(),random()])
+  const random=rng(182),spray=range(328).map(()=>[random()*tau,random(),random(),random()])
   return (p,t,land,hit,sinking)=>{
     const u=(t-land)/(1-land)
     impact.w=0
@@ -187,13 +92,13 @@ function action(root,dot,impact){
     if(glow.visible){
       glow.position.set(p.x,.17+u*.76,p.z)
       glow.material.opacity=1-ease(u,.105,.33)
-      glow.scale.setScalar(.56+1.58*Math.sqrt(u*3))
+      glow.scale.setScalar(.46+1.26*Math.sqrt(u*3))
     }
     for(const [angle,height,speed,delay] of spray){
       const f=(u*(sinking?1.75:1)-delay*.135)/(.59+speed*.29)
       if(f<0||f>1)continue
       const r=.058+(.17+speed*.59)*f,h=4*f*(1-f)*(.25+height**2*(hit?.94:.73))
-      dot(p.x+r*Math.cos(angle),h+.01,p.z+r*Math.sin(angle),(.012+.086*delay**2)*(1-.55*f),.81,.96,1,.95-f*.48)
+      dot(p.x+r*Math.cos(angle),h+.01,p.z+r*Math.sin(angle),(.005+.036*delay**4)*(1-.55*f),.81,.96,1,.95-f*.48)
     }
     if(hit)for(let i=0;i<53;i++){
       const f=(u+i/53*.39)%1,r=.035+.26*f,angle=i*2.4
@@ -203,13 +108,72 @@ function action(root,dot,impact){
   }
 }
 
+// One instanced draw for loose timbers and cargo. After the initial arc
+// each piece loses its spin, floats briefly, then slips below the wash.
+function flotsam(root){
+  const random=rng(127),count=41,pose=new T.Object3D()
+  const debris=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.88}),count)
+  const tones=[0x473327,0x754627,0xd19756,0x48515a,0xa65034,0xd0b584]
+  const pieces=range(count).map(i=>{
+    debris.setColorAt(i,new T.Color(tones[i%tones.length]))
+    return {angle:random()*tau,delay:random()*.207,drift:.31+random()*.81,
+      rise:.11+random()**2*.46,spin:random()*16-8,width:.005+random()**1.55*.015}
+  })
+  debris.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  debris.frustumCulled=false
+  root.add(debris)
+  return (p,t)=>{
+    debris.visible=!!p&&t>.23&&t<1
+    if(!debris.visible)return
+    for(const [i,{angle,delay,drift,rise,spin,width}] of pieces.entries()){
+      const u=(t-.23-delay)/(.195+.23*rise)
+      const arc=Math.min(1,Math.max(0,u)),rest=Math.max(0,u-1)
+      const d=.063+drift*(arc+.14*rest)
+      const water=.011+.014*Math.sin(t*26+i)-.16*ease(t,.87,.996)
+      pose.position.set(p.x+Math.cos(angle)*d,water+(1-arc)*(.17+4*rise*arc),p.z+Math.sin(angle)*d)
+      pose.rotation.set(arc*spin/(1+rest*7),angle*3+spin*arc,arc*spin*.61/(1+rest*5))
+      pose.scale.set(i%4===0?width*1.8:width*4.9,width,width*(i%4===0?1.7:.87)).multiplyScalar(u<0?0:1)
+      pose.updateMatrix()
+      debris.setMatrixAt(i,pose.matrix)
+    }
+    debris.instanceMatrix.needsUpdate=true
+  }
+}
+
+function founder(root,dot,wreck){
+  const scatter=flotsam(root),random=rng(226)
+  const spray=range(448).map(()=>[random()*tau,random(),random(),random()])
+  const center=new T.Vector3()
+  return (ship,half,t,hit)=>{
+    scatter(hit,t)
+    wreck.w=0
+    if(!ship||t<.29||t>=1)return
+    // Resolve where the tipped deck cuts sea level in the hull's frame.
+    const {x:roll,z:pitch}=ship.rotation
+    const crossing=(-ship.position.y-.11*Math.cos(roll)*Math.cos(pitch))/Math.max(.045,Math.sin(pitch))
+    center.set(T.MathUtils.clamp(crossing,-half*.83,half*.91),.11,0)
+      .applyQuaternion(ship.quaternion).add(ship.position)
+    const strength=ease(t,.29,.48)*(1-ease(t,.82,1))
+    wreck.set(center.x,center.z,.16+1.08*ease(t,.55,.97),strength)
+    for(const [angle,phase,reach,height] of spray){
+      const u=(t*(3.3+reach*.9)+phase)%1
+      const r=.092+(.18+.51*reach)*u
+      const h=4*u*(1-u)*(.053+height**4*(.37+.21*ease(t,.62,.8)))
+      const size=phase<.78?.004+.013*reach:.021+.058*reach
+      dot(center.x+r*Math.cos(angle),.023+h,center.z+r*Math.sin(angle),size,
+        .72,.91,.97,(1-u)*strength*(phase<.78?.95:.64))
+    }
+  }
+}
+
 export function fleet({world,root}){
   const {cells,pick}=cellGrid(8,8,spacing)
   const overlay=group(root)
   const mark=highlights(overlay,cells,spacing),status=chart(overlay,cells)
-  const boats=[4,3,3,2,2].map((length,n)=>steamer(root,n,length))
+  const boats=[4,3,3,2,2].map((length,n)=>makeShip(length,n))
+  root.add(...boats)
   const cloud=particles(root),play=action(root,cloud.dot,world.userData.impact)
-  const origin=new T.Vector3()
+  const origin=new T.Vector3(),wash=founder(root,cloud.dot,world.userData.wreck)
   function update(s,{own,seat=0,hover,animation:a,time,inspecting}){
     const shooter=own?1-seat:seat,grid=s.shots[shooter]
     const t=a&&a.before.turn===shooter?a.progress:1
@@ -217,6 +181,7 @@ export function fleet({world,root}){
     const cinematic=sinking&&t<1?ease(t,.015,.155)*(1-ease(t,.88,.995)):0
     overlay.visible=!inspecting&&cinematic<.51
     world.userData.gridOpacity.value=inspecting?.15:1-cinematic
+    let foundering=null
     for(const [n,ship] of boats.entries()){
       const parts=s.fleets[1-shooter][n],first=parts[0],last=parts.at(-1),vertical=last-first>=8
       const sunk=grid[first]===3,going=sunk&&parts.includes(s.last)&&t<1
@@ -225,26 +190,18 @@ export function fleet({world,root}){
       hull.set(0,0,0,0)
       if(!ship.visible)continue
       ship.position.lerpVectors(cells[first],cells[last],.5)
-      const list=going?ease(t,.27,.78):0,sink=going?ease(t,.61,.99):0
+      const list=going?ease(t,.274,.807):0,sink=going?ease(t,.59,.965):0
       const bob=time*1.47+n*1.74
       const half=(parts.length*spacing-.09)*.5
-      ship.position.y=-.043+.008*Math.sin(bob)-list*.091-sink*(.63+half*.82)
-      ship.rotation.set(.042*Math.sin(bob*1.3)+.83*list,vertical?-pi/2:0,.012*Math.cos(bob)+.74*list,'YXZ')
+      ship.position.y=-.047+.009*Math.sin(bob)-list*.135-sink*(.56+half*.91)
+      ship.rotation.set(.042*Math.sin(bob*1.3)+1.14*list,vertical?-pi/2:0,.012*Math.cos(bob)+.927*list,'YZX')
       const shift=half*list*.55
       hull.set(ship.position.x+(vertical?0:shift),ship.position.z+(vertical?shift:0),
         (vertical?-1:1)*half*(1-.63*list),1-sink)
-      if(going&&t>.41&&t<.93){
-        for(let i=0;i<63;i++){
-          const u=(i/63+time*1.8)%1,angle=i*2.4
-          const along=half*(list*1.41-.74)+.27*Math.cos(angle),across=(.14+u*.23)*Math.sin(angle)
-          cloud.dot(ship.position.x+(vertical?across:along),.019+u*(1-u)*(.35+.46*Math.sin(i)**2),
-            ship.position.z+(vertical?along:across),.029+.079*u,.76,.94,1,(1-u)*(1-sink)*.82)
-        }
-      }
+      if(going)foundering={ship,half}
       if(sink>.01)continue
-      for(let stack=0;stack<parts.length-1;stack++){
-        const x=-(.113+(stack-(parts.length-2)*.5)*.097)*half*2-.027
-        origin.set(x,parts.length===2?.447:.516,0).applyQuaternion(ship.quaternion).add(ship.position)
+      for(const stack of ship.userData.stacks){
+        origin.fromArray(stack).applyQuaternion(ship.quaternion).add(ship.position)
         for(let j=0;j<12;j++){
           const u=(time*.63+j/12+n*.17)%1
           cloud.dot(origin.x-u*(.48+.06*Math.sin(7*u+n)),origin.y+.31*u+.05*Math.sin(7*u),
@@ -258,6 +215,7 @@ export function fleet({world,root}){
       status(i,value,own)
     }
     play(cells[s.last],t,land,grid[s.last]>1,sinking)
+    wash(foundering?.ship,foundering?.half,t,sinking?cells[s.last]:null)
     cloud.end()
   }
   return {pick,update}

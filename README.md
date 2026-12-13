@@ -14,12 +14,15 @@ An arcade with 49 games for one to eight players. Each card shows its player lim
 
 Choose **Start an 8-player party** from a game or the Create room panel. Copy the link and open it once per person. Two people are enough to start. Anyone can suggest a game. Play begins after everyone currently in the party accepts. The first player hosts and needs to keep their tab open. Return to the arcade to add people between games. Losing a guest ends the current round. If the host leaves, reopen the link together.
 
+When just two people have joined an eight-seat link, both can open **Party** and choose **Try direct play** or **Accept direct play**. This option uses WebRTC and can expose network addresses to people with the invitation. Share the link only with people you trust. Keep playing on the relay if the direct connection fails. Adding another player returns the party to the relay.
+
 - **Murder Mystery** lets groups split up, question guests independently and work on different tables in pairs. Larger groups need more follow-up interviews. Everyone votes on the final accusation.
 - **The Hotel** adds workstations and lock dials as more players arrive. **Roll a Fat Friend** adds lanes, with one independent pilot for odd-sized groups.
 - **Starhold** adds enemy waves and a tougher boss. **Undertow** gives the crew six chests per diver. **Chimpillion** accepts the first valid answer from the group. **DriveSim** shares a private convoy and **Alpine Descent** puts the party on a private slope.
-- The 28 other two-control arcade games use **Team Cup** for three or more. Pairs play the same challenge with live standings, and the last player in an odd group gets the solo helper. The cup ends when every pair finishes or after three minutes.
+- In 28 pair games, three or more players start in **One goal**. Each pair plays the same challenge. Every pair contributes to a shared target of 75% of the medal score per pair, rounded up after adding the pairs together. Everyone earns the average pair score. An extra player gets the solo helper. The host can switch to **Team Cup** in the Party menu for competitive standings. Both modes end when all pairs finish or after three minutes.
+- In **Bounce Brigade**, smash together to bridge the gap between paddles. In **Pear Pressure**, swap fruit on a shared shelf. **Beat Street** lets partners hold matching notes to cover a miss. In **Firefly Pact**, tap Shift together to pull the fireflies closer. In **Gravity Well**, a docked pilot can widen their partner’s target. In **Rain Check**, a gold landing grows lily pads for the next crossing.
 
-Each computer adjusts its graphics separately. First-person movement, ship and diver steering and lateral rolling can respond locally before the host confirms the action. Final positions, interactions and results follow the shared simulation. Network delays can still cause corrections. Pause and choose **Graphics** for a lighter 3D pass on a slower device.
+Each computer adjusts its graphics separately. First-person movement, Murder Mystery jumps, ship and diver steering, rolling and 27 pair games respond locally while waiting for the host. Beat Street uses its audio clock. Guest predictions stop after 300 ms in the pair games. The host can advance the game between rendered frames, but a blocked browser thread can still slow the round. Final positions, interactions and results follow the shared simulation. Network delays can still cause corrections. Pause and choose **Graphics** for a lighter 3D pass on a slower device.
 
 ## Start with Murder Mystery
 
@@ -57,7 +60,7 @@ Walk up the steps, check in with Alma and meet the guests. Whoever gets the spar
 - [Alpine Descent](https://santiiturriaga.github.io/tandem-arcade/#game=alpine) loads its own resort screen. Choose a private party for up to eight players or a solo run. Everyone starts at Roundhouse. Meet on the same mountain to see each other.
 - [DriveSim](https://santiiturriaga.github.io/tandem-arcade/#game=drivesim) supports eight drivers in a free drive or traffic race. In [Crown of Crestwood](https://santiiturriaga.github.io/tandem-arcade/#game=greymere) the host chooses the save and presses Enter. The second player joins automatically.
 - [Chimpillion](https://santiiturriaga.github.io/tandem-arcade/#game=chimpillion) replaces the previous trivia slot. Choose from ten topics and work together through seven prompts. Old Deep Cut links and favorites open Chimpillion.
-- Sunward, Fractle Island, TIDEFALL, Joyshift and Neoncade are solo. Each game keeps its own controls and save format. See [PORTS.md](PORTS.md) for the three live integrations and the six versioned browser exports.
+- Sunward, Fractle Island, TIDEFALL, Joyshift and Neoncade are solo. Each game keeps its own controls and save format. See [PORTS.md](PORTS.md) for the three live integrations and automatic local refresh of the six browser exports. Changes from those six reach the public arcade with the next Tandem release.
 
 ## 3D classics
 
@@ -71,7 +74,7 @@ Play against the computer, share a screen or invite a second player. Click a squ
 
 ## Rendering and privacy
 
-WebGL scenes load on demand. Murder Mystery, The Hotel, the classics and some imported games need WebGL 2. The arcade action games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
+WebGL scenes load on demand. Murder Mystery, The Hotel, the classics and some imported games need WebGL 2. The arcade action games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. Use the pause menu to show FPS in the action games and classics. On slower devices, **Graphics → Performance** lowers the resolution of the scene while keeping text sharp.
 
 GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Room codes try WebRTC first. Shared party links and the fallback for restricted networks use an encrypted relay. To force a room code onto the same service, [relay mode](https://santiiturriaga.github.io/tandem-arcade/?relay=1) connects through the public EMQX or HiveMQ WebSocket brokers. Both peers should refresh before creating a new room. These free services have no availability guarantee. Peers and connection services can see network addresses, so share your code only with someone you trust. Room codes and standard party links have two seats. Group links have eight seats. No identity checks or anti-cheat are required. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
 
@@ -89,6 +92,10 @@ python tests/trivia.py http://127.0.0.1:4381/
 python tests/tables.py http://127.0.0.1:4381/
 python tests/tables_online.py http://127.0.0.1:4381/
 python tests/ports_online.py --build docs
+python tests/party_modes.py http://127.0.0.1:4381/
+python tests/pair_link.py http://127.0.0.1:4397/
+python tests/auto_ports.py
+python tests/perf_scenes.py http://127.0.0.1:4381/ chess fleet --dpr 2
 ```
 
 For a full simulated two-browser case, pass the development server URL to `python tests/case_online.py`. Add `--party` to test a fresh two-person relay link. It uses the development inspector to time real keyboard events and read the discovered evidence. `tests/render_rate.py` samples uncapped browser callbacks, which can differ substantially from displayed frame rate.

@@ -1,33 +1,19 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {costume,sweep,portrait,headcloth,gold,bright as lightGold,leather,ebony as hair} from './desertFigure.js'
 import {sculpt,tau} from './piecesKit.js'
 
 // Sculpt in thousandths of a board unit. All the components of a horse and
 // rider share one skin, including the reins between the two moving figures.
 const sides=[-1,1], {sin,cos}=Math
-const gold=0xe9ad41, lightGold=0xffdc83, leather=0x452426, hair=0x151419, linen=0xffedca
-const white={coat:0x91462b,points:0x50271e,mane:0x23171a,lock:0x412724,muzzle:0x51302b,
+const linen=0xf6e6c6
+const white={coat:0x834126,points:0x50271e,mane:0x23171a,lock:0x412724,muzzle:0x51302b,
   cloth:linen,band:0x008d87,trim:0x064555,skin:0xa9603b,shadow:0x71311c}
-const black={coat:0xdad3c3,points:0x8b8179,mane:0x34303a,lock:0x544b53,muzzle:0x837977,
+const black={coat:0xc4bfaf,points:0x8b8179,mane:0x292732,lock:0x4b4347,muzzle:0x837977,
   cloth:0x192039,band:0xc22a35,trim:0x670e2b,skin:0x80412c,shadow:0x4b211a}
 const designs=new Map()
-const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.62})
 const v=(x,y,z)=>new T.Vector3(x,y,z)
 const blend=(t,a,b)=>T.MathUtils.smoothstep(t,a,b)
-
-// Sections cut normal to a curved spine. The last two values are the radii
-// across and perpendicular to the plane of the curve.
-function sweep(m,c,rows,n=10) {
-  const pts=rows.map(([x,y,z])=>v(x,y,z))
-  const rings=rows.map(([x,y,z,w,h=w],i)=>{
-    const axis=pts[Math.min(pts.length-1,i+1)].clone().sub(pts[Math.max(0,i-1)]).normalize()
-    const b=axis.clone().cross(Math.abs(axis.x)>.95?v(0,0,1):v(1,0,0)).normalize()
-    const a=b.clone().cross(axis)
-    return Array.from({length:n},(_,j)=>pts[i].clone()
-      .addScaledVector(a,w*cos(tau*j/n)).addScaledVector(b,h*sin(tau*j/n)).toArray())
-  })
-  m.loft(c,rings)
-}
 
 function barrel(m,p) {
   // Rounded croup, shallow saddle dip, prominent withers and chest.
@@ -37,8 +23,8 @@ function barrel(m,p) {
     [-26,333,96,101],[10,333,96,105],[54,339,90,112],[86,351,87,115],
     [113,352,83,109],[141,344,74,94],[161,339,60,79],[178,337,39,59],
     [189,330,21,36],[191,331,6,13]
-  ].map(([z,y,w,h])=>Array.from({length:24},(_,i)=>{
-    const a=tau*i/24
+  ].map(([z,y,w,h])=>Array.from({length:20},(_,i)=>{
+    const a=tau*i/20
     return [cos(a)*w*(1-.11*sin(a)), y+h*sin(a),z]
   })))
   m.form(p.coat,[[311,48,51,117],[361,77,85,107],[394,76,93,105],
@@ -50,10 +36,18 @@ function barrel(m,p) {
     [0,535,115,15,16],[0,566,149,15,18],[0,585,179,15,18],[0,593,220,13,16]],12)
   for(let i=0;i<18;i++){
     const t=i/17, y=440+161*sin(t*1.45), z=38+187*t**1.38
-    const len=60-20*t+10*sin(i*3.4)
+    const len=76-26*t+16*sin(i*3.4)
     sweep(m,i%4?p.mane:p.lock,[[0,y-16,z+22,13,16],[0,y+11,z-2,13,14],
-      [10,y+8,z-15,12,14],[22,y-6,z-23,9,12],[32,y-len*.65,z-20,7,9],
-      [38,y-len,z-23,1,1]],7)
+      [10,y+8,z-15,12,14],[22,y-6,z-23,9,12],[37,y-len*.65,z-20,7,9],
+      [49,y-len,z-21+9*sin(i*1.8),1,1]],6)
+  }
+  // Thin secondary locks break the silhouette along the windward side.
+  for(let i=0;i<15;i++){
+    const t=(i+.6)/16,y=446+155*sin(t*1.46),z=37+181*t**1.4
+    const end=57+18*sin(i*2.1)-t*15
+    sweep(m,i%3?p.mane:p.lock,[[0,y-5,z+7,5,9],[-11,y+6,z,6,10],
+      [-23,y-6,z-10,5,11],[-34,y-end*.62,z-11,4,9],
+      [-46,y-end,z-19+9*cos(i*1.5),.8,2]],5)
   }
 }
 
@@ -71,9 +65,9 @@ function face(m,p) {
     [0,549,301,6,3],[0,532,310,5,3],[0,509,322,7,3],[0,485,337,4,2]],8)
   for(const s of sides){
     m.ball(p.coat,27*s,544,230,16,34,36,-.41,0,14)
-    m.ball(p.points,s*34,560,275,8,10,14,-.35,0,10)
-    m.ball(0x150f16,s*38,559,278,6.5,6.5,10,-.35,0,12)
-    m.ball(0xfff2da,s*43,561,282,1.9)
+    m.ball(p.points,s*34,560,275,7,8.5,12,-.35,0,10)
+    m.ball(0x150f16,s*38,559,278,5,5,8,-.35,0,12)
+    m.ball(0xfff2da,s*42,561,280,1.35)
     sweep(m,p.coat,[[s*42,565,266,3],[s*39,569,276,5],[s*30,569,291,2]],7)
     m.ball(p.points,s*22,469,334,9,12,7,-.58,0,10)
     m.ball(hair,s*25,468,336,7,9,5,-.54,0,10)
@@ -86,8 +80,8 @@ function face(m,p) {
     m.path(gold,[[s*37,592,224],[s*50,560,241],[s*48,531,249],[s*39,489,286],[s*33,463,308]],1.7)
     m.path(p.trim,[[s*46,555,238],[s*35,575,279],[s*18,582,280],[0,584,278]],6)
     m.path(gold,[[s*48,555,239],[s*37,576,280],[s*18,583,282],[0,585,280]],2.3)
-    m.ball(gold,s*47,536,250,5,10,10)
-    m.ball(p.band,s*51,536,250,3,6,6)
+    m.ball(gold,s*47,536,250,5,10,10,0,0,6)
+    m.ball(p.band,s*51,536,250,3,6,6,0,0,6)
     m.path(gold,Array.from({length:13},(_,i)=>[s*33,462+9*cos(i*tau/12),307+9*sin(i*tau/12)]),2,5)
   }
   sweep(m,leather,[[0,492,299,31,30],[0,482,306,31,29]],18)
@@ -99,13 +93,14 @@ function face(m,p) {
 }
 
 function tail(m,p){
-  for(let i=0;i<12;i++){
-    const a=i*tau/12, x=sin(a), z=cos(a)
+  for(let i=0;i<10;i++){
+    const a=i*tau/10, x=sin(a), z=cos(a)
     sweep(m,i%4?p.mane:p.lock,[[x*9,410,-228,10],[x*14,408,-260+z*9,12],
       [x*15,388,-282+z*14,12],[x*16,344,-296+z*14,13],
       [x*21+6,294,-302+z*18,13],[x*26+7,227,-310+z*21,13],
       [x*25+4,176,-317+z*22,11],[x*23,125,-320+z*24,9],
-      [x*16,82+17*x,-310+z*26,5],[x*17,61+16*sin(i*2.3),-317+z*26,1]],7)
+      [x*17,87+13*x,-320+z*27+8*sin(i*1.5),5],
+      [x*22,63+23*sin(i*2.3),-330+z*28+11*sin(i*1.5),1]],6)
   }
 }
 
@@ -130,9 +125,9 @@ function leg(m,p,s,front) {
   const sock=p===white&&(front?s<0:s>0)
   if(sock){
     const end=front?4:5
-    m.form(0xf1dbc4,outline.slice(0,end+1),14)
-    m.form(p.coat,outline.slice(end),14)
-  }else m.form(p.coat,outline,14)
+    m.form(0xf1dbc4,outline.slice(0,end+1),11)
+    m.form(p.coat,outline.slice(end),11)
+  }else m.form(p.coat,outline,11)
   const z=front?132:-197
   m.form(0x332729,[[0,20,25,z+6,x],[4,20,25,z+6,x],[12,19,22,z+4,x],
     [23,17,18,z,x],[27,15,16,z-1,x]],12)
@@ -161,9 +156,9 @@ function tack(m,p) {
       })
       m.loft(p.cloth,fold)
       const a=panel(low+26,z+8,4)
-      m.ball(i%2?gold:p.cloth,...a,2,9,5,0,0,6)
+      m.ball(i%2?gold:p.cloth,...a,2,9,5,0,0,5)
       const b=panel(low,z+8)
-      m.rod(i%2?gold:p.band,b,[b[0]+s*4,low-14,z+7],2,4,6)
+      m.rod(i%2?gold:p.band,b,[b[0]+s*4,low-14,z+7],2,4,5)
     }
     for(const z of [-151,38])m.path(gold,[panel(291,z,2),panel(343,z,3),
       panel(387,z,4),panel(413,z,4),panel(434,z,-5),panel(447,z,-18),
@@ -176,11 +171,11 @@ function tack(m,p) {
     m.path(gold,chest.map(([x,y,z])=>[x+s*5,y+3,z+6]),3)
     for(let i=1;i<4;i++){
       const [x,y,z]=chest[i]
-      m.ball(gold,x+5*s,y-6,z+7,7,11,7)
+      m.ball(gold,x+5*s,y-6,z+7,7,11,7,0,0,6)
     }
   }
-  m.ball(gold,0,331,199,21,24,7,0,0,14)
-  m.ball(p.band,0,331,205,14,17,5,0,0,12)
+  m.ball(gold,0,331,199,21,24,7,0,0,10)
+  m.ball(p.band,0,331,205,14,17,5,0,0,10)
   m.ball(lightGold,0,332,209,7,9,3)
   m.form(p.cloth,[[431,66,94,-55],[445,51,97,-55],[454,29,95,-55]],24)
   m.ball(leather,0,443,-45,72,22,82,0,0,16)
@@ -221,8 +216,8 @@ function rider(m,p){
       [s*82,468,148],[s*75,491,114],[s*56,518,91],hand],2.7)
   }
   // Concentric bands of a broad faience collar, falling to a point at front.
-  const row=(w,d,y,drop)=>Array.from({length:24},(_,i)=>{
-    const a=tau*i/24
+  const row=(w,d,y,drop)=>Array.from({length:20},(_,i)=>{
+    const a=tau*i/20
     return [w*sin(a),y-drop*Math.max(0,cos(a))**2,d*cos(a)-22]
   })
   const rings=[row(70,49,594,29),row(69,48,598,29),row(61,44,604,25),
@@ -231,29 +226,10 @@ function rider(m,p){
   bands.forEach((c,i)=>m.loft(c,rings.slice(i,i+2),false))
   ball(gold,0,566,27,11,14,4)
   ball(p.band,0,566,30,7,10,3)
-  // Brow, cheekbones, chin and nose.
-  form(p.skin,[[621,11,12,0],[626,18,21,-4],[637,23,26,-8],[649,26,29,-11],
-    [663,26,29,-12],[677,23,26,-14],[687,16,20,-15],[691,6,10,-16]],16)
-  form(p.skin,[[639,4,4,17],[642,6,6,18],[653,3,4,16]],8)
-  ball(p.shadow,0,633,17,8,1.7,1.7)
-  for(const s of sides){
-    ball(p.skin,s*26,646,-11,5,9,6)
-    ball(gold,s*28,637,-9,3,5,3)
-    ball(hair,s*11,651,15,6,2,2,0,s*.12)
-    rod(hair,[s*6,656,17],[s*18,657,10],1.6,1.1)
-  }
-  // Ribbed wig, headband and a swept pair of dyed ostrich plumes.
-  for(let i=-5;i<=5;i++){
-    const a=i*.32,x=sin(a),z=-cos(a)
-    sweep(m,hair,[[x*21,681,z*23-15,7],[x*29,664,z*30-16,8],
-      [x*30,640,z*29-18,8],[x*35,614,z*32-22,7]],7)
-    rod(gold,[x*34,621,z*31-21],[x*35,616,z*32-22],7,7,7)
-  }
-  form(p.band,[[661,32,35,-15],[675,34,37,-16],[688,30,33,-18],[698,21,23,-22],[701,8,10,-25]])
-  form(gold,[[661,34,37,-15],[668,35,39,-15]])
-  form(p.cloth,[[670,35,39,-16],[680,34,37,-17],[688,31,34,-18]])
-  ball(gold,0,672,23,9,12,5)
-  ball(p.band,0,672,27,5,8,3)
+  m.local([0,616,-12],[1,1,1],0,()=>{
+    portrait(m,p)
+    headcloth(m,p,true)
+  })
   for(const s of sides){
     sweep(m,s===1?p.band:p.trim,[[s*6,695,-31,4,4],[s*8,716,-45,9,13],
       [s*10,728,-72,10,15],[s*13,729,-104,8,12],[s*17,716,-135,6,9],
@@ -291,10 +267,11 @@ function build(p){
   }
   // Shaded underside and subtle dapples along the neck and croup.
   part(barrel,(x,y,z)=>{
-    const tint=.57+.43*blend(y,227,384)+.06*sin(z*.14+y*.11)*cos(x*.13)
+    const tint=.46+.54*blend(y,235,394)+.096*sin(z*.14+y*.11)*cos(x*.13)
+      -.22*blend(y,358,434)*(1-blend(z,32,125))*blend(z,-210,-143)
     return [body,neck,blend(y,408,540)*blend(z,0,100),tint]
   })
-  part(face,()=>[head])
+  part(face,(x,y,z)=>[head,head,0,.67+.33*blend(y+.4*z,561,652)])
   part(tail,(x,y,z)=>[body,dock,blend(-z,225,287)])
   part(tack,()=>[body])
   part(rider,(x,y,z)=>z>87?[seat,head,blend(z,87,307)]:[body,seat,blend(y,450,494)])
@@ -308,8 +285,8 @@ function build(p){
     legs.push({s,front,upper,lower,hoof,a:angle(upper,lower),b:angle(lower,hoof),
       u:length(upper,lower),l:length(lower,hoof)})
     part(m=>leg(m,p,s,front),(x,y)=>{
-      const tint=.62+.38*blend(y,87,237)
-      if(y>212)return [upper,body,blend(y,277,400)]
+      const tint=.44+.56*blend(y,58,222)
+      if(y>212)return [upper,body,blend(y,277,400),.69+.31*blend(y,216,342)]
       if(y>89)return [lower,upper,blend(y,127,182),tint]
       return [hoof,lower,blend(y,42,69),tint]
     })
@@ -323,7 +300,7 @@ export function makeCavalry(code) {
   const p=code[0]==='w'?white:black
   if(!designs.has(p))designs.set(p,build(p))
   const {geometry,joints,body,neck,head,dock,seat,legs}=designs.get(p)
-  const root=new T.Group(), mesh=new T.SkinnedMesh(geometry,finish)
+  const root=new T.Group(), mesh=new T.SkinnedMesh(geometry,costume)
   mesh.castShadow=mesh.receiveShadow=true
   mesh.boundingSphere=new T.Sphere(v(0,425,0),620)
   const bones=joints.map(j=>{
@@ -347,16 +324,17 @@ export function makeCavalry(code) {
   // to reach it. Opposite diagonal pairs strike together in a working trot.
   root.userData.pose=(time,walk=0,rear=0)=>{
     const t=time+offset, phase=time*16.7+offset, trot=walk*(1-rear)
+    const dip=(1-walk)*blend(sin(.74*t),.64,1)
     const breath=sin(t*2.4), bounce=cos(phase*2)
     const pitch=-.77*rear+.012*trot*sin(phase)
     const y=338-18*rear-trot*(14-5*bounce),z=-173-40*rear
     bone(body).position.set(0,y,z)
     bone(body).rotation.x=pitch
     bone(body).scale.x=1+.011*breath
-    bone(neck).rotation.set(.025*breath+.105*rear+.042*trot*bounce,.045*sin(t*1.27),0)
-    bone(head).rotation.set(.028*sin(2.3*t)+.13*rear+.045*trot*sin(2*phase),.069*sin(t*.93),0)
+    bone(neck).rotation.set(.025*breath+.105*rear+.042*trot*bounce+.104*dip,.061*sin(t*1.27),0)
+    bone(head).rotation.set(.028*sin(2.3*t)+.13*rear+.045*trot*sin(2*phase)+.067*dip,.094*sin(t*.93),.037*sin(t*1.47))
     bone(dock).rotation.set(.032*sin(t*2.6)+.25*trot+.55*rear,.1*sin(t*1.9),
-      .145*sin(t*2.2)+.09*sin(t*3.7)+.1*trot*sin(phase))
+      .13*sin(t*2.2)+.17*dip*sin(t*5.6)+.1*trot*sin(phase))
     bone(dock).scale.y=1-.25*rear
     bone(seat).rotation.x=.53*rear+.09*trot+.022*breath
     bone(seat).position.y=seat.pos.y-body.pos.y+1.6*breath+5*trot*bounce

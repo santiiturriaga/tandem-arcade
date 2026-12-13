@@ -7,6 +7,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 EXTRAS = ROOT / 'tools' / 'chimpillion'
 PORTS = ROOT / 'public' / 'ports'
+LICENSES = ['three', 'lucide', '@fontsource/barlow-condensed',
+            '@fontsource/ibm-plex-mono', '@fontsource/manrope']
 
 
 def chimpillion(source, dest):
@@ -70,10 +72,8 @@ def build(game, source, dest):
         if html.count(anchor) != 1 or b'rel="icon"' in html:
             raise ValueError('Review TIDEFALL favicon')
         html = html.replace(anchor, b'  <link rel="icon" href="data:,">\n' + anchor)
-        packages = ['three', 'lucide', '@fontsource/barlow-condensed',
-                    '@fontsource/ibm-plex-mono', '@fontsource/manrope']
         notices = []
-        for package in packages:
+        for package in LICENSES:
             path = source.parent / 'node_modules' / package / 'LICENSE'
             notices.append(package + '\n' + path.read_text(encoding='utf-8').strip())
         text = '\n\n\n'.join(notices) + '\n'

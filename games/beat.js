@@ -4,7 +4,7 @@ export const meta={
   id:'beat',title:'Beat Street',genre:'Party',color:'#ff62ac',
   goal:'Land 70% of the notes together to win the rooftop crowd.',
   controls:'Tap Space for the left pad or Shift for the right as a note hits the line. Hold notes with tails.',
-  tip:'Hit both stars for a duet. Hold both keys until the tails reach the line to add a harmony worth 60 points.',
+  tip:'Hold both star tails to earn a harmony. It saves one missed note if your partner hits the same beat.',
   target:11500
 }
 
@@ -38,7 +38,7 @@ export function create(seed,solo) {
       i?'b.a.b.a.':'a.b.a.b.',fill,flip(fill),'a.b.b.a.'
     ].join('')
   })
-  return {seed,solo,t:0,score:0,p:tracks.map(player),sub:-1,duos:0,duet:-2,bonus:0,hit:0,seen:0,harmony:-3,chords:0}
+  return {seed,solo,t:0,score:0,p:tracks.map(player),sub:-1,duos:0,duet:-2,bonus:0,hit:0,seen:0,harmony:-3,chords:0,cover:false,saved:-3}
 }
 function groove(s,step,fx){
   if(step<8){
@@ -65,6 +65,17 @@ function groove(s,step,fx){
 function advance(p){
   do p.idx++;while(p.notes[p.idx]==='.')
 }
+// Resolve only after both judgments so either player can cover an early or late miss.
+function cover(s,fx){
+  if(!s.cover)return
+  for(const [i,p] of s.p.entries()){
+    if(p.missed==null||p.missed!==s.p[1-i].made)continue
+    s.cover=false;s.saved=s.t;s.hit++
+    p.hits++;p.tag='SAVED';p.last=s.t;p.missed=null
+    fx('keys',key(roots[floor(s.p[1-i].made/8)]+12),.74)
+    return
+  }
+}
 function judge(s,i,u,fx) {
   const p=s.p[i],ai=i&&s.solo
   if(p.idx>=p.notes.length)return
@@ -74,6 +85,7 @@ function judge(s,i,u,fx) {
   if(err<-.14||!press&&err<=late)return
   // In overlapping eighth-note windows, a tap for the next pad must survive a missed note.
   if(press&&err>eighth/2&&p.notes[p.idx+1]===(u.ap?'a':'b')&&!!u.ap!==!!u.bp){
+    p.missed=p.idx
     advance(p);s.seen++;p.combo=0
     err=s.t-due(p.idx)
   }
@@ -102,6 +114,7 @@ function judge(s,i,u,fx) {
       fx('bass',key(root),.76)
     }
   }else{
+    p.missed=idx
     p.tag=err>late?'MISS':'WRONG'
     p.combo=0
   }
@@ -115,7 +128,7 @@ function sing(s,i,u,fx){
   if(s.t+1e-7<due(j)+sustain)return
   p.hold=-1;p.sung=j
   if(s.p[1-i].sung!==j)return
-  s.harmony=s.t;s.chords++;s.score+=60
+  s.harmony=s.t;s.chords++;s.score+=60;s.cover=true
   const root=roots[j/8]
   fx('keys',key(root+12),.59);fx('lead',key(root+7),.42)
 }
@@ -126,6 +139,7 @@ export function update(s,inputs,dt,fx){
   while(s.sub<sub)groove(s,++s.sub,fx)
   judge(s,0,inputs[0],fx)
   judge(s,1,inputs[1],fx)
+  cover(s,fx)
   sing(s,0,inputs[0],fx);sing(s,1,inputs[1],fx)
   if(s.t>=due(bars*8)+.8) {
     const win=s.hit>=s.seen*.7
@@ -563,7 +577,7 @@ function track(c,s,i,view) {
   c.restore()
   // Keep judgement outside the falling notes. The pip shows how early or late the tap was.
   const success=p.combo>0
-  const col=success?(p.exact?'#7dffce':gold):'#ff7697'
+  const col=p.tag==='SAVED'?'#8dffce':success?(p.exact?'#7dffce':gold):'#ff7697'
   rect(c,x+8,569,244,41,'#17112f')
   const visible=s.t-p.last<beat*1.6
   if(p.hold>=0)label(c,'HOLD',x+72,590,17,'#fff3a0')
@@ -607,6 +621,15 @@ function hud(c,s) {
   label(c,barsLeft+'s',848,645,22,'#fff9ec')
   const frac=clamp((s.t-start)/(bars*beat*4),0,1)
   for(let j=0;j<bars;j++)rect(c,404+j*30,670,26,9,j<=frac*bars?colors[j%2]:'#513366')
+  if(s.cover||s.t-s.saved<.65){
+    const saved=!s.cover,z=saved?(s.t-s.saved)/.65:0
+    for(let j=0;j<21;j++){
+      const x=317+j*32,h=4+round((1+sin(j*.9-s.t*12))*7+z*16)
+      rect(c,x-4,586-h,8,h,j%2?colors[0]:colors[1])
+    }
+    box(c,475,551,330,44,ink,saved?gold:'#8dffce')
+    label(c,saved?'PARTNER SAVED THE NOTE':'HIT TO COVER YOUR PARTNER',640,573,18,ink)
+  }
   if(s.t-s.harmony<.62){
     const k=(s.t-s.harmony)/.62
     for(let j=0;j<32;j++){

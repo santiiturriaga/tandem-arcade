@@ -262,6 +262,29 @@ export function necropolis({world,c,random,stone,height,light,canvas}){
   tier(local(0,4.93,31.2,0),6,3.4,1.32,0,pale)
 
   // Broken courses of a low retaining wall disappear under the sand.
+  // Clip the corners, then erode the lip separately from the foot. Keep the
+  // original terrain seed independent of the number of bevels in a block.
+  function fragment(p,w,d,base,color,phase){
+    const a=w*.5,b=d*.5
+    const outline=[[-a+.071,b],[a-.095,b],[a,b-.063],[a,-b+.077],
+      [a-.046,-b],[-a+.064,-b],[-a,-b+.057],[-a,b-.036]]
+    const rings=[[],[],[]]
+    outline.forEach(([x,z],j)=>{
+      const loss=.026+.054*sin(phase+j*5.6)**4
+      rings[0].push(p(x,base,z))
+      rings[1].push(p(.96*x,.327-loss,.96*z))
+      rings[2].push(p((.95-loss)*x,.303+.026*sin(phase*4+j),(.95-loss)*z))
+    })
+    const center=p(0,.317,0)
+    for(let i=0;i<8;i++){
+      const j=(i+1)%8
+      for(let k=0;k<2;k++){
+        const u=rings[k],v=rings[k+1]
+        rocks.quad(u[i],u[j],v[j],v[i],color,k?.98:.87)
+      }
+      rocks.quad(rings[2][i],rings[2][j],center,center,color)
+    }
+  }
   for(const [x,z,count,a] of [[-5.5,-6.1,5,2.96],[5.9,-6.5,6,.12],[-6.58,-2,6,-1.54],[5.6,3.9,6,-.24],[21,-14,8,-.458],[-13,9.4,6,-2.71]]){
     const ox=cos(a),oz=-sin(a)
     for(let j=0;j<count;j++){
@@ -273,7 +296,7 @@ export function necropolis({world,c,random,stone,height,light,canvas}){
         const p=local(px,elev-.21+k*.314,pz,a+random()*.079)
         const w=.917+random()*.053,d=.66+random()*.107
         const embed=k===0?.53:0
-        tier(p,w,d,.316+embed,-embed,pick([warm,pale,red]),.95)
+        fragment(p,w,d,-embed,pick([warm,pale,red]),xx+zz*3.15+k)
         blockShadow(p,w,d,.15+k*.32)
       }
     }

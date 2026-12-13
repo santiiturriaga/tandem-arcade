@@ -16,6 +16,7 @@ export function runTable(options){
   })
   return {
     receive(...args){if(game)game.receive(...args);else if(queue.length<100)queue.push(args)},
+    graphics(mode){game?.graphics(mode)},
     get state(){return game?.state},
     pause(on){paused=on;game?.pause(on)},
     destroy(){closed=true;game?.destroy();root.replaceChildren();root.classList.remove('tabletop')}

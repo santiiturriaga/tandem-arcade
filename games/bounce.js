@@ -4,7 +4,7 @@ export const meta={
   id:'bounce',title:'Bounce Brigade',genre:'Action',color:'#41ebff',
   goal:'Break three neon walls. Lose a battery when the last ball drops.',
   controls:'A/D moves on your half. Tap Space just before a catch to smash through bricks. Shift dashes.',
-  tip:'Catch two balls last hit by your partner to power a safety net. Capsules give both of you a boost.',
+  tip:'Smash together to bridge the gap between paddles for one catch. Two relay returns power the safety net.',
   target:27500
 }
 const left=46,right=1234,roof=77,deck=542,radius=15,span=right-left-radius*2
@@ -38,7 +38,7 @@ function fill(s) {
 }
 export function create(seed,solo) {
   const s={seed,solo,t:0,tick:0,score:0,wall:0,lives:5,wide:0,chain:0,clock:0,best:0,
-    serve:1.1,pass:0,net:0,saves:0,p:[robot(343),robot(937)],balls:[],loot:[],effects:[],cleared:0}
+    bridge:0,serve:1.1,pass:0,net:0,saves:0,p:[robot(343),robot(937)],balls:[],loot:[],effects:[],cleared:0}
   fill(s)
   return s
 }
@@ -74,7 +74,7 @@ function partner(s) {
   }
   const dx=dest-p.x
   // The partner follows up a player's smash with its own charged return.
-  return {x:clamp(dx/50,-.48,.48),ap:time<.16&&p.hits%3===1&&s.p[0].fire>0}
+  return {x:clamp(dx/50,-.48,.48),ap:s.p[0].charge>0||time<.16&&p.hits%3===1&&s.p[0].fire>0}
 }
 function move(s,u,i,dt,fx) {
   const p=s.p[i]
@@ -176,6 +176,16 @@ function flight(s,b,dt,fx) {
   if(prev<=deck-radius&&b.y>=deck-radius&&b.vy>0){
     const i=Math.abs(s.p[0].x-b.x)<=Math.abs(s.p[1].x-b.x)?0:1
     if(Math.abs(s.p[i].x-b.x)<=halfWidth(s)+radius*.8)bounce(s,b,i,fx)
+    else if(s.bridge&&b.x>s.p[0].x&&b.x<s.p[1].x){
+      // A connected pair can cover the middle while chasing capsules on the wings.
+      s.bridge=0
+      b.y=deck-radius
+      const angle=steer(s,b,(640-b.x)*.0015,true)
+      b.vx=speed(s)*Math.sin(angle);b.vy=-speed(s)*Math.cos(angle)
+      b.heat=Math.max(b.heat,3)
+      effect(s,b.x,deck-12,lemon,'BRIDGE SAVE!',1.35)
+      fx('laser',1.66,.67)
+    }
   }
   // A net is shared across all active balls. Spend it only below the paddles.
   if(s.net===2&&b.vy>0&&b.y>=616){
@@ -214,7 +224,13 @@ export function update(s,inputs,dt,fx) {
   if(!s.clock)s.chain=0
   move(s,inputs[0],0,dt,fx)
   move(s,s.solo?partner(s):inputs[1],1,dt,fx)
+  s.bridge=Math.max(0,s.bridge-dt)
+  if(!s.serve&&s.p.some(p=>p.charge===.4)&&s.p.every(p=>p.charge>0)){
+    s.bridge=.85
+    fx('keys',1.5,.55)
+  }
   if(s.serve>0) {
+    s.bridge=0
     s.serve=Math.max(0,s.serve-dt)
     if(!s.serve){launch(s,0);launch(s,1);fx('jump',1.16,.83)}
     return
@@ -580,6 +596,7 @@ function hud(c,s){
     path(c,s.net>i?lemon:'#554877',x,23,x+8,23,x+2,50,x-6,50)
   }
   label(c,s.net===2?'NET READY':'RELAY NET',477,37,17,s.net===2?lemon:'#ede2ff')
+  if(s.bridge||s.t<6)label(c,s.bridge?'BRIDGE ON':'Smash together',638,38,18,s.bridge?lemon:'#b9e7ff')
   const x=838,hue=factor(s)>1?lemon:'#a897ff'
   label(c,'×'+factor(s),x+22,36,30,hue)
   label(c,s.chain+'  COMBO',x+69,32,19,'#fff','left')
@@ -607,6 +624,13 @@ export function draw(c,s,view) {
     rect(c,a.x-24,a.y-16,48,32,hue,16)
     rect(c,a.x-21,a.y-13,42,26,ink,14)
     symbol(c,a.k,a.x,a.y,hue)
+  }
+  if(s.bridge){
+    const a=s.p[0].x+halfWidth(s),b=s.p[1].x-halfWidth(s)
+    line(c,a,deck+6,b,deck+6,'#a454ff99',22)
+    line(c,a,deck+5,b,deck+5,wash(c,a,0,b-a,0,colors[0],lemon,colors[1]),9)
+    line(c,a,deck+4,b,deck+4,'#fff',2)
+    for(let j=0;j<12;j++)star(c,a+(b-a)*((j/12+s.t*.8)%1),deck+5,5+2*Math.sin(s.t*20+j),lemon)
   }
   if(!view.cover)safetyNet(c,s)
   for(let i=0;i<2;i++)drawBot(c,s,i,view)

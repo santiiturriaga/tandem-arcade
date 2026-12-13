@@ -5,7 +5,7 @@ import {createTable,act,targets,computer,installWords} from './base.js'
 import {createScene} from './scene.js'
 import './table.css'
 
-export function play({root,game,mode,seed,me,send,finish,fx},words){
+export function play({root,game,mode,seed,me,send,finish,fx,fpsEl},words){
   if(words)installWords(words)
   const {id,place,title,color}=game.meta,s=createTable(id,seed)
   const online=mode==='online',local=mode==='local',solo=mode==='solo'
@@ -57,7 +57,7 @@ export function play({root,game,mode,seed,me,send,finish,fx},words){
   const waiting=[],pointer=[-1,-1]
   let seq=0,own=false,hover=-1,drag=-1,press,legal=targets(s),hint=[],paused=false,closed=false
   let animation=null,frame,time=0,prev=0,computerAt=0,conclude=0,delayed=null
-  let statusUntil=0,readyAt=0
+  let statusUntil=0,readyAt=0,frames=0,meter=0
   let viewButton,submit,clear,suggest
   if(fleet)viewButton=button(actions,'My fleet',()=>{
     if(!animation){
@@ -216,6 +216,14 @@ export function play({root,game,mode,seed,me,send,finish,fx},words){
     if(closed||paused)return
     const dt=prev?Math.min(.1,(now-prev)/1000):0
     time+=dt;prev=now
+    if(fpsEl&&!fpsEl.hidden&&pass.hidden){
+      if(!meter)meter=now
+      if(now-meter>=1000){
+        fpsEl.textContent=Math.round(frames*1000/(now-meter))+' FPS'
+        frames=0;meter=now
+      }
+      frames++
+    }else frames=meter=0
     if(animation){
       const a=animation
       a.progress=Math.min(1,(time-a.start)/a.duration)
@@ -312,10 +320,10 @@ export function play({root,game,mode,seed,me,send,finish,fx},words){
   canvas.focus({preventScroll:true})
   refresh()
   frame=requestAnimationFrame(loop)
-  return {state:s,receive,
+  return {state:s,receive,graphics:scene.graphics,
     pause(on){
       if(paused===on||closed)return
-      paused=on;cancel();soundtrack?.pause(on||!!profile.noTableMusic)
+      paused=on;meter=frames=0;cancel();soundtrack?.pause(on||!!profile.noTableMusic)
       if(on)cancelAnimationFrame(frame)
       else {prev=0;frame=requestAnimationFrame(loop);queueMicrotask(()=>canvas.focus({preventScroll:true}))}
     },
