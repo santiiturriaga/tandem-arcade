@@ -81,7 +81,7 @@ export function hotelState(seed,size){
     frequencies:Array.from({length:size},()=>1+Math.floor(pick()*7)),
     tuning:Array(size).fill(0),beacon:0,trust:-1,verdict:-1,seal:false,
     backup:0,keys:[false,false,false],projector:false,pool:{pump:false,drain:0},kitchen:{oven:false,open:0},
-    crypt:{shelf:0,stone:false,thrown:0,gate:0,seals:[0,0,0],closed:0,foes:[],elapsed:0,nextEcho:6.4,fight:0,spawn:0,wave:.95,ended:0},
+    crypt:{emp:0,charge:0,operator:-1,charging:-1,patchedBy:-1,shelf:0,stone:false,thrown:0,gate:0,seals:[0,0,0],closed:0,foes:[],elapsed:0,nextEcho:6.4,fight:0,spawn:0,wave:.95,ended:0},
     entered:false,kit:false,checked:false,slip:false,cart:-1,starter:0,returning:false,haunt:null,seenHaunts:[],flicker:0,heard:[false,false],street:0,scareKind:-1,
     scares:shuffle([0,1,2,3,4])}
 }
@@ -96,7 +96,7 @@ export function nightTick(s,dt,cue){
   const chapter=s.stage<0?1037:s.stage===0?1043:s.stage===10?1055:s.stage===11?1088:
     s.stage===12?1124:s.stage===8?1166:s.stage===13?1184:s.stage===14?1198:s.stage===15?1204:s.stage===1?1210+s.heard.filter(Boolean).length*27:
     s.stage===6?1400+s.fixed.length*9:s.stage===2||s.stage===3?1516:
-    s.stage===7?1580:s.stage===16?1610:s.stage===17?1648:s.stage===9?1680:s.stage===18?1710:s.stage===19?1740:s.stage===20?1770:1808
+    s.stage===7?1580:s.stage===16?1610:s.stage===17?1648:s.stage===9?1680:s.stage===21?1699:s.stage===18?1710:s.stage===19?1740:s.stage===20?1770:1808
   s.minutes=Math.max(s.minutes,chapter,Math.min(chapter+8,s.minutes+dt*.16))
   if(s.stage===5)s.dawn=Math.min(1,s.dawn+dt*.22)
   if(!s.storm)return

@@ -102,7 +102,7 @@ export function waypoint(p,target,state){
     if(target.hide)target={x:target.x-2.1,z:target.z}
     return hallRoute(p,target)
   }
-  if(target.stairs)target=target.approach
+  if(target.stairs||target.index===68)target=target.approach
   if(upper(target)||target.lift)target=lifts[0].approach
   if(!solids)floor()
   const q=target.hide?target.index===1?{x:3.2,z:-7.25}:{x:target.x-1.7,z:target.z-1.3}:

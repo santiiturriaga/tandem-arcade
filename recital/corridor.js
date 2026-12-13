@@ -119,7 +119,7 @@ export function drawCorridor(c,s,view){
     }
   }else{
     const note=win?'The door opens.':l.wrong?items[l.picks[l.who]]+' stayed the same. Look again.':
-      !walk&&l.pass?items[l.answer]+' changed.':!l.pass?'Remember the poster, the clock and the portrait.':
+      !walk&&l.pass?items[l.answer]+' changed.':!l.pass?'Take a good look at the end of the hall.':
       l.misses?'The same change is still here.':'One thing at the exit has changed.'
     text(note,640,621,29,l.wrong?red:white,'29px Georgia, serif')
     if(walk)text(view.local?'Hold W or ↑ to walk faster':'Hold W to walk faster',640,668,18,ink)

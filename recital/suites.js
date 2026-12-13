@@ -555,16 +555,16 @@ export function* prepareSuites(scene){
     const ramp=T.MathUtils.smoothstep(backup,0,12)
     const miss=reduced?0:Math.max(0,sin(t*2.3)+.28*sin(t*5.8)-.86)*(.23+.77*(1-ramp))
     if(state?.power===0)dark=1
-    else if(state?.power===1)dark=dark*.63+(1-dark*.63)*(1-ramp)
+    else if(state?.power===1)dark=dark*.98+(1-dark*.98)*(1-ramp)
     const live=(state?.power===0?0:1-dark)*(1-.945*flicker)*(1-miss)
     k.candlelight.opacity=.36+dark*.39+(reduced?0:.039*sin(17*t)+.027*sin(11*t))
     k.flame.color.setScalar(reduced?1:1.03+.082*sin(t*18))
     const beat=t%16.7
     const strike=bolt??(beat>12.42&&beat<13.12?13.12-beat:0)
     const flash=!performance&&strike>0?Math.max(0,sin((.7-strike)*26))*strike*1.18:0
-    ambient.intensity=.085+.89*live+dawn*.47+flash*.27
+    ambient.intensity=.043+.74*live+dawn*.47+flash*.27
     ambient.color.copy(warm).lerp(cold,dark)
-    rim.intensity=.131+.31*live+flash*1.18+dawn*.44
+    rim.intensity=.052+.28*live+flash*1.18+dawn*.44
     rim.color.setHex(0xc8dcff).lerp(sun,dawn)
     scene.fog.color.copy(day).lerp(night,dark).lerp(sun,dawn*.26)
     scene.fog.density=.036+.023*dark

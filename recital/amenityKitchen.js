@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {PI,tau,sides,surface,noise,path,radial,oval} from '../mystery/world/noirKit.js'
+import {handwheel} from './amenityFittings.js'
 import {islandCenters} from './amenityLayout.js'
 
 const {sin,cos}=Math
@@ -35,7 +36,8 @@ function room(k){
   for(const x of [-10.88,-5.44,0,5.44,10.88]){
     box(x,5.271,0,.233,.333,23.61,green,metal)
     for(const z of [-8.54,-3.45,3.45,8.54]){
-      const y=x===0?3.687:3.999
+      const y=x===0?4.021:4.199
+      if(x===0||Math.abs(z)>6)k.spill(x,z,4.8,6.26,0xffb55c)
       rod([x,5.24,z],[x,y,z],.024,ink,metal)
       cyl(x,y+.192,z,.112,.34,0x986237,gold,10,.078)
       cyl(x,y,z,.476,.298,green,metal,20,.099)
@@ -69,15 +71,46 @@ function room(k){
 
 function stockpot(k,x,y,z,r,covered){
   const {box,ball,cyl,metal,gold}=k
-  cyl(x,y+r*.607,z,r,r*1.224,copper,metal,16,r*1.047)
-  for(const h of [.105,1.108,1.25])cyl(x,y+r*h,z,r*1.071,.016,satin,gold,16)
-  cyl(x,y+1.237*r,z,r*.971,.015,covered?iron:0x66352a,metal,16)
-  for(const s of sides)box(x+s*r*1.132,y+r*.878,z,r*.618,.042,.062,ink,metal)
+  cyl(x,y+r*.607,z,r,r*1.224,copper,metal,28,r*1.047)
+  for(const h of [.105,1.108,1.25])cyl(x,y+r*h,z,r*1.071,.016,satin,gold,28)
+  cyl(x,y+1.262*r,z,r*.971,.016,covered?iron:0x66352a,metal,28)
+  for(const s of sides){
+    const X=x+s*r
+    k.pipe([[X,y+r*.829,z-.081],[X+s*.111,y+r*.968,z-.081],[X+s*.121,y+r*.968,z+.081],[X,y+r*.829,z+.081]],.022,brass,gold,11,6)
+    for(const t of sides)box(X,y+r*.829,z+t*.081,.061,.069,.044,iron,metal)
+  }
   if(covered){
-    ball(x,y+r*1.297,z,r*1.052,.054,r*1.052,steel,metal,10)
+    ball(x,y+r*1.297,z,r*1.052,.054,r*1.052,steel,metal,18)
     cyl(x,y+r*1.297+.071,z,.047,.064,ink,metal,8)
   }
 }
+function pantryLabels(k){
+  const names=['OLIVE','VINAIGRE','CITRON']
+  const paper=k.phong(surface(512,384,(c,w,h)=>{
+    c.textAlign='center'
+    names.forEach((name,i)=>{
+      const y=i*128
+      c.fillStyle=['#f3db9d','#efcea0','#f5e4b1'][i];c.fillRect(0,y,w,128)
+      c.fillStyle=c.strokeStyle=['#315740','#842a21','#8a4a11'][i]
+      c.lineWidth=4;c.strokeRect(3,y+7,w-6,114)
+      for(const x of [128,384]){
+        c.font='bold 32px Georgia';c.fillText(name,x,y+79,168)
+        c.font='17px Georgia';c.fillText('•  MERIDIAN  •',x,y+39)
+        c.fillRect(x-47,y+95,94,3)
+      }
+    })
+    noise(c,w,h,k.rnd,25,true)
+  }),8)
+  const labels=names.map((_,i)=>{
+    const g=new T.CylinderGeometry(.085,.085,.137,12,1,true)
+    const a=g.attributes.uv
+    for(let j=0;j<a.count;j++)a.setXY(j,a.getX(j)+.25,(a.getY(j)+2-i)/3)
+    return g
+  })
+  paper.map.wrapS=T.RepeatWrapping
+  return (x,y,z,i)=>k.add(labels[i],k.matrix(x,y,z,1,1,1),0xffffff,paper)
+}
+
 function provisions(k,x,y,z,kind){
   const {box,ball,cyl,wood:grain,marble,metal,choose,rnd}=k
   if(kind===0){
@@ -87,17 +120,22 @@ function provisions(k,x,y,z,kind){
       for(const h of [.106,.226])box(x,y+h,z+.296*s,1.127,.09,.028,0x9f6847,grain)
     }
     const fruit=choose([red,0x71913b,0xe0ac3d,0xb64a2b])
-    for(let i=0;i<10;i++)ball(x+((i%5)-2)*.188,y+.231+.077*rnd(),z+(i<5?.111:-.111),.113,.109,.115,fruit,k.matte,7)
+    for(let i=0;i<10;i++){
+      const u=x+((i%5)-2)*.188,v=y+.231+.077*rnd(),d=z+(i<5?.111:-.111)
+      ball(u,v,d,.109,.102,.108,fruit,k.matte,9)
+      k.rod([u,v+.089,d],[u+.016,v+.129,d],.009,wood,grain,4)
+      if(i%3===0)ball(u-.032,v+.104,d,.048,.009,.023,0x577631,k.matte,6,[0,.31,.28])
+    }
   }else if(kind===1){
     const n=4+Math.floor(4*rnd())
     for(let i=0;i<n;i++)cyl(x,y+.019+i*.046,z,.181,.042,i%2?cream:0xd0c3ad,marble,12,.246)
   }else if(kind===2){
     for(let j=-1;j<=1;j++){
       const u=x+.192*j
-      cyl(u,y+.153,z,.082,.306,green,metal,8)
+      cyl(u,y+.153,z,.082,.306,[green,0x4d2a1c,0x786132][j+1],metal,12)
       cyl(u,y+.335,z,.081,.067,green,metal,8,.033)
       cyl(u,y+.401,z,.034,.115,ink,metal,8)
-      cyl(u,y+.166,z,.085,.143,cream,k.matte,8)
+      k.bottleLabel(u,y+.166,z,j+1)
       cyl(u,y+.475,z,.037,.046,copper,k.gold,8)
     }
   }else{
@@ -118,26 +156,31 @@ function island(k,index){
   box(0,.246,0,6.176,.09,1.755,iron,metal)
   box(0,.924,0,6.321,.153,1.896,green,metal)
   box(0,1.007,0,6.432,.084,1.969,0xe0d8c1,marble)
+  // Keep the central sightline open from the entrance to both work stations.
+  const rack=index%2===0?-.883:.883
   for(const sign of sides){
-    rod([sign*2.75,1.015,-.073],[sign*2.75,5.285,-.073],.034,iron,metal)
-    rod([-2.768,2.925,sign*.153],[2.768,2.925,sign*.153],.031,steel,metal)
+    rod([rack+sign*1.804,1.015,-.073],[rack+sign*1.804,5.285,-.073],.031,iron,metal)
+    rod([rack-1.817,3.227,sign*.153],[rack+1.817,3.227,sign*.153],.029,brass,gold)
     for(let i=0;i<6;i++){
       const x=(i-2.5)*1.015
       box(x,.72,sign*.898,.988,.331,.111,green,metal)
       box(x,.717,sign*.958,.739,.206,.013,0x44615a,metal)
-      box(x,.766,sign*.997,.348,.045,.084,brass,gold)
+      for(const t of sides)box(x+t*.163,.756,sign*.997,.044,.043,.085,brass,gold)
+      rod([x-.184,.756,sign*1.034],[x+.184,.756,sign*1.034],.022,brass,gold,8)
     }
   }
-  box(0,2.935,0,5.67,.074,.347,ink,metal)
-  for(let j=0;j<7;j++){
-    const x=(j-3)*.779,r=.19+(j+index)%3*.044
-    rod([x,2.93,0],[x,2.625,0],.014,brass,gold,5)
-    rod([x,2.743,0],[x,2.249,0],.027,ink,metal)
-    k.ring(x,2.748,0,.067,.012,brass,gold,null,tau,10,4)
-    at(x,2.214,0,(j-3)*.264+(index%2?.55:-.1),()=>{
-      cyl(0,0,0,r,.135,copper,metal,16,r*.946,front)
-      cyl(0,0,.069,r*.798,.018,satin,gold,16,r*.798,front)
-      cyl(0,0,-.071,r*.872,.021,iron,metal,16,r*.872,front)
+  box(rack,3.231,0,3.71,.074,.347,ink,metal)
+  for(let j=-2;j<=2;j++){
+    const x=rack+j*.696,r=.191+(j+2+index)%3*.044
+    rod([x,3.231,0],[x,3.019,0],.014,brass,gold,6)
+    k.ring(x,3.025,0,.058,.012,brass,gold,null,tau,12,5)
+    at(x,2.453-.041*(j%2),0,j*.264+(index%2?.55:-.1),()=>{
+      box(0,.364,0,.064,.435,.044,ink,metal)
+      box(0,r,0,.084,.127,.061,brass,gold)
+      cyl(0,0,0,r,.132,copper,metal,24,r*.907,front)
+      cyl(0,0,.068,r*.817,.018,satin,gold,24,r*.817,front)
+      cyl(0,0,-.068,r*.931,.012,iron,metal,24,r*.931,front)
+      k.ring(0,0,-.072,r*.963,.013,brass,gold,null,tau,24,5)
     })
   }
   for(let j=0;j<5;j++){
@@ -158,13 +201,18 @@ function pantry(k){
     box(0,y+.035,.466,4.879,.045,.036,brass,gold)
     if(i===4)continue
     for(const t of sides)for(const s of sides)
-      at(1.187*s+.528*t,y+.055,.027,0,()=>provisions(k,0,0,0,i===0?0:i===3?1:2))
+      at(1.187*s+.548*t,y+.055,.027,0,()=>provisions(k,0,0,0,i===0?0:i===3?1:i===2&&s===t?3:2))
   }
 }
 
 function range(k,root){
   const {box,rod,cyl,at,gold,metal,label,halo,pool}=k
-  const heat=k.unlit()
+  const heat=k.unlit(),flame=k.unlit()
+  const ember=k.unlit(surface(256,96,(c,w,h)=>{
+    c.fillStyle='#231717';c.fillRect(0,0,w,h)
+    for(let i=0;i<38;i++)radial(c,k.rnd()*w,72-k.rnd()*27,12+k.rnd()*36,[[0,'#ffde7f'],[.46,'#f65516bf'],[1,'#cb220000']])
+    noise(c,w,h,k.rnd,22)
+  }))
   at(-5.44,0,-10.721,0,()=>{
     box(0,.192,0,8.088,.322,1.563,ink,metal)
     box(0,.674,0,8.048,.813,1.47,green,metal)
@@ -173,31 +221,60 @@ function range(k,root){
     for(let i=-2;i<=2;i++)at(i*1.569,0,0,0,()=>{
       box(0,.574,.775,1.448,.637,.112,ink,metal)
       box(0,.61,.842,1.294,.478,.054,steel,metal)
-      box(0,.586,.877,1.195,.362,.034,0xffffff,heat)
-      for(let j=-4;j<=4;j++)box(j*.126,.576,.908,.068,.352,.031,iron,metal)
-      rod([-.58,.868,.961],[.58,.868,.961],.032,brass,gold)
-      for(const x of [-.518,-.183,.183,.518])cyl(x,1.013,.798,.078,.155,red,metal,9,.072,front)
-      cyl(0,1.162,0,.492,.059,ink,metal,16)
-      cyl(0,1.209,0,.382,.065,0xffffff,heat,16)
-      stockpot(k,0,1.241,0,.329,i%2!==0)
+      k.plane(0,.586,.887,1.194,.362,0xffffff,ember)
+      for(let j=-4;j<=4;j++)box(j*.126,.586,.908,.026,.365,.03,ink,metal)
+      for(const x of [-.518,.518])box(x,.82,.914,.069,.106,.099,brass,gold)
+      rod([-.58,.838,.961],[.58,.838,.961],.029,brass,gold,12)
+      for(const x of [-.518,-.183,.183,.518]){
+        cyl(x,1.009,.81,.092,.089,brass,gold,20,.092,front)
+        cyl(x,1.009,.875,.071,.084,red,metal,16,.056,front)
+        box(x,1.026,.922,.012,.043,.008,cream,k.matte)
+      }
+      cyl(0,1.163,0,.491,.058,ink,metal,32)
+      if(i===0){
+        cyl(0,1.205,0,.358,.048,iron,metal,32)
+        for(let j=-3;j<=3;j++)box(0,1.232,j*.078,.654-j*j*.026,.016,.033,ink,metal)
+        return
+      }
+      k.ring(0,1.195,0,.286,.019,0xffffff,flame,flat,tau,32,5)
+      for(let j=0;j<18;j++){
+        const a=j*tau/18
+        cyl(.299*sin(a),1.235,.299*cos(a),.029,.102,0xffffff,flame,6,.006)
+      }
+      for(let j=0;j<6;j++)at(0,0,0,j*PI/3,()=>box(0,1.225,.387,.042,.088,.206,iron,metal))
+      stockpot(k,0,1.273,0,.329,i%2!==0)
     })
     box(0,2.877,0,8.63,.218,1.912,copper,metal)
     box(0,2.744,0,8.654,.069,1.946,brass,gold)
-    for(let i=0;i<8;i++)box(0,2.989+i*.088,-i*.068,8.54-i*.278,.099,1.866-i*.161,copper,metal)
+    // Folded sheet copper hood, tapered smoothly up to the flue.
+    const hood=new T.BoxGeometry(8.54,.716,1.876),v=hood.attributes.position
+    for(let i=0;i<v.count;i++)if(v.getY(i)>0)v.setXYZ(i,v.getX(i)*.714,v.getY(i),v.getZ(i)*.41-.437)
+    hood.computeVertexNormals()
+    k.add(hood,k.matrix(0,3.336,0,1,1,1),copper,metal)
+    for(let i=-4;i<=4;i++)rod([i,2.984,.938],[i*.714,3.691,-.042],.019,satin,gold,7)
     box(0,4.418,-.392,3.612,1.817,.874,iron,metal)
     for(let i=-7;i<=7;i++)box(i*.221,4.423,.093,.044,1.591,.046,steel,metal)
     label(0,3.059,.971,3.287,.429,'MAIN   RANGE')
-    box(0,2.009,.083,1.244,1.296,.31,ink,metal)
-    label(0,2.365,.276,1.079,.289,'GAS')
-    k.ring(0,1.894,.41,.274,.039,red,metal,null,tau,20)
-    for(let j=0;j<5;j++)rod([0,1.894,.412],[.261*sin(j*tau/5),1.894+.261*cos(j*tau/5),.412],.017,brass,gold)
-    cyl(0,1.894,.336,.074,.413,brass,gold,10,.074,front)
+    k.cast(0,2.042,.083,1.244,1.264,.309,.069,ink)
+    k.cast(0,2.042,.232,1.147,1.167,.058,.029,brass,gold)
+    k.cast(0,2.042,.263,1.084,1.105,.043,.021,green)
+    label(0,2.396,.318,.917,.208,'GAS')
+    for(const s of sides){
+      for(const t of sides)cyl(.483*s,2.042+t*.491,.293,.023,.031,brass,gold,6,.023,front)
+      k.pipe([[s*.527,1.901,.122],[s*.75,1.901,.122],[s*.824,1.819,.122],[s*.824,1.166,.122]],.047,copper,metal,16,9)
+      cyl(.824*s,1.631,.122,.068,.117,brass,gold,10)
+    }
+    cyl(0,1.894,.321,.162,.099,brass,gold,24,.162,front)
+    cyl(0,1.894,.382,.109,.087,ink,metal,22,.109,front)
+    for(const s of sides)box(s*.393,1.898,.288,.028,.377,.019,0xffffff,heat)
     for(const x of [-3.12,0,3.12]){
       box(x,2.677,.796,1.813,.097,.129,glow,k.basic)
       halo(x,2.563,.749,2.638,.886,0xffc17c,.389)
-      pool(x,2.162,1.081,3.092,0xffbf68,2.87)
+      pool(x,2.162,1.081,3.092,0xffbf68,x===0?.491:1.46)
     }
   })
+  const wheel=k.part(()=>handwheel(k,.269))
+  wheel.position.set(-5.44,1.894,-10.721+.472)
   const smoke=new T.BufferGeometry(),p=new T.Float32BufferAttribute(new Float32Array(39*3),3)
   smoke.setAttribute('position',p)
   const material=new T.PointsMaterial({
@@ -209,14 +286,17 @@ function range(k,root){
   root.add(steam)
   return (s,t,fast)=>{
     const off=s.kitchen?.oven
-    heat.color.setHex(off?0x332727:0xff6132)
-    if(!off)heat.color.multiplyScalar(1+.112*sin(t*11.3))
+    const pulse=1+.112*sin(t*11.3)
+    heat.color.setHex(off?0x385952:0xff6724)
+    flame.color.setHex(off?0x191618:0x70c6ff).multiplyScalar(off?1:pulse)
+    ember.color.setScalar(off?.024:pulse)
+    wheel.rotation.z=off?-1.895:0
     steam.visible=!off
     if(off)return
     smoke.setDrawRange(0,fast?18:39)
     for(let i=0;i<smoke.drawRange.count;i++){
       const u=(i*.037+t*.697)%1
-      p.setXYZ(i,-5.44+(i%3-1)*3.138+.129*cos(i*3.14+u*4),1.656+u*.996,-10.72+.156*sin(i*1.16+u*3))
+      p.setXYZ(i,-5.44+(i%2?1:-1)*3.138+.129*cos(i*3.14+u*4),1.683+u*.996,-10.72+.156*sin(i*1.16+u*3))
     }
     p.needsUpdate=true
   }
@@ -224,9 +304,32 @@ function range(k,root){
 function coldRoom(k){
   const {box,rod,at,cyl,metal,gold,label,pool}=k
   const chill=k.unlit()
+  const hoarfrost=k.unlit(surface(384,256,(c,w,h)=>{
+    c.fillStyle='#203847';c.fillRect(0,0,w,h)
+    radial(c,w/2,0,266,[[0,'#bcdce4'],[.33,'#6096ae'],[1,'#30476200']])
+    for(let i=0;i<810;i++){
+      const x=k.rnd()*w,y=k.rnd()**3*h,r=k.rnd()*19
+      for(let j=0;j<6;j++){
+        const a=j*PI/3+.023*x
+        path(c,[[x,y],[x+r*cos(a),y+r*sin(a)]],null,'#afe9ff38',.5+k.rnd())
+      }
+    }
+    noise(c,w,h,k.rnd,32)
+  }))
   at(6.42,0,-10.879,0,()=>{
     box(0,1.54,-.692,5.53,3.08,.337,green,metal)
-    box(0,1.593,-.496,2.246,2.743,.065,0x3f919b,chill)
+    k.plane(0,1.593,-.496,2.246,2.743,0xffffff,hoarfrost)
+    for(const s of sides){
+      for(let i=0;i<6;i++){
+        const x=(.713+i*.053)*s
+        const h=.128+k.rnd()*.378
+        cyl(x,2.329-h*.5,.192+k.rnd()*.1,.004,h,0xb1e0ef,k.marble,7,.044)
+      }
+      for(let i=0;i<3;i++){
+        const x=s*(.639+.139*i),h=.103+.124*k.rnd()
+        k.cast(x,1.079+h*.5,.156,.174,h,.216,.029,0x81bacb,k.marble,[0,i*.219*s,0])
+      }
+    }
     for(const s of sides){
       box(s*1.892,1.489,.131,1.562,2.978,1.385,green,metal)
       box(s*1.92,1.451,.833,1.343,2.508,.138,steel,metal)
@@ -249,9 +352,15 @@ function coldRoom(k){
     pool(0,2.046,1.458,3.89,0x8dd8fa,2.9)
   })
   const door=k.part(()=>{
-    box(0,1.387,0,2.238,2.68,.132,ink,metal)
-    box(0,1.386,.066,2.104,2.566,.109,steel,metal)
-    box(0,1.386,.14,1.931,2.386,.09,0x627e75,metal)
+    k.cast(0,1.387,0,2.238,2.68,.132,.064,ink)
+    k.cast(0,1.386,.066,2.104,2.566,.109,.052,steel)
+    k.cast(0,1.386,.14,1.931,2.386,.09,.044,0x627e75)
+    for(const y of [.392,.468,.544])box(0,y,.193,1.465,.024,.021,brass,gold)
+    for(const s of sides)for(let i=0;i<7;i++)cyl(s*.813,.462+i*.316,.193,.018,.019,steel,metal,7,.018,front)
+    for(let i=0;i<6;i++)at(0,1.325,.196,0,()=>{
+      box(0,.163,0,.029,.347,.024,steel,metal)
+      for(const s of sides)box(s*.047,.231,0,.021,.144,.018,steel,metal,[0,0,-s*.754])
+    },0,i*PI/3)
     for(const t of sides){
       for(const y of [.42,2.389])box(t*.958,y,.162,.262,.124,.138,brass,gold)
       box(t*.872,1.383,.192,.028,2.267,.04,brass,gold)
@@ -265,11 +374,13 @@ function coldRoom(k){
     const u=s.kitchen?.open||0
     door.position.set(6.42+2.311*u*u*(3-2*u),0,-9.803)
     chill.color.setScalar(.782+.763*u)
+    hoarfrost.color.setScalar(.122+.602*u)
   }
 }
 
 export function galley(k,root){
   room(k)
+  k.bottleLabel=pantryLabels(k)
   for(const [i,[x,z]] of islandCenters.entries())k.at(x,0,z,0,()=>island(k,i))
   for(const s of sides){
     for(const z of [-6,0,6])k.at(s*13.034,0,z,-s*half,()=>pantry(k))

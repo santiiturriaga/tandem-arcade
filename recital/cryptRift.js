@@ -2,6 +2,7 @@ import * as T from 'three'
 import {PI,tau,sides,path,oval,radial,surface} from '../mystery/world/noirKit.js'
 import {cryptSites as c} from './cryptLayout.js'
 import {arch,half,flat,brass,candles,ease} from './cryptKit.js'
+import {storm,glyph} from './cryptStorm.js'
 import {remains,skull} from './cryptRelics.js'
 
 const {sin,cos,abs,min,max}=Math
@@ -54,7 +55,8 @@ function floor(k){
 
 function vortex(scene,k){
   const cap=capstone(k)
-  const clock={value:0},power={value:1}
+  const clock={value:0},power={value:1},charge={value:0}
+  const tempest=storm(scene,k,clock,power,charge)
   const funnel=new T.PlaneGeometry(1,1,192,24)
   const p=funnel.attributes.position,uv=funnel.attributes.uv
   for(let i=0;i<p.count;i++){
@@ -63,10 +65,10 @@ function vortex(scene,k){
     p.setXYZ(i,3.04*r*cos(a),-.026-4.856*(1-u)**2,2.16*r*sin(a))
   }
   const mat=new T.ShaderMaterial({
-    uniforms:{clock,power},side:T.DoubleSide,
+    uniforms:{clock,power,charge},side:T.DoubleSide,
     vertexShader:`varying vec2 st;
       void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 st;uniform float clock,power;
+    fragmentShader:`varying vec2 st;uniform float clock,power,charge;
       void main(){
         float r=st.y,a=st.x*6.283185;
         float q=a+clock*.93+4.3*log(r+.14);
@@ -79,9 +81,13 @@ function vortex(scene,k){
         float band=pow(.5+.5*sin(81.*r+3.*a+clock*3.+silk),6.);
         vec3 light=vec3(.011,.079,.25)*r+vec3(.021,.64,.81)*(glow+.17*band*r);
         float whorl=pow(.5+.5*sin(4.*a+21.*log(.11+r)+clock*3.5+wind*.42),4.);
-        light*=smoothstep(.43,.82,r);
+        light*=smoothstep(.26,.82,r);
         light+=vec3(.15,.565,.7)*whorl*smoothstep(.43,.91,r);
         light+=vec3(.41,1.,.94)*rim*(.58+.35*silk);
+        float foam=pow(.5+.5*sin(q*6.+sin(7.*q-clock*2.1)+r*46.+wind),8.);
+        light+=vec3(.31,.71,.85)*foam*smoothstep(.39,.75,r)*(.25+tear);
+        light+=vec3(.31,.05,.52)*smoothstep(.26,.48,r)*(1.-smoothstep(.41,.83,r));
+        light=mix(light,light.brg*vec3(.96,.62,1.54)+vec3(.23,.05,.42)*r,charge);
         gl_FragColor=vec4(mix(vec3(.006,.009,.016),light,power),1.);
       }`
   })
@@ -91,9 +97,9 @@ function vortex(scene,k){
   // A translucent, twisting curtain on the rim, with a torn upper edge.
   // Vary each longitude independently instead of rotating a billboard.
   const aura=new T.Mesh(new T.PlaneGeometry(1,1,100,15),new T.ShaderMaterial({
-    uniforms:{clock,power},transparent:true,blending:T.AdditiveBlending,
+    uniforms:{clock,power,charge},transparent:true,blending:T.AdditiveBlending,
     depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-    vertexShader:`varying vec2 st;uniform float clock,power;
+    vertexShader:`varying vec2 st;uniform float clock,power,charge;
       void main(){
         st=uv;
         float a=uv.x*6.283185,h=uv.y;
@@ -104,12 +110,12 @@ function vortex(scene,k){
         vec3 pos=vec3(3.*r*cos(a),-.143+h*len*power,2.14*r*sin(a));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
       }`,
-    fragmentShader:`varying vec2 st; uniform float clock,power;
+    fragmentShader:`varying vec2 st; uniform float clock,power,charge;
       void main(){
         float a=st.x*6.283185,h=st.y;
         float w=.5+.5*sin(16.*a+clock*1.75+h*6.+2.*sin(7.*a-clock-h*3.));
         float shimmer=pow(w,3.)*.35+pow(.5+.5*sin(41.*a-clock+h*7.+2.*w),4.)*.12;
-        gl_FragColor=vec4(.09,.77,1.,(.1+shimmer)*pow(1.-h,2.)*power);
+        gl_FragColor=vec4(mix(vec3(.09,.77,1.),vec3(.63,.37,1.),charge),(.1+shimmer)*pow(1.-h,2.)*power);
       }`
   }))
   aura.position.z=center;aura.frustumCulled=false;scene.add(aura)
@@ -118,11 +124,11 @@ function vortex(scene,k){
   const embers=new T.BufferGeometry()
   embers.setAttribute('position',new T.Float32BufferAttribute(v,3))
   const sparks=new T.Points(embers,new T.ShaderMaterial({
-    uniforms:{clock,power},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
-    vertexShader:`uniform float clock,power;varying float glow;
+    uniforms:{clock,power,charge},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+    vertexShader:`uniform float clock,power,charge;varying float glow;
       void main(){
         float t=fract(position.y+clock*(.17+.147*position.z));
-        float a=position.x-t*3.82;
+        float a=position.x-t*6.1-clock*.51;
         float r=.968-t*.6+position.z*.16;
         vec3 p=vec3(3.*r*cos(a),t*t*3.5*power-.08,2.12*r*sin(a));
         vec4 mv=modelViewMatrix*vec4(p,1.);
@@ -136,7 +142,7 @@ function vortex(scene,k){
   sparks.position.z=center;sparks.frustumCulled=false;scene.add(sparks)
   const shine=new T.PointLight(0x29c7ff,18,10,1.57)
   shine.position.set(0,.837,center);scene.add(shine)
-  const cracks=k.unlit(null)
+  const cracks=k.unlit(null),frost=new T.Color(0x3cdffd),violet=new T.Color(0x9f52ff),dawn=new T.Color(0xffce83)
   // Hairline light branches follow the opening. They end before the seals.
   for(let j=0;j<39;j++){
     let a=(j+k.rnd()*.56)*tau/39,r=contour(a)-.056
@@ -145,7 +151,7 @@ function vortex(scene,k){
     for(let i=0;i<n;i++){
       const dir=a+(k.rnd()-.5)*1.57,len=.09+k.rnd()*.229
       const b=x+cos(dir)*len,d=z+sin(dir)*len
-      k.rod([x,.012,z],[b,.012,d],.024*(1-i/n),0x53d6ee,cracks,4,.024*(1-(i+1)/n))
+      k.rod([x,.012,z],[b,.012,d],.024*(1-i/n),0xffffff,cracks,4,.024*(1-(i+1)/n))
       x=b;z=d
     }
     const dist=contour(a)+.034
@@ -162,26 +168,31 @@ function vortex(scene,k){
     well.position.y=-ease((progress-.55)/.4)*1.84
     clock.value=s.t*(reduced?.18:1)
     power.value=intensity
-    shine.intensity=2+intensity*(reduced?18:18+2*sin(4*s.t)+1.4*sin(7.13*s.t))
+    charge.value=ease((s.crypt.emp||0)/.62)
+    tempest(s,fast,reduced)
+    const shock=reduced?0:ease(((s.crypt.emp||0)-5.99)/.61)
+    shine.color.copy(frost).lerp(violet,charge.value).lerp(dawn,ease((progress-.54)/.46))
+    shine.intensity=1+9*(1-intensity)+intensity*(14+charge.value*19+shock*69+(reduced?0:1.68*sin(4*s.t)+1.17*sin(7.13*s.t)))
     shine.position.y=.837+1.84*(1-intensity)
-    cracks.color.setScalar(.06+.94*intensity)
+    cracks.color.copy(shine.color).multiplyScalar(.02+.83*intensity)
     sparks.visible=!fast&&intensity>.01
     aura.visible=intensity>.01
   }
 }
 
 function seal(k,site,i){
-  const {at,box,ring,plane,gold,halo,rock}=k
+  const {at,box,ring,plane,gold,halo,rock,rod}=k
   const symbol=surface(384,384,(ctx,w,h)=>{
     ctx.translate(192,192)
     radial(ctx,0,0,189,[[0,'#ffe5b760'],[.84,'#ffffff14'],[1,'#ffffff00']])
     ctx.strokeStyle='#fff';ctx.shadowColor='#fff';ctx.shadowBlur=6
-    for(const r of [125,141,171]){
-      ctx.beginPath();ctx.lineWidth=r===141?6:3;ctx.arc(0,0,r,0,tau);ctx.stroke()
+    for(const r of [112,123,175,181]){
+      ctx.beginPath();ctx.lineWidth=r===123?5:3;ctx.arc(0,0,r,0,tau);ctx.stroke()
     }
     for(let j=0;j<32;j++){
       ctx.rotate(PI/16)
-      path(ctx,[[0,149],[j%4?0:7,166],[j%4?2:-6,166]],null,'#ffffff',3)
+      glyph(ctx,j*5+i*3,0,-149,35)
+      oval(ctx,14,-149,1.45,1.45,'#fff')
     }
     const signs=[
       [[-73,-56],[0,91],[76,-56],[0,0],[-73,-56]],
@@ -199,18 +210,62 @@ function seal(k,site,i){
     const off=i===1?-1.105:-1.211
     box(0,1.363,off,1.174,2.716,.368,0x65656a,rock)
     for(const y of [.131,.41,2.573,2.728])box(0,y,off,1.337,.143,.55,0x8a8274,rock)
-    for(const s of sides)box(s*.531,1.53,off+.204,.049,1.984,.071,brass,gold)
+    for(const s of sides){
+      box(s*.531,1.53,off+.204,.049,1.984,.071,brass,gold)
+      for(const y of [.75,2.25]){
+        rod([0,y+.137,off+.216],[s*.19,y,off+.216],.012,brass,gold)
+        rod([s*.19,y,off+.216],[0,y-.137,off+.216],.012,brass,gold)
+        box(s*.294,y,off+.207,.147,.028,.029,brass,gold)
+      }
+    }
+    for(const y of [.75,2.25])k.ball(0,y,off+.235,.052,.082,.041,brass,gold)
+    ring(0,1.506,off+.221,.524,.016,brass,gold,null,tau,36,5)
     plane(0,1.506,off+.222,1.099,1.099,0xffffff,mat)
     halo(0,1.49,off+.263,2.16,2.16,0xff7d48,.19)
     k.lightAt(0,1.48,off+.54,3,0xf06131,2.7)
     for(const s of sides)candles(k,s*.857,.013,off+.143,2)
   })
-  const red=new T.Color(0xff642c),blue=new T.Color(0x80ffea)
+  const red=new T.Color(0xff7131),blue=new T.Color(0x80ffea),violet=new T.Color(0xd4acff)
   return (s,reduced)=>{
     const t=s.crypt.seals[i]||0
-    mat.color.copy(red).lerp(blue,t)
+    mat.color.copy(red).lerp(violet,ease((s.crypt.emp||0)/.56)).lerp(blue,t)
     mat.opacity=t>=1||reduced?.98:.845+.144*sin(s.t*3.15+i)
   }
+}
+
+// Recessed reliquaries in the blind arches. All the ribs, gilt tracery
+// and hanging drops stay in the existing stone and brass batches.
+function reliquary(k,x,y,z,angle,scale){
+  const {at,rod,ring,ball,halo,box,gold,basic}=k
+  at(x,y,z,angle,()=>{
+    const r=scale
+    for(const d of sides){
+      for(let i=0;i<3;i++){
+        const w=(1.29+i*.14)*r
+        const knots=[[d*w,-1.83*r,0],[d*w,.28*r,0],[d*w*.91,.81*r,0],
+          [d*w*.68,1.19*r,0],[0,(1.88+i*.14)*r,0]]
+        for(let j=0;j<4;j++)rod(knots[j],knots[j+1],(i===1?.084:.027)*r,i===1?0x857b65:brass,i===1?k.rock:gold,6)
+      }
+      for(let j=0;j<5;j++){
+        const a=PI*(.16+j*.143),b=a+.33
+        rod([d*1.21*r*sin(a),r*1.21*cos(a),.064],[d*.61*r*sin(b),r*.61*cos(b),.064],.022*r,brass,gold,4)
+      }
+      for(let i=0;i<3;i++){
+        const w=d*(.88-i*.28)*r,h=1.88-i*.21
+        rod([w,-.33*r,.055],[w,-h*r,.055],.014*r,brass,gold,4)
+        ball(w,-h*r,.055,.044*r,.138*r,.044*r,0xb27743,basic,5)
+      }
+    }
+    for(const a of [.57,.66,1.13,1.18])ring(0,0,.056,a*r,.024*r,brass,gold,null,tau,32,5)
+    for(const d of sides){
+      rod([0,.46*r,.123],[d*.25*r,0,.123],.02*r,0xaa8147,basic,4)
+      rod([0,-.46*r,.123],[d*.25*r,0,.123],.02*r,0xaa8147,basic,4)
+    }
+    box(0,-1.91*r,0,3.25*r,.161*r,.116*r,0x857e71,k.rock)
+    ball(0,0,.144,.061*r,.186*r,.068*r,0xffb278,basic,7)
+    halo(0,0,.19,1.86*r,2.42*r,0xff7d35,.38)
+    k.lightAt(0,.16,.57,r*3.43,0xf2a465,1.46)
+  })
 }
 
 export function breach(k,scene){
@@ -221,6 +276,7 @@ export function breach(k,scene){
     plane(s*10.16,3.86,390,12.18,7.84,0x807775,wall,[0,-s*half,0],3,2,32,20)
     for(const z of [387,393])at(s*9.968,0,z,-s*half,()=>{
       arch(k,2.453,3.914,.46,.403,15)
+      reliquary(k,0,4.84,.033,0,.649)
       for(let i=-2;i<=2;i++){
         box(i*.875,1.836,.106,.772,3.33,.237,0x33333a,rock)
         for(let j=0;j<4;j++){
@@ -230,6 +286,7 @@ export function breach(k,scene){
       }
       candles(k,0,.05,.671,6)
     })
+    reliquary(k,s*5.67,3.827,384.011,0,1.27)
     box(s*5.67,2.001,395.97,8.797,4.027,.304,0x736b69,wall)
     for(const z of [385.613,393.934])remains(k,s*5.376,z,.217*s,true)
     for(const x of [3.14,8.214]){

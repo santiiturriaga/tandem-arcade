@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {atelier,surface,PI,tau,noise,sides} from '../mystery/world/noirKit.js'
+import {fittings} from './amenityFittings.js'
 import {baths} from './amenityPool.js'
 import {galley} from './amenityKitchen.js'
 
@@ -56,6 +57,9 @@ function returnDoor(k){
       rod([s*.123,.884,.283],[s*.123,1.265,.283],.03,brass,gold)
       for(const h of [.884,1.265])rod([s*.123,h,.117],[s*.123,h,.282],.026,brass,gold)
     }
+    box(0,2.995,.154,1.164,.065,.22,brass,gold)
+    box(0,2.951,.216,.973,.042,.134,0xffda8e,k.basic)
+    k.halo(0,2.943,.291,2.34,.55,0xffbd61,.47)
     label(0,2.729,.109,2.67,.382,'RETURN   TO   LANDING')
     pool(0,2.511,.68,3.62,0xffcc86,2.47)
   })
@@ -113,24 +117,39 @@ export function buildAmenity(scene,level){
   }
   k.tiles=tiles(k,pool)
   k.label=labels(k)
-  k.metal=k.phong(null,42,0x9b8f78)
+  const polish=fittings(k,pool)
   const room=pool?baths(k,root):galley(k,root)
   returnDoor(k)
   const showKey=skeletonKey(k,pool)
   flush()
-  const hemi=new T.HemisphereLight(pool?0xe5f6ff:0xffefd4,pool?0x749d9b:0xae8d77,1.15)
-  const light=new T.DirectionalLight(pool?0xffedd3:0xffd09e,.87)
+  const hemi=new T.HemisphereLight(0xffffff,pool?0x749d9b:0xae8d77)
+  const light=new T.DirectionalLight(pool?0xffedd3:0xffd09e)
   light.position.set(4,8,3)
+  // Two short reaches keep the operating stations legible in the blackout.
+  const warm=new T.PointLight(0xffbc6d,0,4.6,1.6),cool=new T.PointLight(0x8bdcff,0,4.2,1.62)
+  warm.position.set(...(pool?[-8.8,2.13,-9.38]:[-5.44,2.49,-9.68]))
+  cool.position.set(...(pool?[7.15,1.92,-4.8]:[6.42,2.55,-9.29]))
+  root.add(warm,cool)
   scene.add(hemi,light)
   scene.background=new T.Color(ink)
-  scene.fog=new T.FogExp2(pool?0x244859:0x39302a,pool?.018:.021)
+  scene.fog=new T.FogExp2(ink,.018)
+  const halos=new Set()
+  root.traverse(o=>{if(o.geometry?.attributes.haloSize)halos.add(o.material)})
   return {update(s,fast,reduced){
     const time=reduced?0:s.t||0
-    const power=s.power?.96:.47
-    hemi.intensity=power*(pool?1.18:1.37)
-    light.intensity=power*(pool?.92:.77)+(reduced?0:s.bolt||0)
-    k.basic.color.setScalar(.39+.63*power)
+    const lit=s.power&&!s.dark,preview=s.tour&&lit
+    const exposure=preview?1:lit?.28:s.power?.091:.026
+    const ambient=preview?1:lit?.27:s.power?.081:.026
+    hemi.color.setHex(preview?(pool?0xe5f6ff:0xffefd4):0x94bcd8)
+    hemi.intensity=ambient*(pool?1.18:1.37)
+    light.intensity=ambient*(pool?.92:.77)+(reduced?0:s.bolt||0)
+    scene.fog.color.setHex(preview?(pool?0x244859:0x39302a):pool?0x081622:0x11121c)
+    k.basic.color.setScalar(preview?1:s.power?.32:.012)
+    for(const m of halos)m.opacity=preview?1:s.power?.71:.08
+    warm.intensity=preview?.36:pool?(s.power?1.16:.21):s.kitchen?.oven?.28:1.49
+    cool.intensity=preview?.43:pool?(s.pool?.pump?1.23:.31):s.kitchen?.oven?1.34:.45
+    polish(preview?1:s.power?.32:.095,s.power)
     showKey(s,time)
-    room(s,time,fast)
+    room(s,time,fast,exposure)
   }}
 }

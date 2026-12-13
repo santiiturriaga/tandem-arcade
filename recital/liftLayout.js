@@ -1,9 +1,9 @@
 // Network positions occupy forty-metre bands. Stair flights climb half a
 // storey in each band, meeting the return flight on a shared half landing.
 export const centerZ=floor=>floor>=5?160+40*(floor-5):240+40*(floor-2)
-export const landingSpawn=floor=>({x:0,z:centerZ(floor)+7})
+export const landingSpawn=floor=>({x:0,z:centerZ(floor)+(floor===5?16:7)})
 export const stair=(floor,dir)=>({x:dir*1.05,z:centerZ(floor)-9.6})
-export const cartTrigger=p=>p.z>=161&&p.z<163.5
+export const cartTrigger=p=>Math.abs(p.x)<=1.69&&p.z>=161&&p.z<=161.86
 export const flight={start:-6,end:-9.4,back:-11.85,rise:1.8,count:10}
 const band=z=>Math.round(z/40)
 const localZ=z=>z-40*band(z)
@@ -21,25 +21,39 @@ export function stairCrossing(p,previousX){
   return {floor,dir,x:p.x,z:centerZ(floor+dir)+localZ(p.z)}
 }
 
-// Footprints include shoulder clearance. The east wing loops round the cart.
-// A shorter dead-end exhibition corridor opens west at the far junction.
-const walls=[
-  [1.69,17,6.14,10],[1.69,17,-12,-3.52],[1.69,13.31,-1.43,4.32],
-  [-13,-1.69,-12,-3.52],[-13,-1.69,-1.43,10],
-  [-.32,.32,-9.7,-5.65]
-]
-const carts=[[],[[.73,1.83,-.98,.9]],[[-2,2.38,-1,1]]]
-// The guide must round the bottom newel when switching between local
-// stair targets. Crossing the other end of the rail changes floors.
-const boxes=carts.map(extra=>[...walls,...extra,[-.001,.001,-12,-9.65]])
+// The same corners set the walls, floor tiles, compass and shoulder clearance.
+// East takes two extra bends on its way to the return corridor. Only five has
+// the long dark approach from the stalled lift.
+export function galleryPlan(fifth){
+  const z=fifth?10:5.2
+  return {west:-16,east:24.1,inner:20.7,left:9.8,right:13.2,top:-4.2,bottom:-.8,
+    z,near:z-1.7,far:z+1.7,turn:z+2.9,end:z+6.3,rear:fifth?17.4:8.4}
+}
+function footprints(fifth){
+  const {west,east,inner,left,right,top,bottom,near,far,turn,end,rear}=galleryPlan(fifth)
+  const pad=.31,edge=2-pad
+  const walls=[
+    [west,-edge,-12,top+pad],[edge,east,-12,top+pad],
+    [west,-edge,bottom-pad,20],[-2,2,rear-.46,20],
+    [edge,inner+pad,bottom-pad,near+pad],[right-pad,inner+pad,bottom-pad,turn+pad],
+    [edge,left+pad,far-pad,20],[left,east,end-pad,20],
+    [-.32,.32,-9.7,-5.65]
+  ]
+  return {walls,min:west+pad,max:east-pad}
+}
+const normal=footprints(false),fifth=footprints(true)
+const plans=[normal,fifth,fifth]
+const carts=[[],[[.45,2,-.98,.9]],[[-2,2,-1,1.28]]]
+// Block the seam only for compass paths. Walking freely across it turns the
+// flight, but the compass must not use another floor to reach a local target.
+const boxes=plans.map(({walls},i)=>[...walls,...carts[i],[-.001,.001,-12,-9.65]])
 const mode=(z,cart)=>band(z)===4?(cart>=0?2:1):0
 export function landingWalkable(x,z,cart=-1){
-  const y=localZ(z)
-  if(z<140||z>=340||x< -11.65||x>15.65||y< -11.49||y>7.94)return false
-  // Leave a stride through the seam for the open half landing on the end floors.
+  const y=localZ(z),m=mode(z,cart),{min,max,walls}=plans[m]
+  if(z<140||z>=340||x<min||x>max||y< -11.49)return false
   if(y< -9.64&&(band(z)===5&&x>.3||band(z)===6&&x< -.3))return false
   for(const [l,r,a,b] of walls)if(x>l&&x<r&&y>a&&y<b)return false
-  for(const [l,r,a,b] of carts[mode(z,cart)])if(x>l&&x<r&&y>a&&y<b)return false
+  for(const [l,r,a,b] of carts[m])if(x>l&&x<r&&y>a&&y<b)return false
   return true
 }
 
@@ -57,13 +71,15 @@ function clear(solids,p,q){
 const graphs=[]
 function graph(m){
   const points=[]
+  const {left,right,inner,near,far,turn,bottom}=galleryPlan(m!==0)
   for(const s of [-1,1]){
     points.push({x:s*.7,z:-5.09},{x:s*1.19,z:-2.52},{x:s*1.19,z:-1.92},
       {x:s*.73,z:-10.24})
-    if(m===1)points.push({x:.31,z:s*1.4})
+    if(m===1)points.push({x:.06,z:s*1.4})
   }
-  for(const x of [1.16,2.88,12.77,13.91,14.69])
-    for(const z of [4.94,5.55,-2.06,-2.93])points.push({x,z})
+  // Offset the inside corners enough for long strides and quantised yaw.
+  for(const [x,z] of [[1.19,near+.88],[left+.91,far-.91],[right-.91,turn+.91],
+    [inner+.91,turn+.91],[inner+.91,bottom-.91],[1.19,bottom-.91]])points.push({x,z})
   const costs=points.map(p=>points.map(q=>clear(boxes[m],p,q)?distance(p,q):Infinity))
   for(const [i,row] of costs.entries())for(const path of costs)
     for(let j=0;j<path.length;j++)path[j]=Math.min(path[j],path[i]+row[j])

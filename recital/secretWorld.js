@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {binding} from './ledgerArt.js'
 import {atelier,noise,oval,path,PI,radial,sides,surface} from '../mystery/world/noirKit.js'
 import {secrets,facingSecret} from './secrets.js'
 
@@ -92,7 +93,13 @@ function office(k){
   box(0,.399,.06,.056,.086,.007,0xe8c593)
   box(0,.367,.062,.036,.036,.009,red,k.matte,[0,0,PI*.25])
   const loose=joint(-.52,1.216,.02)
-  row(-.365,8,1.216,-.033,.044)
+  const volumes=['#511722','#143533','#19283b'].map((paint,i)=>{
+    const x=(i-1)*.264+.03
+    box(0,.205,-.051,.24,.412,.121,[red,teal,ink][i],wood)
+    plane(0,.205,.012,.236,.409,0xffffff,binding(k,i,paint))
+    for(const y of [.022,.389])box(0,y,.012,.239,.006,.009,brass,gold)
+    return joint(x,1.216,-.017)
+  })
   box(.03,1.451,-.109,.9,.468,.011,rose,wood)
   const panel=joint()
 
@@ -129,7 +136,12 @@ function office(k){
   })
   k.shade(0,-.048,5.11,1.384,.023)
   joint()
-  return {pin:[-.52,1.61,.137],move(t){
+  return {pin:[-.52,1.61,.137],move(t,s){
+    volumes.forEach((part,i)=>{
+      const selected=s.view==='ledger'&&s.book.pick===i
+      part.position.z=-.017+(selected?.131:0)-.118*ease((t-.11)/.22)
+      part.position.y=1.216-.531*ease((t-.32)/.68)
+    })
     loose.rotation.x=.11+.22*ease(t*3.8)
     panel.position.z=-.103*ease((t-.11)/.22)
     panel.position.y=-.531*ease((t-.32)/.68)
@@ -246,9 +258,9 @@ export function makeSecrets(scene,level){
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   return (s,view)=>{
     const t=s.secrets?.[i]||0
-    move(t)
+    move(t,s)
     glint.visible=false
-    if(t||s.view!=='walk')return
+    if(t||s.view!=='walk'||!s.kit||i===0)return
     const p=s.p[view.me]
     if(!p||p.hidden||!facingSecret(p,q,6,.6))return
     const focus=p.focus&&facingSecret(p,q,6,.89)

@@ -5,8 +5,8 @@ import {floorAt} from '../recital/routes.js'
 import {centerZ} from '../recital/liftLayout.js'
 
 const visit=id=>arrive(stops.find(stop=>stop.id===id))
-test('The Hotel tour has twelve safe starts and movement cannot advance the investigation',()=>{
-  assert.equal(new Set(stops.map(q=>q.id)).size,12)
+test('The Hotel tour has fourteen safe starts and movement cannot advance the investigation',()=>{
+  assert.equal(new Set(stops.map(q=>q.id)).size,14)
   for(const stop of stops){
     const s=arrive(stop)
     assert.equal(s.p.length,1)

@@ -167,7 +167,9 @@ export function ossuary(k){
   cameraRelic(k)
   k.lightAt(8,1.512,398.08,2.34,0x93faff,2.4)
   const camera=k.flush('Spirit projector',8,1.132,397.19)
-  walls(k)
+  // Cold recesses between the pools of candlelight leave room for the
+  // moving torch, while the relics and switches keep their full glow.
+  walls({...k,lightAt:(x,y,z,r,color,power)=>k.lightAt(x,y,z,r*.74,color,power*.45)})
   for(const [site,H,col] of [[sites.stone,.903,0xffa65b],[sites.projector,1.132,0x59eedf]]){
     const {x,z}=site
     k.at(x,0,z,0,()=>{

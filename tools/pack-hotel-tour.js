@@ -12,6 +12,7 @@ const result=await build({root,configFile:false,publicDir:false,logLevel:'error'
   // Retain the receptionist model and deterministic scene variations, but
   // leave the entire case script out of the downloadable HTML.
   plugins:[{name:'quiet-walk',enforce:'pre',load(id){
+    if(id.endsWith('/recital/hud.js'))return 'export const draw=()=>{},drawWalk=()=>{},overlay=()=>{}'
     if(!id.endsWith('/recital/files.js'))return
     return `export const cast=[{actor:${cast[0].actor}}],files=Array(${cases.length})
       export const conversation=()=>({lines:[]}),lineSpeaker=()=>({}),outcome=()=>({}),notebook=()=>[]`

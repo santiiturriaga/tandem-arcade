@@ -3,6 +3,7 @@ import {inventory,drawKeys} from './inventory.js'
 import {accessPoints,stairLabel} from './routes.js'
 import {cinema} from './cinema.js'
 import {drawCorridor} from './corridor.js'
+import {catSigns} from './nightWatch.js'
 import {notebook} from './files.js'
 import {secrets,nearestSecret} from './secrets.js'
 import {timeName,lifts,anomalies,level,levelNames,fixes} from './hotel.js'
@@ -185,6 +186,8 @@ function compass(c,x,y,angle){
 function destination(s,q){
   if(q.stairs)return q.index===43?'Try the door to seven':stairLabel(q)
   if(q.lift)return q.index===21?'Return to the landing':'Elevator'
+  if(q.index===4&&s.stage===21)return 'Front desk'
+  if(q.index===68)return 'Hotel office'
   if(q.index===4&&(s.stage===0||s.stage===15))return 'Alma Reed'
   if(q.index===28&&s.stage===14)return 'Ringing telephone'
   if(q.index===33)return 'Generator starter'
@@ -200,8 +203,8 @@ function map(c,s,view,i,w){
   const via=target&&!arrived?waypoint(p,target.approach||target,s):null
   const angle=via&&dist(p,via)>.03?Math.atan2(via.x-p.x,p.z-via.z):null
   const landing=f>=4&&f<=8
-  const scale=f<0?30:f===0?11.95:landing?13.6:f===2||f===3?15:f>=9?8:14.5
-  const ox=f===0?-4:landing?2:0,oz=f<0?-41.6:f*40-(landing?1.77:0)
+  const scale=f<0?30:f===0?11.95:landing?9.2:f===2||f===3?15:f>=9?8:14.5
+  const ox=f===0?-4:landing?4:0,oz=f<0?-41.6:f*40+(landing?2.75:0)
   const X=a=>x+275+(a-ox)*scale,Z=b=>y+146+(b-oz)*scale
   const floor=levelNames[f]||'Street',room=rooms[roomAt(p)]
   rect(c,0,0,w,720,'#07151afa')
@@ -223,8 +226,9 @@ function map(c,s,view,i,w){
     for(const q of stations.slice(f===2?24:26,f===2?26:28))name(labels[q.index],q.x,q.z-2,targets.includes(q))
     if(f===2&&s.stage===13)name('Starter',2.86,74,true)
   }else if(f>=4&&f<=8){
-    name('Gallery',9,oz+3)
-    line(c,X(5),Z(oz+3),X(3.6),Z(oz+3),'#bdcbb788')
+    const wing=f*40+(f===4?10:5.2)
+    name('Gallery',7.7,wing)
+    line(c,X(4.1),Z(wing),X(2.6),Z(wing),'#bdcbb788')
     if(f===4&&s.cart>=0){
       rect(c,X(-1.69),Z(159),scale*4.07,scale*2,'#7c4432')
       text(c,'Cart',X(.2),Z(160),13,ivory,'center')
@@ -239,6 +243,7 @@ function map(c,s,view,i,w){
     text(c,q.dir>0?'UP':'DN',xx,yy,14,targets.includes(q)?amber:ivory,'center',mono)
   }
   for(const q of targets){
+    if(q.index===68)continue
     const a=X(q.x),b=Z(q.z)
     c.save();c.translate(a,b);c.rotate(Math.PI/4)
     rect(c,-6,-6,12,12,amber)
@@ -266,12 +271,14 @@ function map(c,s,view,i,w){
   needle(c,X(p.x),Z(p.z),p.yaw,17,colors[i])
   compass(c,x+46,481,angle==null?null:angle-p.yaw)
   cap(c,arrived?'Within reach':angle==null?'Here':'Next turn',x+111,457,amber,13)
-  let next=target?destination(s,target):'Wait for your party'
+  let next=target?destination(s,target):s.stage===20&&s.crypt.emp>0?'EMP active':'Wait for your party'
   if(target&&s.stage===1&&!target.stairs&&!target.lift)next+='   ·   '+rooms[target.room]
   if(s.stage===6)next+='   ·   '+s.fixed.length+' / '+s.check.length+' secured'
   c.font='400 25px '+serif
   title(c,next,x+111,491,Math.min(25,25*357/Math.max(1,c.measureText(next).width)))
   const found=secrets.filter((_,j)=>s.secrets[j]),notes=s.kit&&![8,11,12,13,14].includes(s.stage)?notebook(s):[]
+  if(s.stage===21&&s.cat.awake)notes.unshift('A brass tag hangs from the counter where the cat sleeps.')
+  if(s.book?.read)notes.unshift('The old night ledger mentions volume VII in the basement.')
   if(s.trust>=0)notes.push('Spare key   ·   '+(s.trust?'Victor Crane':'Irene March'))
   if(wide){
     line(c,640,33,640,626,'#a68c5a88')
@@ -317,7 +324,17 @@ function action(s,i,site,key){
     if(k===43&&s.stage!==11)return 'The way up is blocked'
     return key+'   '+assignment(s,site,i)
   }
-  if(k>=64&&k<=67)return 'Hold '+key+'   '+site.label
+  if(k===69){
+    if(s.crypt.emp>0)return s.solo?'Move to the patch':s.crypt.operator===i?'Field active   ·   Your partner can patch':'Patch the breach'
+    return 'Hold '+key+'   Charge the EMP'
+  }
+  if(k===67){
+    if(s.crypt.closed>=1)return ''
+    if(!s.crypt.emp)return s.solo?'Power the EMP first':'Waiting for the EMP'
+    if(!s.solo&&s.crypt.operator===i)return 'A partner must fit the patch'
+    return 'Hold '+key+'   Patch the breach'
+  }
+  if(k>=64&&k<=66)return 'Hold '+key+'   '+site.label
   if(site.lift){
     if(site.index!==21&&s.stage!==10&&!targetList(s,i).includes(site.index))return ''
     if(s.stage===10&&!s.solo){
@@ -343,10 +360,10 @@ function action(s,i,site,key){
     if(count<per(s))return 'Gather here   ·   '+count+' / '+per(s)
   }
   if([0,10].includes(s.stage)&&k!==4)return ''
+  if(s.stage===21&&k!==4&&k!==68)return ''
   if(s.stage===10&&k===4)return ''
   if(!s.solo&&s.stage===14&&k===28&&!s.p.every(q=>gathered(q,site)))return 'Meet at the telephone'
   if(s.stage===19&&k===61&&!s.crypt.stone)return 'A loose stone could hold the plate down'
-  if(s.stage===20&&k===67)return 'Hold '+key+'   Close the breach'
   const task=site.label||assignment(s,site,i)
   return task?key+'   '+task:''
 }
@@ -357,7 +374,7 @@ export function drawWalk(c,s,view,i,w){
   if(p.arrival>0)return arrival(c,p,w)
   if(p.map)return map(c,s,view,i,w)
   if(p.hidden)shutters(c,w)
-  const site=nearby(p,s),find=s.entered&&!site?nearestSecret(s,p):-1
+  const site=nearby(p,s),find=s.entered&&s.kit&&!site?nearestSecret(s,p):-1
   const item=!site?fittingAt(p,s):null
   const starter=s.stage===13&&site?.index===33
   let prompt=''
@@ -366,6 +383,7 @@ export function drawWalk(c,s,view,i,w){
   else if(p.notice>0)prompt=secrets[p.secret].name+'   ·   Added to notes'
   else if(p.hintTime>0)prompt=p.hint
   else if(starter)prompt=action(s,i,site,key)
+  else if(s.stage===20&&site?.index>=67)prompt=action(s,i,site,key)
   else if(s.messageTime>0)prompt=s.message
   else if(site)prompt=action(s,i,site,key)
   else if(item)prompt=key+'   '+item.label
@@ -380,6 +398,7 @@ export function drawWalk(c,s,view,i,w){
     tag(c,prompt,mid,609,ivory,Math.min(size,size*(w-52)/Math.max(1,c.measureText(prompt).width)))
     c.restore()
   }
+  if(s.stage===20&&site?.index===69&&s.crypt.emp<=0)gauge(c,s.crypt.charge,mid-103,634,206,'#b9a4fc')
   if(s.stage===20&&site?.index>=64&&site.index<=67){
     const fill=site.index===67?s.crypt.closed:s.crypt.seals[site.index-64]
     gauge(c,fill,mid-103,634,206,amber)
@@ -387,14 +406,55 @@ export function drawWalk(c,s,view,i,w){
   if(starter&&s.starter>0)gauge(c,s.starter,mid-103,634,206,amber)
   if(s.stage===3&&p.hold)gauge(c,s.copy,mid-103,634,206)
   if(s.stage===20&&s.crypt.closed<1){
+    if(s.crypt.emp>0){
+      const seconds=s.crypt.emp
+      gauge(c,seconds/(s.solo?6.6:4.75),mid-103,539,206,'#d8b0ff')
+      tag(c,'EMP  ·  '+seconds.toFixed(1)+' s',mid,512,'#edd9ff',16)
+    }
     for(let j=0;j<3;j++)circle(c,mid-18+18*j,577,4,s.crypt.seals[j]>=1?amber:'#1e2935',amber,1)
     if(p.slot===3&&!site)circle(c,mid,360,4,'#10202288','#91e9dccb',1.4)
   }
   if(!p.hidden&&!p.focus&&p.inventory>0)inventory(c,s,p,mid)
 }
+function ledgerView(c,s,view){
+  c.save()
+  margins(c)
+  const go=view.local?'Space or Enter':'Space'
+  if(s.view==='tag'){
+    cap(c,'The front desk',54,49)
+    if(s.clock>.66)tag(c,go+'   Step back',1080,655)
+  }else if(!s.book.read){
+    cap(c,'Night staff    /    Hotel office',54,49)
+    const choice=catSigns[s.book.pick]
+    tag(c,s.book.wrong?'A list of wages. Nothing about the basement.':'The '+choice+' register',640,591,s.book.wrong?'#ffd2b0':ivory,21)
+    tag(c,(view.local?'A / D or ← / →':'A / D')+'   Choose      '+go+'   Read      '+(view.local?'Shift or /':'Shift')+'   Step back',640,654,amber,20)
+  }else{
+    rect(c,0,0,1280,720,'#11080573')
+    c.translate(640,351)
+    c.rotate(-.021)
+    c.shadowColor='#0b0505';c.shadowBlur=42
+    rect(c,-370,-263,740,526,'#56231e',7)
+    c.shadowBlur=0
+    const paper=c.createLinearGradient(-348,0,348,0)
+    for(const [t,col] of [[0,'#95704a'],[.05,'#e3bd84'],[.27,'#f1dbac'],[.89,'#f7e6c7'],[1,'#c39767']])paper.addColorStop(t,col)
+    rect(c,-350,-245,700,490,paper,3)
+    for(let j=0;j<9;j++)line(c,-313,-96+j*40,316,-96+j*40,'#4b5d6240')
+    line(c,-273,-226,-273,225,'#98393260')
+    cap(c,'Hotel Meridian     /     Night register',-245,-192,'#632e1b',16)
+    title(c,'October 7, 1925',-244,-149,25,'#402b1e')
+    const lines=['I found the cat behind the shelves in the','basement. She was batting at volume VII.','I pulled on it and the whole wall moved.','','Something followed me up. She opened her','green eyes and it went right back down.']
+    c.font='italic 26px Georgia';c.fillStyle='#263141';c.textBaseline='middle';c.textAlign='left'
+    lines.forEach((t,i)=>c.fillText(t,-246,-72+i*40,547))
+    c.font='italic 31px Georgia';c.fillText('Alma Reed',119,191)
+    c.rotate(.021);c.translate(-640,-351)
+    tag(c,go+'   Put the ledger away',640,656,amber,19)
+  }
+  c.restore()
+}
 export function overlay(c,s,view){
   if(s.view==='walk'){if(view.local)line(c,640,0,640,720,shade,4);return}
-  if(s.view==='corridor')drawCorridor(c,s,view)
+  if(s.view==='tag'||s.view==='ledger')ledgerView(c,s,view)
+  else if(s.view==='corridor')drawCorridor(c,s,view)
   else if(s.view==='piano')piano(c,s,view)
   else cinema(c,s,view)
 }

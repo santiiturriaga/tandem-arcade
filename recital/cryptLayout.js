@@ -4,7 +4,7 @@ export const cryptSites={
   basementStart:point(0,365),shelf:site(0,354.5,0,355.7),passage:point(0,348.6),
   start:point(0,414),stone:site(-8.98,410,-8,410),plate:point(0,405.62),
   projector:site(8,397.19,8,398.35),gate:site(0,396,0,397.32),
-  arena:point(0,394),rift:site(0,389.6,0,392.7),
+  arena:point(0,394),emp:site(3.52,393.15,3.35,394.08),rift:site(0,389.6,0,392.7),
   runes:[point(-6.6,390),point(0,385.58),point(6.6,390)]
 }
 export const cryptHeight=(x,z)=>z>340&&z<354?Math.max(-2.52,Math.min(0,(z-353.5)*.56)):0
@@ -37,7 +37,7 @@ for(let j=0;j<5;j++)for(let i=0;i<7;i++){
   wall(x+2,z,true,links[j][0][i]==='1')
   wall(x,z-2,false,links[j][1][i]==='1')
 }
-const pedestals=[[-8.98,410,.59,.59],[8,397.19,.61,.61],
+const pedestals=[[cryptSites.emp.x,cryptSites.emp.z,.47,.47],[-8.98,410,.59,.59],[8,397.19,.61,.61],
   [-7.811,390,.554,.92],[7.811,390,.554,.92],[0,384.49,.94,.52]]
 maze.push(...pedestals)
 // Back of the nave is masked by cryptWalls. Block the shoulders of

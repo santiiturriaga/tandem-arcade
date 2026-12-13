@@ -2,6 +2,7 @@ import * as T from 'three'
 import {PI,surface,sides,noise,oval,path} from '../mystery/world/noirKit.js'
 import {investigators} from './curbCast.js'
 import {chauffeur,checkMirror} from './curbDriver.js'
+import {hotelButler} from './curbButler.js'
 
 const ink=0x12131a,canary=0xffab12,chrome=0xc0cbce,hide=0x542929
 const half=PI/2
@@ -219,6 +220,7 @@ export function yellowCab(k,cab,flush,scene,count,figure,roll){
   // Reuse the coachwork, textures and glass, but give every car its own
   // hinges, axle rotations, mirror glance, braking point and passenger list.
   const stops=[-.565,4.73,-7.48,10.12],delays=[0,.13,-1.29,.28]
+  const greet=hotelButler(scene,hinge,stops[0],count===1)
   const fleet=[]
   const shadow=new T.Group()
   if(count>2){
@@ -250,6 +252,7 @@ export function yellowCab(k,cab,flush,scene,count,figure,roll){
       const shut=Math.max(0,Math.min(1,(t-15.5)/.85))
       const open=ease((t-8.65)/.95)-shut*shut*(1.62-.62*shut)
       door.rotation.y=-1.426*open
+      if(!i)greet(t,cinematic,reduced)
       passengers(t,cinematic)
     })
   }

@@ -33,20 +33,25 @@ function follow(stops,startX,startD,stop,delay,seat,solo){
 // The cast's single draw per suit uses local matrices for the trunk, pairs
 // of arm segments, then hip/knee/shoe chains. Keep the original face rig
 // for eye movement, and give the clothing a separate set of stunt poses.
-function passenger(seat,parent,figure,solo,stop,delay){
-  const extra=seat>=2,woman=seat%2===0,closing=solo||!woman
-  const actor=extra?figure(seat,coats[seat-2],trims[seat-2],false,true):createActor(8+seat,true)
+export function streetRig(actor){
   const root=actor.root,rig=root.children[0]
-  root.name='Investigator '+(seat+1)
   const trunk=rig.children.find(o=>o.isGroup),head=trunk.children[0]
   const shadow=rig.children.find(o=>o.isMesh&&!o.material.userData.woven)
-  const cloth=rig.children.find(o=>o.material?.userData.woven).material
+  const suit=rig.children.find(o=>o.material?.userData.woven)
   const frames=Array.from({length:11},()=>new T.Matrix4())
-  const prepare=cloth.onBeforeCompile
-  cloth.onBeforeCompile=shader=>{
+  const prepare=suit.material.onBeforeCompile
+  suit.material.onBeforeCompile=shader=>{
     prepare(shader)
     shader.uniforms.frames.value=frames
   }
+  return {root,rig,trunk,head,shadow,suit,frames}
+}
+
+function passenger(seat,parent,figure,solo,stop,delay){
+  const extra=seat>=2,woman=seat%2===0,closing=solo||!woman
+  const actor=extra?figure(seat,coats[seat-2],trims[seat-2],false,true):createActor(8+seat,true)
+  const {root,rig,trunk,head,shadow,frames}=streetRig(actor)
+  root.name='Investigator '+(seat+1)
   const footprints=[-1,1].map(()=>{
     const shoe=new T.Mesh(new T.PlaneGeometry(.272,.38),shadow.material.clone())
     shoe.rotation.x=-PI/2;shoe.renderOrder=1
@@ -190,7 +195,7 @@ function passenger(seat,parent,figure,solo,stop,delay){
       joint(a,0,s*(woman?169:204),1377,-7,-.50*(1-rise)+s*.36*step+.08*rise,0,s*(.098+.078*lean))
       joint(a+1,a,s*15,-299,0,-.26-.69*(1-rise)-.14*max(0,-s*step),0,-s*.051)
       let amount=0
-      if(woman&&j===0)amount=ease(t,8.25,8.66)*(1-ease(t,9.39,10.09))
+      if(extra&&woman&&j===0)amount=ease(t,8.25,8.66)*(1-ease(t,9.39,10.09))
       if(closing&&j===1)amount=ease(t,14.94,15.48)*(1-ease(t,15.88,16.33))
       if(amount>0||s===side&&hands>0){
         // Blend from the animated wrist to the brass rail. The hand lets
@@ -239,7 +244,7 @@ export function investigators(scene,cab,hinge,figure,i,count,stop,delay){
       pair.position.set(stop,-.125,-35.63)
       pair.rotation.set(0,0,0)
     }
-    // A lone passenger takes the closing handoff as well as opening the door.
+    // The last passenger shuts the door, including a solo traveller.
     first(t,solo&&t>=12?handle(-1.133,1.304,-.028):handle(-.776,.837,.108))
     if(last)last(t,handle(-1.133,1.304,-.028))
   }

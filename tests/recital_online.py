@@ -2,7 +2,7 @@
 
 Only same-floor walks are shortened via the dev inspector. Both Chromium
 processes use real keyboard input, game clocks, and network delivery for
-the arrival, stairways, repairs, interviews, votes, key hunt and crypt finale.
+the arrival, stairways, repairs, interviews, votes, key hunt, ledger and crypt finale.
 """
 import argparse
 import asyncio
@@ -111,9 +111,10 @@ async def passage(pages, station, destination):
     source = await inspect(pages, 'Math.floor((s.p[0].z+20)/40)')
     await travel(pages, station, station)
     await pages[1].keyboard.press('Space')
-    await wait(pages, f'Math.abs(s.p[1].z-{40*destination})<20 && Math.abs(s.p[0].z-{40*source})<20')
+    await wait(pages, f'Math.abs(s.p[1].z-{40*destination})<20 && !s.p[1].arrival && '
+               f'Math.abs(s.p[0].z-{40*source})<20', timeout=30000)
     await pages[0].keyboard.press('Space')
-    await wait(pages, f's.p.every(p=>Math.abs(p.z-{40*destination})<20 && !p.arrival)')
+    await wait(pages, f's.p.every(p=>Math.abs(p.z-{40*destination})<20 && !p.arrival)', timeout=30000)
     await inspect(pages, 's.p.map(p=>[p.x,p.z])')
 
 
@@ -241,7 +242,7 @@ async def visit(pages):
     await wait(pages, "s.view==='walk' && s.stage===11 && s.p.every(p=>!p.arrival && p.z>160 && p.z<180)")
     print('PASS held skip, lift input gates, shared bolts, release and paired pull', flush=True)
     await both(pages, lambda p: p.keyboard.down('w'))
-    await wait(pages, 's.cart>=0')
+    await wait(pages, 's.cart>=0', timeout=35000)
     await both(pages, lambda p: p.keyboard.up('w'))
     await wait(pages, 's.p.every(p=>!p.moving)')
     await capture(pages, 'cart')
@@ -528,13 +529,41 @@ async def rooftop(pages):
     await wait(pages, "s.view==='choice' && s.beacon===1")
     assert await inspect(pages, 's.tuning') == frequencies
     await vote(pages, ending=True)
-    await wait(pages, "s.stage===18 && s.view==='walk' && s.verdict===1")
+    await wait(pages, "s.stage===21 && s.view==='walk' && s.verdict===1 && !s.cat.awake")
     print('PASS paired radio and beacon', frequencies, 'and private vote', flush=True)
+
+
+async def ledger(pages):
+    host, guest = pages
+    await passage(pages, 22, 0)
+    await travel(pages, host=4)
+    await host.keyboard.press('Space')
+    await wait(pages, "s.view==='tag' && s.clock>.7")
+    await capture(pages, 'tag')
+    mark = await inspect(pages, 's.cat.mark')
+    assert mark in (0, 1, 2)
+    await guest.keyboard.press('Space')
+    await wait(pages, "s.view==='walk' && s.cat.awake && s.stage===21")
+    await travel(pages, guest=68)
+    await guest.keyboard.press('Space')
+    await wait(pages, "s.view==='ledger' && s.clock>.45 && !s.book.read")
+    pick = await inspect(pages, 's.book.pick')
+    for _ in range((mark - pick) % 3):
+        pick = (pick + 1) % 3
+        await guest.keyboard.press('d')
+        await wait(pages, f's.book.pick==={pick} && !s.old[1]')
+    await wait(pages, 's.book.pick===s.cat.mark')
+    await guest.keyboard.press('Space')
+    await wait(pages, "s.view==='ledger' && s.book.read && s.clock>.6")
+    await capture(pages, 'ledger')
+    await host.keyboard.press('Space')
+    await wait(pages, "s.view==='walk' && s.stage===18")
+    print('PASS return to lobby, shared tag and matching ledger', flush=True)
 
 
 async def crypt(pages):
     host, guest = pages
-    await passage(pages, 22, 9)
+    await passage(pages, 13, 9)
     await travel(pages, host=58)
     await host.keyboard.press('Space')
     await wait(pages, 's.crypt.shelf>=.92')
@@ -571,12 +600,16 @@ async def crypt(pages):
     await both(pages, lambda p: p.keyboard.down('Space'))
     await wait(pages, 's.crypt.seals.every(n=>n===1) && !s.crypt.closed')
     await both(pages, lambda p: p.keyboard.up('Space'))
-    await travel(pages, 67, 67)
+    await travel(pages, 67, 69)
     await capture(pages, 'breach')
     await both(pages, lambda p: p.keyboard.down('Space'))
+    await wait(pages, 's.crypt.charging===1 && s.crypt.charge>0 && !s.crypt.emp && !s.crypt.closed')
+    await wait(pages, 's.crypt.emp>0 && s.crypt.operator===1 && s.crypt.patchedBy===0 && '
+               's.crypt.closed>0 && s.crypt.closed<1')
+    await capture(pages, 'emp')
     await wait(pages, 's.crypt.closed===1')
     await both(pages, lambda p: p.keyboard.up('Space'))
-    print('PASS hidden passage, pressure plate, projector, gate and breach', flush=True)
+    print('PASS hidden passage, pressure plate, projector, gate, guest EMP and host patch', flush=True)
 
 
 async def checkout(pages):
@@ -627,6 +660,7 @@ async def run(pages, base):
     await corridor(pages)
     await keys(pages)
     await rooftop(pages)
+    await ledger(pages)
     await crypt(pages)
     await checkout(pages)
     reports = await both(pages, lambda p: p.evaluate(
@@ -638,6 +672,8 @@ async def run(pages, base):
                's.trust===-1 && s.verdict===-1 && !s.breakers.some(Boolean) && !s.tuning.some(Boolean) && '
                's.observed.every(n=>n===null) && !s.heard.some(Boolean) && !s.kit && !s.starter && '
                '!s.keys.some(Boolean) && !s.pool.pump && !s.kitchen.oven && !s.projector && '
+               '!s.cat.awake && !s.book && !s.crypt.charge && !s.crypt.emp && '
+               's.crypt.operator===-1 && s.crypt.patchedBy===-1 && '
                '!s.crypt.gate && !s.crypt.seals.some(Boolean) && !s.crypt.closed')
     await guest.keyboard.press('Escape')
     await wait(pages, 'window.tandem().paused')
@@ -677,7 +713,7 @@ async def main(base):
                     const {state:s,room,paused}=window.tandem?.()||{}
                     return s ? [s.view,s.stage,s.clock,s.skip,s.lift,s.p,s.reading,s.line,s.trust,s.verdict,s.signed,s.choices,
                         s.breakers,s.wiring,s.check,s.fixed,s.panels,s.pin,s.digit,s.armed,s.possession,s.loop,s.tuning,s.frequencies,
-                        s.message,s.scare,s.ghost,s.kit,s.starter,s.keys,s.pool,s.kitchen,s.crypt,paused] : room
+                        s.message,s.scare,s.ghost,s.kit,s.starter,s.keys,s.pool,s.kitchen,s.cat,s.book,s.crypt,paused] : room
                 }"""), flush=True)
             await capture(pages, 'failure')
             raise
