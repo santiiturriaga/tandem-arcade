@@ -58,4 +58,8 @@ DriveSim has its own build. Place Tandem inside the simulator checkout and insta
 
 Joyshift and Neoncade are retired from the library. The Joyshift snapshot remains available to the local sync tool.
 
-Crown of Crestwood (`greymere`) and Alpine Descent (`alpine`) load their deployed sites on launch. Publishing an upstream change updates what players load without a snapshot refresh. The URLs and frame behavior live in `lib/embedded.js`. Check `lib/crownBridge.js` and `lib/alpineBridge.js` when the corresponding online game changes its messaging. Keep names, controls and player limits in `lib/ports.js` and refresh gallery captures separately.
+Crown of Crestwood (`greymere`) ships as a compiled browser export in both `public/ports/greymere/` and `docs/ports/greymere/`. The game publisher updates those paths together. Pull the latest Tandem main before building. Never copy the private game checkout, source archives or player data into this repository.
+
+Every launch fetches a fresh HTML loader, which requests the content-addressed WebAssembly file and checks its SHA-256 integrity. The launcher waits for the game's menu-ready signal before opening the host lobby or joining a guest. Ongoing games keep their current version. Test with `python tests/ports_online.py --games greymere` and `python tests/crown_bridge.py`.
+
+Alpine Descent (`alpine`) loads its deployed site on launch. The URLs and frame behavior live in `lib/embedded.js`. Check `lib/crownBridge.js` and `lib/alpineBridge.js` when the corresponding online game changes its messaging. Keep names, controls and player limits in `lib/ports.js` and refresh gallery captures separately.

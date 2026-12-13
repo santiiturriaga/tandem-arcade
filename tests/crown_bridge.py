@@ -30,7 +30,7 @@ function launch(me,code){
   frame.width=710
   frame.height=610
   frame.sandbox='allow-scripts allow-same-origin allow-pointer-lock allow-downloads'
-  frame.src='/crown-of-greymere/'+(code?'#join='+code:'')
+  frame.src='/tandem-arcade/ports/greymere/index.html?launch='+crypto.randomUUID()+(code?'#join='+code:'')
   frame.onload=()=>{
     const w=frame.contentWindow
     const event=w.twEvent
@@ -50,13 +50,13 @@ function launch(me,code){
     bridges[me]=installCrown(frame,{me,size:2,send,signal:lifetime.signal,seed:123})
     if(!bridges[me])throw Error('Crown transport unavailable')
     const wait=setInterval(()=>{
-      if(!w.wasm_exports||!w.document.getElementById('status').hidden)return
+      if(!w.crestwoodReady)return
       clearInterval(wait)
       setTimeout(()=>{
         active[me]=true
         if(me)tap(1,'Enter','Enter')
         else tap(0,'m','KeyM')
-      },950)
+      },180)
     },100)
   }
   document.body.append(frame)
