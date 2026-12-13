@@ -1,6 +1,6 @@
 {
-  "version": "1.8.0",
-  "wasm": "game-887260d3f3518f2ac475.wasm",
-  "sha256": "887260d3f3518f2ac4759ff7f1e373e6e75a4c5815953b86241378bda988c11f",
-  "html": "8782cda8b18d7313932b0f6bdf6ca6f68ddf70b29990853419dc6490fb95120b"
+  "version": "1.9.0",
+  "wasm": "game-f854cce989fb545ac098.wasm",
+  "sha256": "f854cce989fb545ac098d05234232cbbc0a22f39e7f27b0f51b36a0ef84cb7c0",
+  "html": "0a440607bd2a7426bf5237086e694ec3438435d4c8d1aec1ecf5b8f8ccf454bd"
 }
