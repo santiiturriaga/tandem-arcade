@@ -64,7 +64,7 @@ def capture(browser):
         frame(index, f'Object.assign(s.p[0],{{x:{x},z:{z},arrival:0}});s.t=10.5;s.bolt=0;')
 
     frame(1, 's.clock=6.14')
-    frame(2, 's.clock=14')
+    frame(2, 's.clock=12.06')
     frame(3, 's.clock=20')
     p.keyboard.down('Space')
     p.clock.run_for(1800)
@@ -72,7 +72,7 @@ def capture(browser):
     p.clock.run_for(32)
     assert p.evaluate("window.tandem().state.view==='walk'")
     walk(0, -.12, 8.85, .013, .091)  # lobby
-    walk(4, 0, 5, 0, .1)  # reception
+    walk(4, -.48, 4.18, -.19, -.235)  # reception
     walk(5, -1.9, -3.4, .43, .035)  # piano
     walk(6, -13.2, 5, -1.57, .03)  # dining room
     p.close()

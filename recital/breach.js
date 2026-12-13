@@ -4,7 +4,7 @@ import {radial,surface} from '../mystery/world/noirKit.js'
 import {maxBones,sculpt} from './breachCast.js'
 
 const {sin,cos,PI}=Math
-const colors=[0x97e7ff,0xffb376,0xff9476]
+const colors=[0x97e7ff,0xff9148,0xff6478],staticTint=new T.Color(0xae72ff)
 const heights=[2.64,.88,2.16]
 const radius=[.44,.94,.48]
 
@@ -13,7 +13,7 @@ function spectral(frames){
     vertexColors:true,side:T.DoubleSide,
     uniforms:{
       frames:{value:frames},edgeTint:{value:new T.Color()},shock:{value:0},
-      existence:{value:1},clock:{value:0},exposure:{value:0}
+      existence:{value:1},clock:{value:0},exposure:{value:0},charge:{value:0}
     },
     vertexShader:`
       attribute float boneId;
@@ -31,7 +31,7 @@ function spectral(frames){
       }`,
     fragmentShader:`
       uniform vec3 edgeTint;
-      uniform float shock,existence,clock,exposure;
+      uniform float shock,existence,clock,exposure,charge;
       varying vec3 dye,nrm,view,anchor;
       float hash(vec3 p){
         p=fract(p*.1031);
@@ -59,6 +59,11 @@ function spectral(frames){
         lit+=edgeTint*((.14+cool*.67)*rim+.092*cool);
         lit+=max(dye-vec3(.94),vec3(0.))*.96;
         lit+=(1.77*torn+shock*.43)*mix(edgeTint,vec3(1.),.63);
+        if(charge>.001){
+          float level=fract(anchor.y*.32+sin(anchor.x*3.7+anchor.z)*.11+clock*.38+.061*sin(11.*anchor.z+anchor.x*8.));
+          float spark=1.-smoothstep(.0,.068,abs(level-.5));
+          lit=mix(lit,lit.bbr*vec3(.81,.6,1.2)+edgeTint*(rim*.87+spark*.63+.027),charge);
+        }
         float mist=exp(-.0051*dot(view,view));
         gl_FragColor=vec4(mix(vec3(.002,.004,.011),lit,mist),1.);
         #include <tonemapping_fragment>
@@ -127,7 +132,7 @@ function makeSlot(scene,geometry,sculpts,shade){
   root.add(body,cloud,contact)
   root.visible=false
   scene.add(root)
-  return (foe,clock,pulse,reduced)=>{
+  return (foe,clock,pulse,reduced,emp,poseClock)=>{
     root.visible=!!foe&&foe.life>.001
     if(!root.visible)return
     const {kind,life,yaw,x,z,phase}=foe
@@ -136,15 +141,18 @@ function makeSlot(scene,geometry,sculpts,shade){
     root.position.set(x-recoil*sin(yaw),0,z-recoil*cos(yaw))
     root.rotation.y=yaw
     body.geometry=sculpts[kind].geometry
-    sculpts[kind].pose(frames,t,hit*(reduced?.34:1))
-    u.clock.value=t
-    u.edgeTint.value.setHex(colors[kind])
+    const charge=Math.min(1,emp*2)
+    const poseTime=poseClock*(reduced?.57:1)+(phase??0)%283
+    sculpts[kind].pose(frames,poseTime,Math.max(hit,charge*.67)*(reduced?.34:1))
+    u.charge.value=charge
+    u.clock.value=reduced?0:t
+    u.edgeTint.value.setHex(colors[kind]).lerp(staticTint,charge)
     u.shock.value=hit*(reduced?.57:1)
     u.existence.value=life
     u.exposure.value=pulse
     fx.extents.value.set(radius[kind],heights[kind])
     fx.phase.value=t
-    fx.strength.value=Math.max(hit,Math.sin(PI*life))*(reduced?.48:1)
+    fx.strength.value=Math.max(hit,charge*.58,Math.sin(PI*life))*(reduced?.48:1)
     fx.tint.value.copy(u.edgeTint.value)
     contact.scale.set(radius[kind]*2.88,radius[kind]*2.4,1)
     contact.material.opacity=(kind===2?.43:.92)*life
@@ -188,9 +196,14 @@ export function buildBreach(scene){
   const sculpts=[0,1,2].map(sculpt),geometry=particles()
   const slots=Array.from({length:5},()=>makeSlot(scene,geometry,sculpts,shade))
   const flash=spiritFlash(scene,shade)
+  let paused=0,lastTime=0
   return function update(s,view,reduced=false){
     const player=s.p[view.me],pulse=player.pulse||0
-    for(let i=0;i<slots.length;i++)slots[i](s.crypt?.foes?.[i],s.t,pulse,reduced)
+    const emp=s.crypt?.emp||0
+    if(s.t<lastTime)paused=0
+    if(emp&&lastTime)paused+=(s.t-lastTime)*Math.min(1,emp*2)
+    lastTime=s.t
+    for(let i=0;i<slots.length;i++)slots[i](s.crypt?.foes?.[i],s.t,pulse,reduced,emp,s.t-paused)
     flash(player,view,pulse,reduced)
   }
 }

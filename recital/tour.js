@@ -5,14 +5,14 @@ import {previewLift} from './rideMotion.js'
 const stops=[
   ['lobby','Grand Lobby','Ground floor',-.12,8.85,.013,.091],
   ['avenue','Lexington Avenue','At the curb',0,0,0,0,'intro'],
-  ['reception','Reception','Ground floor',-.25,4.65,.04,-.125],
+  ['reception','Reception','Ground floor',-.48,4.18,-.19,-.235],
   ['dining','Dining Room','West wing',-9.1,5,-1.57,.04],
   ['property','Lost Property','East wing',7.7,4.9,1.56,-.025],
   ['piano','Palm Ballroom','Ground floor',-1.9,-3.4,.43,.035],
   ['lift','Passenger Lift','Inside the car',0,0,0,0,'lift'],
-  ['stairs','Grand Stair','Fifth floor',0,157.2,0,.048],
+  ['stairs','Grand Stair','Fifth floor',1.02,157.2,0,.05],
   ['baths','The Baths','Third floor',.22,449.33,-.095,.043]
-].map(([id,name,area,x,z,yaw,pitch,view='walk'])=>({id,name,area,x,z,yaw,pitch,view,src:'./tour/'+id+'.webp'+(id==='lift'?'?v=storm':'')}))
+].map(([id,name,area,x,z,yaw,pitch,view='walk'])=>({id,name,area,x,z,yaw,pitch,view,src:'./tour/'+id+'.webp?v=afterdark'}))
 const $=s=>document.querySelector(s),canvas=$('canvas'),folio=$('#folio'),live=$('#live')
 const enter=$('#enter'),lamp=$('#torch'),lights=$('#lights'),use=$('#use'),hint=$('#hint')
 const touch=matchMedia('(pointer:coarse)').matches

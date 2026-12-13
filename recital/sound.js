@@ -155,7 +155,7 @@ export function createSound(ctx,master){
   room.connect(wet)
   const stage=gain(direct,1),world=gain(stage,1)
   stage.connect(room)
-  const weather=filter(world,'lowpass',5900)
+  const stormMix=gain(world,1),weather=filter(stormMix,'lowpass',5900)
   const rainL=gain(pan(weather,-.82),0),rainR=gain(pan(weather,.82),0)
   const recordPan=pan(world,0),recordGain=gain(recordPan,0)
   const horn=filter(recordGain,'lowpass',3150)
@@ -439,7 +439,7 @@ export function createSound(ctx,master){
     const dark=!!s.dark,hidden=!!p.hidden,danger=clamp(s.danger||0,0,1)
     const zone=location(s,p),playing=s.view==='walk'||s.view==='corridor'
     const below=zone==='archive'||zone==='crypt'
-    const musicOn=zone==='lobby'&&!dark&&s.power!==0&&s.view!=='result'
+    const musicOn=zone==='lobby'&&!dark&&s.power!==0&&s.view!=='result'&&s.stage!==21
     const remaining=s.scare||0
     if(lastTime<0||s.t<lastTime-.5||view==='result'&&s.view!=='result'){
       if(started){
@@ -517,14 +517,17 @@ export function createSound(ctx,master){
       target(rainR.gain,rainVol*(1+lean),.18)
       target(weather.frequency,below?123:hidden?740:zone==='boiler'?380:lift?710:outside?9800:2800+window*4100)
       const source=bearing(p,0,2.55)
-      const focus=s.view==='piano'||s.view==='report'||clueUntil>t
+      const focus=s.view==='piano'||s.view==='report'||s.view==='tag'||s.view==='ledger'||clueUntil>t
       const volume=(s.view==='dialogue'?.26:s.view==='record'?.43:.81)/(1+.071*source.d)
       target(recordGain.gain,!musicOn||focus||remaining?0:volume*(hidden?.32:1),focus||remaining?.028:dark?.47:.23)
       target(recordPan.pan,source.side*.62)
       target(horn.frequency,hidden?630:3400/(1+.052*source.d))
-      target(menace.gain,dark&&!s.dawn&&playing&&!remaining&&!focus?.51+danger*.46:0,.19)
       target(wet.gain,hidden?.21:below||zone==='pool'?.79:outside||lift?.14:zone==='corridor'?.72:zone==='boiler'?.58:.46)
-      scenes.update(s,zone,t,target,focus||remaining||hidden,me)
+      const resting=scenes.update(s,zone,t,target,focus||remaining||hidden,me)
+      // Leave a little rain for orientation, but clear the close details
+      // out of the storm, including thunder already rolling through a rest.
+      const exposed=resting&&dark&&s.view==='walk'&&!hidden&&s.stage!==2
+      target(stormMix.gain,focus?.29:exposed?.24:1,focus||exposed?.096:.63)
       if(ghost){
         target(bootPan.pan,ghost.side*.93,.025)
         target(boots.frequency,(hidden?920:6500)/(1+.1*ghost.d)*(ghost.behind?.71:1),.031)

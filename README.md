@@ -45,19 +45,19 @@ The interiors, actors and instruments are rendered in real time from the meshes 
 
 [Take the cab to Hotel Meridian](https://santiiturriaga.github.io/tandem-arcade/#game=hotel). It’s 1938 in Manhattan. Your partner and you are private investigators. The hotel keeps getting calls from a room that doesn’t exist.
 
-[Start the playable walkthrough](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/). Use Space for the next stop, P for the previous stop, WASD to walk and a mouse drag or arrows to look. G toggles the FPS counter. [Board the elevator](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/#lift) to see the city and the storm. Press T to jump to the storm or R to replay. The preview stays at the window after the blackout and never starts a puzzle. Choose **? → Save offline copy** for a single silent HTML file. Rebuild it separately with `npm run build:walk`.
+[Start the playable walkthrough](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/). Browse fourteen safe stops, including [the long gallery](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/#east) and [the pool pump](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/#pump). Use Space for the next stop, P for the previous stop, WASD to walk and a mouse drag or arrows to look. G toggles the FPS counter. [Board the elevator](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/#lift) to see the city and the storm. Press T to jump to the storm or R to replay. The preview stays at the window after the blackout and never starts a puzzle. Choose **? → Save offline copy** for a single silent HTML file. Rebuild it separately with `npm run build:walk`.
 
 [Explore the hotel without scares](https://santiiturriaga.github.io/tandem-arcade/tour.html). Pick one of nine photographs to walk through the public rooms, look around the lift or replay the arrival. The tour is silent and runs separately from your saved game. Use F for the flashlight and Esc to return to the photos.
 
-The cab, climb and entrance play automatically. Control starts in the lobby. The opening camera views load before the film starts. An online host waits up to 20 seconds for slower players after loading. A fresh night starts with empty hands and one question for Alma. The story takes you through seven floors, the roof and the archives. Scares never reset your work.
+The cab, climb and entrance play automatically. Control starts in the lobby. The opening camera views load before the film starts. An online host waits up to 20 seconds for slower players after loading. A fresh night starts with empty hands and one question for Alma. After the storm, partners can share the light of the same flashlight. The story takes you through seven floors, the roof and the archives. Scares never reset your work.
 
 - **Walk** with WASD. Turn with Q/E or drag. Use Space to interact. Hold it to skip the cab ride. Hold Shift for the compass, time, current assignment, floor plan and notes. The needle points along a walkable route.
 - **Choose equipment** with the scroll wheel or 1–4. Press 1 for empty hands. F toggles the lamp after check-in. The inventory fades between selections. In split screen the second player uses arrows, Enter, slash and the number pad.
 - **Work together.** The first player handles lighting and UV. The second takes care of repairs and photography. Solo players have both jobs. Watch for loose fittings.
-- **Guard the seal.** Tap the action button to repel intruders with the spirit projector. Hold it at each glowing mark. A hit briefly interrupts you. Your keys and completed seals are safe.
+- **Guard the seal.** Tap the action button to repel intruders with the spirit projector. Hold it at each glowing mark. A hit briefly interrupts you. In the last room, one player charges the EMP while another patches the breach. Solo players have a longer window to do both. A missed window preserves the repair so far.
 - **Revisit the hotel** to meet six different callers. Your case history and the paths you’ve taken are saved on this browser. No microphone is used. Play at a comfortable volume.
 
-[Audition the five scare sounds and the crypt music](https://santiiturriaga.github.io/tandem-arcade/hotel-sounds/). The preview starts silent, at a low volume setting.
+[Listen to the corridor score, the crypt music and the five scare sounds](https://santiiturriaga.github.io/tandem-arcade/hotel-sounds/). The preview starts silent, at a low volume setting.
 
 ## Roll a Fat Friend
 

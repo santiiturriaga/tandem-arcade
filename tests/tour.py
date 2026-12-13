@@ -37,7 +37,7 @@ with sync_playwright() as pw:
         assert page.locator('#live').is_visible(), (slug,errors)
         if capture and (slug=='lift' or '--lift-only' not in sys.argv):
             if slug=='avenue':
-                page.evaluate("tourState().clock=6.2")
+                page.evaluate("tourState().clock=11.9")
             if slug=='lift':
                 page.evaluate("tourState().clock=14.25")
             page.wait_for_timeout(210)

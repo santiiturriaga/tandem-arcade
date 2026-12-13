@@ -40,19 +40,22 @@ export function rideCamera(camera,z0,t,reduced,shake,pry,exit){
   const gaze=ramp(t,at.start+.25,at.start+5.2)
   const drawIn=ramp(t,15,at.bolt-.75)
   const focus=ramp(t,at.outage+.53,at.tool+.18)
-  const sway=reduced?0:Math.sin(6.5*(t-at.enter))*Math.sin(Math.PI*step)
+  const sway=reduced?0:Math.sin(5.75*(t-at.enter))*Math.sin(Math.PI*step)*(1-ramp(t,3.55,4.3))
   const pace=reduced?0:Math.sin(exit*Math.PI)*Math.sin(27*exit)
   const idle=reduced?0:.003*Math.sin(t*1.47)
   const x=mix(.04-.14*step+.018*sway,.76-.66*pry-.1*exit,focus)+idle
-  const z=mix(-3.5+5.86*step,1.553+.354*pry-3.637*exit,focus)
-  const y=mix(1.618-.023*drawIn,1.461+.055*pry+.094*exit,focus)+.014*sway+.039*shake+.024*pace
+  // Make the turn near the middle of the cabin. Back up once the rear
+  // panel is behind the player so the entire dial and doors fit in view.
+  const retreat=ramp(t,5.3,7.96)
+  const z=mix(-4.06+5.57*step+1.01*retreat,1.887+.223*pry-3.84*exit,focus)
+  const y=mix(1.618-.023*drawIn,1.53+.035*pry+.042*exit,focus)+.014*sway+.039*shake+.024*pace
   camera.position.set(x,y,z0+z)
   const destX=.857-.832*pry-.025*exit,destY=1.496-.01*pry+.1*exit,dz=z-.25+7.5*exit
-  const yaw=mix(Math.PI,.037,turn)+.862*gaze+.077*drawIn
-  const pitch=-.046+.144*turn-.039*gaze+.102*drawIn
+  const yaw=mix(Math.PI,0,turn)+.883*gaze+.083*drawIn
+  const pitch=-.03*(1-ramp(t,2.4,4.28))+.058*gaze+.078*drawIn
   camera.rotation.set(mix(pitch,Math.atan2(destY-y,Math.hypot(x-destX,dz)),focus)+shake*.028,
-    mix(yaw,Math.atan2(x-destX,dz),focus),shake*.01+.002*sway,'YXZ')
-  camera.fov=mix(58+5*step-5*drawIn,46+8*pry+12*exit,focus)
+    mix(yaw,Math.atan2(x-destX,dz),focus),shake*.006,'YXZ')
+  camera.fov=mix(62+11*step-6*drawIn,56+7*pry+5*exit,focus)
   camera.updateProjectionMatrix()
 }
 

@@ -1,3 +1,5 @@
+import {secrets} from './secrets.js'
+import {arenaCat,repel} from './nightWatch.js'
 import {rng} from '../lib/kit.js'
 import {amenities as a} from './amenityLayout.js'
 import {cryptSites as c,cryptWalkable,cryptClear,cryptRoute} from './cryptLayout.js'
@@ -13,18 +15,23 @@ export const more=[
   entry(a.poolExit,'Leave the pool'),entry(a.pump,'Start the pump'),entry(a.drain,'Find the release in the grate'),
   entry(a.poolKey,'Take the pool key'),entry(a.kitchenExit,'Leave the kitchen'),entry(a.oven,'Shut off the range'),
   entry(a.coldStore,'Open the icebox'),entry(a.kitchenKey,'Take the ice key'),
-  entry(c.shelf,'Pull the book with the broken spine'),entry(c.passage,'Descend into the crypt'),
+  entry(c.shelf,'Examine the archive shelf'),entry(c.passage,'Descend into the crypt'),
   entry(c.stone,'Pick up a stone'),entry(c.plate,'Throw the stone onto the plate'),
   entry(c.projector,'Take the spirit projector'),entry(c.gate,'Fit the three skull keys'),
   ...c.runes.map((r,i)=>entry(r,['Seal the west mark','Seal the north mark','Seal the east mark'][i])),
-  entry(c.rift,'Close the breach')
-].map((q,j)=>({...q,index:j+44,room:12+Math.round(q.z/40)}))
+  entry(c.rift,'Patch the breach'),
+  {...entry(secrets[0],'Read the night ledgers'),room:0},
+  entry(c.emp,'Charge the EMP')
+].map((q,j)=>({...q,index:j+44,room:q.room??12+Math.round(q.z/40)}))
 
-export const cryptGoals=s=>{
+export const cryptGoals=(s,i=0)=>{
   const v=s.crypt
-  return s.stage===18?[v.shelf?59:58]:s.stage===19?
-    [!v.stone?60:!v.thrown?61:!s.projector?62:63]:
-    v.seals.every(n=>n>=1)?[67]:v.seals.flatMap((n,i)=>n<1?[64+i]:[])
+  if(s.stage===18)return [v.shelf?59:58]
+  if(s.stage===19)return [!v.stone?60:!v.thrown?61:!s.projector?62:63]
+  const unlit=v.seals.flatMap((n,j)=>n<1?[64+j]:[])
+  if(unlit.length)return unlit
+  if(v.emp>0)return !s.solo&&v.operator===i?[]:[67]
+  return [s.solo||s.p[i].tool?69:67]
 }
 export const poolGoals=s=>s.pool.drain?[53]:s.pool.pump?[52]:[51]
 export const kitchenGoals=s=>s.kitchen.open?[57]:s.kitchen.oven?[56]:[55]
@@ -65,7 +72,7 @@ export function chapterAction(s,p,u,i,k,crew,{hint,tell,cue,change}){
     reset()
   }
   const v=s.crypt
-  if(k>=64&&k<=67&&s.stage===20)return
+  if(k>=64&&s.stage===20)return
   if(!u.ap)return
   if(k>=44&&k<=46){
     if(k===46)position(p,-1.6,86.03,-2.47)
@@ -82,7 +89,7 @@ export function chapterAction(s,p,u,i,k,crew,{hint,tell,cue,change}){
     if(!engineer)return point('Your partner can repair the pump.')
     p.slot=2;p.lamp=false;p.inventory=3
     s.pool.pump=true;cue(s,'generator')
-    tell(s,'The pump is running. Shine UV into the drain.',4)
+    tell(s,'Water’s moving. Something is rattling under the grate.',4)
   }else if(k===52){
     if(!s.pool.pump)return point('Start the pump on the other side first.')
     if(!light)return point('The lamp operator needs to check the drain.')
@@ -96,7 +103,7 @@ export function chapterAction(s,p,u,i,k,crew,{hint,tell,cue,change}){
     if(!light)return point('Use the inspection lamp to find the cutoff.')
     p.slot=1;p.lamp=true;p.inventory=3
     s.kitchen.oven=true;cue(s,'fuse')
-    tell(s,'The steam has cleared. Open the icebox.',4)
+    tell(s,'The steam is clearing. Something’s ticking in the cold.',4)
   }else if(k===56){
     if(!s.kitchen.oven)return point('Shut off the range first.')
     if(!engineer)return point('Your partner has the right tool.')
@@ -111,12 +118,12 @@ export function chapterAction(s,p,u,i,k,crew,{hint,tell,cue,change}){
   }else if(k===59){
     if(v.shelf<.92)return point('Wait for the shelves.')
     if(crew.some(q=>length(q,c.passage)>3.4))return point('Wait here for the others.')
-    s.stage=19
+    s.stage=19;s.ghost.mode='away';s.ghost.moving=false
     crew.forEach((q,j)=>position(q,c.start.x+((j%3)-1)*.44,c.start.z+Math.floor(j/3)*.31))
     cue(s,'stairs');tell(s,'The stones here are loose. Watch your step.',4)
   }else if(k===60){
     v.stone=true;acquired(s);cue(s,'key')
-    tell(s,'A loose stone. Find the plate at the iron arch.',4)
+    tell(s,'The stone fits in your palm.',3)
   }else if(k===61){
     if(!v.stone)return point('Find a loose stone to weigh this plate down.')
     v.thrown=.001;v.throwFrom={x:p.x,z:p.z}
@@ -130,7 +137,7 @@ export function chapterAction(s,p,u,i,k,crew,{hint,tell,cue,change}){
     if(!s.projector)return point('Find the light on the stone pedestal first.')
     if(crew.some(q=>length(q,c.gate)>4.7))return point('Gather at the skull gate.')
     v.gate=.001;s.stage=20;s.score+=300
-    cue(s,'breach');tell(s,'Hold Space at each of the three marks. Tap to repel the guards.',6)
+    cue(s,'breach');tell(s,'Three marks around the well. Hold Space to seal. Tap to push the guards back.',6)
   }
 }
 
@@ -165,16 +172,36 @@ export function fight(s,u,dt,crew,{cue,change,tell}){
   if(v.gate<.92)return
   v.fight+=dt
   const live=v.foes
+  const wasActive=v.emp>0
+  v.emp=Math.max(0,v.emp-dt)
+  if(wasActive&&!v.emp&&v.closed<1){
+    v.operator=-1;v.charge=0
+    tell(s,'The field dropped. The patch is holding. Charge again.',3)
+  }
   const cleared=v.seals.filter(x=>x>=1).length
-  if(!v.closed&&v.fight>=v.wave&&live.length<Math.min(5,crew.length+1)){
+  if(v.closed<1&&!v.emp&&v.fight>=v.wave&&live.length<Math.min(5,crew.length+1)){
     const j=v.spawn++,a=(s.seed%8)*.7+2.39*j
     live.push({x:c.rift.x+Math.cos(a)*3.85,z:c.rift.z+Math.sin(a)*2.94,yaw:a,kind:j%3,life:.015,hit:0,phase:j*2.631,target:j%crew.length})
     v.wave=v.fight+Math.max(2.6,5.1-.32*crew.length-.26*cleared)
     cue(s,'whisper')
   }
+  // Work at the two stations is deliberately independent of seat number.
+  // Only one person can hold the winding lever or fit a patch at a time.
+  v.charging=-1;v.patchedBy=-1
+  const controls=c.emp.approach
   for(const [i,p] of crew.entries()){
     if(p.map||p.arrival)continue
-    if(u[i].ap&&p.slot===3&&p.pulse<=0){
+    if(cleared===3&&v.closed<1&&u[i].a&&p.stagger<=0){
+      if(!v.emp&&length(p,controls)<1.46){
+        if(v.charging===-1)v.charging=i
+        continue
+      }
+      if(length(p,c.rift.approach)<1.95&&v.emp>0&&(s.solo||v.operator!==i)){
+        if(v.patchedBy<0)v.patchedBy=i
+        continue
+      }
+    }
+    if(u[i].ap&&p.slot===3&&p.pulse<=0&&!v.emp){
       p.pulse=1;cue(s,'pulse',0,i)
       let best=Infinity,chosen
       for(const g of live){
@@ -189,17 +216,33 @@ export function fight(s,u,dt,crew,{cue,change,tell}){
       v.seals[j]=Math.min(1,v.seals[j]+dt*.55)
       if(v.seals[j]===1){
         cue(s,'success');s.score+=150
-        tell(s,v.seals.every(n=>n===1)?'All marks lit. Hold Space at the near edge of the breach.':'The mark is holding.',2.6)
+        tell(s,v.seals.every(n=>n===1)?(s.solo?'The EMP is ready. Charge it, then patch the breach.':'One at the EMP. One at the torn edge of the well.'):'The mark is holding.',3)
       }
     }
-    if(cleared===3&&length(p,c.rift.approach)<2&&v.closed<1){
-      v.closed=Math.min(1,v.closed+dt*.38)
-      if(v.closed===1){cue(s,'dawn');v.ended=1.9}
+  }
+  if(v.charging>=0){
+    v.charge=Math.min(1,v.charge+dt/1.24)
+    if(v.charge>=1){
+      v.operator=v.charging;v.charging=-1
+      v.emp=s.solo?6.6:4.75
+      v.wave=Math.max(v.wave,v.fight+v.emp+.46)
+      cue(s,'emp')
+      for(const g of live)g.hit=1
     }
+  }else if(!v.emp)v.charge=Math.max(0,v.charge-dt*.26)
+  if(v.patchedBy>=0&&v.closed<1){
+    const prev=v.closed
+    v.closed=Math.min(1,v.closed+dt/3.4)
+    if(Math.floor(prev*4)!==Math.floor(v.closed*4))cue(s,'stitch')
+    if(v.closed===1){cue(s,'dawn');v.ended=1.9}
   }
   for(const g of live){
     g.hit=Math.max(0,g.hit-dt*2)
-    if(g.fading||v.closed>0){g.life-=dt*1.48;continue}
+    if(g.fading||v.closed===1){g.life-=dt*1.48;continue}
+    if(v.emp>0){g.hit=Math.max(.46,g.hit);continue}
+    if(s.cat.awake&&length(g,arenaCat)<2.15){
+      g.fading=true;g.hit=1;repel(s,cue);continue
+    }
     g.life=Math.min(1,g.life+dt*.81)
     const p=crew[g.target]
     const dist=length(p,g)
@@ -213,7 +256,11 @@ export function fight(s,u,dt,crew,{cue,change,tell}){
       v.wave=Math.max(v.wave,v.fight+2.5)
     }else if(g.life>.48){
       const goal=g.kind===0||cryptClear(g,p,s)?p:cryptRoute(g,p,s)||p
-      const rate=[.93,1.38,1.12][g.kind]*dt
+      // A sentinel passes through stone. Crawlers scuttle in short bursts
+      // and moths pause at the edge of a player's gaze before diving.
+      const beat=Math.cos(3.35*v.fight+(g.phase||0))
+      const rate=dt*(g.kind===0?.99:g.kind===1?.44+2.73*Math.max(0,beat):
+        looking(p,g,.72)&&dist>3.2?.32:1.52)
       const angle=Math.atan2(goal.x-g.x,goal.z-g.z)
       if(g.kind!==0&&!cryptClear(g,p,s))g.yaw=angle
       const x=g.x+Math.sin(angle)*rate,z=g.z+Math.cos(angle)*rate

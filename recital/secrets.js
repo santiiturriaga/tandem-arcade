@@ -21,5 +21,5 @@ export function facingSecret(p,q,range,arc){
 export function nearestSecret(s,p){
   if(p.hidden||p.arrival>0)return -1
   // Each floor has a single cache. Don't offer it again while it is opening.
-  return secrets.findIndex((q,i)=>!s.secrets?.[i]&&facingSecret(p,q,2.3,.44))
+  return secrets.findIndex((q,i)=>(i!==0||!s.entered)&&!s.secrets?.[i]&&facingSecret(p,q,2.3,.44))
 }

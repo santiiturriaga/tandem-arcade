@@ -109,14 +109,15 @@ export function landingArt(k){
         c.strokeRect(x+5,y+5,w-10,h-10)
         const metrics=c.measureText(text)
         const dy=(metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)*.5
-        c.fillText(text,x+w/2,y+h*.5+dy,w-31)
+        c.fillText(text,x+w/2,y+h*.5+dy,w-(w<80?12:31))
       }
       label(0,0,512,92,f+'    •    '+floors[n][0])
       label(0,92,256,86,f===2?'LOBBY':'DOWN   '+(f-1),'#fff1be','#531e2b')
       label(256,92,256,86,'UP   '+(f+1),'#fff1be','#531e2b')
       for(let i=0;i<6;i++)label(i%3*168,178+Math.floor(i/3)*80,168,80,String(f*100+i+1))
+      for(let j=0;j<7;j++)label(768+j%4*64,512+32*Math.floor(j/4),64,32,String(f*100+j+7))
       label(0,338,512,82,'S T A I R S')
-      label(0,420,512,88,['K I T C H E N','S W I M M I N G   P O O L','G E N E R A T O R   R O O M','E L E V A T O R','E L E V A T O R'][n])
+      label(0,420,512,88,['K I T C H E N','S W I M M I N G   P O O L','G E N E R A T O R   R O O M','‹  STAIRS      LIFT  ↑','E L E V A T O R'][n])
       label(768,0,256,252,String(f))
       label(768,252,256,109,'STAIRS   ›')
       label(768,361,256,90,'L I F T')
@@ -129,16 +130,17 @@ export function landingArt(k){
     }
   })
   const signs=k.unlit(atlas)
-  function print(x,y,z,w,h,u,v,a,b){
+  const printer=kit=>(x,y,z,w,h,u,v,a,b)=>{
     const g=new T.PlaneGeometry(),uv=g.attributes.uv
     for(let i=0;i<4;i++)uv.setXY(i,(u+1+(a-2)*uv.getX(i))/1024,1-(v+1+(b-2)*(1-uv.getY(i)))/3200)
-    k.add(g,k.matrix(x,y,z,w,h,1),0xffffff,signs)
+    kit.add(g,kit.matrix(x,y,z,w,h,1),0xffffff,signs)
     g.dispose()
   }
   // Each level uses its own slice of the print atlas so the signs stay
   // put while looking through the stairwell to another level.
   const levels=floors.map(([,tint,runner],n)=>{
     const map=atlas.clone()
+    map.wrapT=T.RepeatWrapping
     map.offset.y=-n/5
     const ink=signs.clone(),wall=paper.clone(),rug=carpet.clone()
     ink.map=map;wall.color.set(tint);rug.color.set(runner)
@@ -150,7 +152,7 @@ export function landingArt(k){
     return group
   }
   function exposure(power){
-    for(const map of levels)map.get(signs).color.setScalar(.55+.26*power)
+    for(const map of levels)map.get(signs).color.setScalar(.213+.597*power)
   }
-  return {paper,carpet,print,dress,exposure}
+  return {paper,carpet,printer,print:printer(k),dress,exposure}
 }

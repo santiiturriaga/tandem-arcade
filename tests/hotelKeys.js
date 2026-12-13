@@ -74,7 +74,7 @@ export function keys(t,seed,mode,size=2){
       const angle=Math.atan2(Math.sin(d),Math.cos(d))
       if(Math.abs(angle)<.018)return forward[i]
       return local&&i?(angle>0?'ArrowRight':'ArrowLeft'):(angle>0?'KeyE':'KeyQ')
-    })))
+    })),sites.some(q=>q?.index===41)?68:36)
     step()
   }
 
@@ -452,10 +452,17 @@ export function keys(t,seed,mode,size=2){
     until(()=>s.view==='choice')
     vote(verdict)
     assert.equal(s.verdict,verdict)
-    assert.equal(s.stage,18)
+    assert.equal(s.stage,21)
   }
   function crypt(verdict,waitForGuard){
-    ride(3,9)
+    ride(3,0)
+    visit(4);assert.equal(s.view,'tag');wait(95);tap(last)
+    assert.ok(s.cat.awake)
+    visit(68);assert.equal(s.view,'ledger');wait(51)
+    for(let n=0;n<3&&s.book.pick!==s.cat.mark;n++)tap(0,right[0])
+    tap();assert.ok(s.book.read);wait(54);tap(last)
+    assert.equal(s.stage,18)
+    ride(0,9)
     visit(58);until(()=>s.crypt.shelf===1)
     walk(...all(stations[59]));tap(last)
     assert.equal(s.stage,19)
@@ -484,8 +491,14 @@ export function keys(t,seed,mode,size=2){
         until(()=>!s.p[0].stagger)
       }
     }
-    walk(stations[67])
-    until(()=>s.crypt.closed===1,()=>step(use[0]),8)
+    walk(...(s.solo?[stations[69]]:[stations[67],stations[69]]))
+    const operator=s.solo?0:1,charge=[]
+    charge[operator]=use[operator]
+    until(()=>s.crypt.emp>0,()=>step(...charge),10)
+    assert.equal(s.crypt.operator,operator)
+    step()
+    if(s.solo)walk(stations[67])
+    until(()=>s.crypt.closed===1,()=>step(use[0]),7)
     until(()=>s.view==='result')
     const fate=outcome(s)
     assert.equal(fate.headline,verdict===0?'On the air':'A private line')

@@ -17,7 +17,7 @@ export function location(s,p){
 // transport. No wall-clock timers survive a pause, skipped shot or rematch.
 export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter,tone,breath,
   whisper,slam,resin,bass,reed,piano,random}){
-  const score=createScore({gain,filter,tone,breath,piano,resin,bass})
+  const score=createScore({gain,pan,filter,tone,breath,piano,resin,reed,bass,random})
   const side=()=>random()<.5?-.79:.79
   const between=(a,b)=>a+random()*(b-a)
   const bed=gain(world,0),engine=pan(bed,0),motor=gain(engine,0),air=gain(bed,0)
@@ -252,6 +252,10 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
       const len=r.bolt-r.storm
       breath(local,t,172,452,len,.148,-.46,len*.63,.72,len-.39)
       breath(local,t,641,1670,len,.071,.48,len*.81,1,len-.32)
+      // The shaft starts singing over the guide rollers. Leave half a
+      // second of exposed motor noise before the bolt hits.
+      tone(local,t,146,143,len-.53,.018,-.51,3.94,resin,len-1.58)
+      tone(local,t+1.31,219,226,len-1.84,.014,.49,3.71,reed,len-2.89)
     }
     if(hit(r.distant)){
       breath(local,t,229,67,4.52,.29,.46,.37,.79,1.63)
@@ -394,7 +398,9 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
       clock=-1
     }
     shot=take
-    score.update(s,zone,t,local)
+    const resting=score.update(s,zone,t,local,quiet,s.p[me]?.moving)
+    const tension=!resting&&s.dark&&!s.dawn&&!quiet
+    target(menace.gain,tension?.51+clamp(s.danger||0,0,1)*.46:0,resting?.041:.19)
     // Discard missed Foley after a seek or a late join.
     const now=visitor?.clock??s.clock
     const hit=at=>clock<at&&now>=at&&now-at<.29
@@ -464,6 +470,7 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
     target(draft.frequency,color,.22)
     for(const [rotor,ratio] of rotors)target(rotor.frequency,pitch*ratio,.082)
     if(!quiet&&t>=next&&!intro&&!lift&&!visitor&&s.view!=='result')atmosphere(t,zone,power,!s.dark)
+    return resting
   }
 
   function creak(t){
@@ -502,14 +509,69 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
       case 'slideStop':
         slam(world,t,.47,-.42);metal(world,t+.058,.52,.41);break
       case 'cart':
-        breath(world,t,460,970,.57,.18,s,.079,1.3,.38)
-        for(const delay of [0,.18,.31,.42])knock(world,t+delay,s,.34)
-        breath(world,t+.47,2070,520,.48,.075,s,.047,2,.31)
-        slam(world,t+.98,.83,s*.57)
-        metal(world,t+.98,s*.42,1.12)
-        metal(world,t+1.14,-s*.31,.51)
-        breath(world,t+1.03,1120,260,.53,.143,-s*.44,.033,1,.33)
-        knock(world,t+1.45,-s*.5,.48)
+        score.hush(t,3.4)
+        breath(world,t,460,970,.57,.092,s,.079,1.3,.38)
+        for(const delay of [0,.18,.31,.42])knock(world,t+delay,s,.19)
+        breath(world,t+.47,2070,520,.48,.048,s,.047,2,.31)
+        slam(world,t+.98,.32,s*.57)
+        metal(world,t+.98,s*.42,.35)
+        metal(world,t+1.14,-s*.31,.17)
+        knock(world,t+1.45,-s*.5,.19)
+        break
+      case 'heel':
+        score.hush(t,2.52)
+        for(const [delay,k] of [[.06,1],[.49,.61],[.86,.29]]){
+          const pos=s*(1-.71*k)
+          tone(world,t+delay,174,104,.26,.041*k,pos)
+          breath(world,t+delay,1380,366,.18,.086*k,pos,.004)
+          breath(world,t+delay+.081,810,196,.33,.059*k,pos,.035,1.4,.14)
+        }
+        break
+      case 'drawer':
+        knock(world,t,-.19,.22)
+        breath(world,t+.041,728,228,.51,.078,.11,.099,1.6,.41)
+        tone(world,t+.117,191,269,.38,.013,.14,.072,resin,.27)
+        knock(world,t+.52,.19,.36)
+        break
+      case 'stitch':
+        for(const [d,pos] of [[0,-.15],[.19,.11],[.34,-.09]]){
+          breath(world,t+d,3400,1120,.16,.057,pos,.026,2,.086)
+          tone(world,t+d+.06,373,207,.064,.014,pos)
+        }
+        breath(world,t+.48,1130,479,.3,.089,0,.071,1,.14)
+        break
+      case 'purr':{
+        // A short upward trill, then two breaths of fluttering throat noise.
+        const chest=gain(world,0)
+        for(let i=0;i<49;i++){
+          const at=t+.09+i*.042,weight=.71+.29*Math.cos(i*.247)
+          chest.gain.setValueAtTime(.23,at)
+          chest.gain.linearRampToValueAtTime(weight,at+.009)
+          chest.gain.linearRampToValueAtTime(.23,at+.041)
+        }
+        tone(world,t,265,466,.32,.021,.08,.087,reed,.17)
+        tone(world,t+.16,451,298,.33,.018,.08,.047,resin,.19)
+        tone(chest,t+.09,86,74,2.14,.049,.1,.24,bass,1.66)
+        breath(chest,t+.09,371,218,2.14,.096,.1,.19,1.8,1.69)
+        break
+      }
+      case 'hiss':
+        if(place!=='crypt')score.hush(t,1.54)
+        breath(world,t,5190,2380,.77,.102,.12,.044,.9,.35)
+        breath(world,t,1350,730,.87,.097,-.11,.062,1.6,.51)
+        for(const dir of [-1,1])
+          tone(world,t+.18,374,154+dir*27,.85,.016,dir*.67,.15,resin,.42)
+        break
+      case 'emp':
+        tone(world,t,158,43,.6,.072,0,.015,bass,.14)
+        for(const dir of [-1,1]){
+          const wave=pan(world,0)
+          wave.pan.setValueAtTime(0,t)
+          wave.pan.linearRampToValueAtTime(dir*.94,t+.61)
+          breath(wave,t,327,3910,.82,.095,0,.072,.9,.29)
+          tone(wave,t,146,585+dir*4,.72,.028,0,.073,resin,.21)
+          breath(wave,t+.25,2320,400,1.32,.068,0,.13,1.8,.47)
+        }
         break
       case 'books':
         breath(world,t,721,2430,.54,.114,s,.094,1.2,.32)

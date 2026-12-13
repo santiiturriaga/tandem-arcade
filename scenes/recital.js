@@ -1,4 +1,7 @@
 import {rideTimes} from '../recital/carRide.js'
+import {createCat} from '../recital/meridianCat.js'
+import {deskCat,arenaCat} from '../recital/nightWatch.js'
+import {deskToken,pawTrail} from '../recital/ledgerArt.js'
 import {makeKeeper} from '../recital/keeper.js'
 import {buildLanding,createLift} from '../recital/liftWorld.js'
 import {landingHeight} from '../recital/liftLayout.js'
@@ -30,6 +33,7 @@ import {music} from '../lib/audio.js'
 import {createActor} from '../mystery/world/cast.js'
 import {bodyRig,group,tone} from '../mystery/world/castKit.js'
 import {buildHouse} from '../recital/house.js'
+import {createOtherGuest} from '../recital/otherGuests.js'
 import {createVisitor} from '../recital/visitor.js'
 import {createSound} from '../recital/sound.js'
 import {drawWalk,overlay} from '../recital/hud.js'
@@ -149,6 +153,9 @@ export function createScene(_T,renderer,initial){
   const tour=!!initial.tour
   let arrival=tour?null:buildArrival(street,initial.p.length)
   const hall=buildHouse(scene)
+  const cat=createCat(),stamp=deskToken(scene,initial.cat.mark),tracks=tour?null:pawTrail(scene)
+  scene.add(cat.root)
+  const guestsAtNight=[]
   events[0]=makeHaunting(scene,0)
   const secret=tour?[]:[makeSecrets(scene,0)],finder=makeFinder()
   const motion=initial.p.map(()=>({stride:0,focus:0}))
@@ -230,7 +237,9 @@ export function createScene(_T,renderer,initial){
   }
   const flash=new T.HemisphereLight(0xd6eaff,0x88aee8,0),blue=flash.clone()
   scene.add(flash);annex.add(blue)
-  const torch=new T.SpotLight(0xffecd0,0,18,.54,.78,1.28)
+  const torch=new T.SpotLight(0xffecd0,0,24,.51,.73,1.24)
+  // One shared beam is sufficient to light the way for an engineer.
+  const partner=initial.solo?null:new T.SpotLight(0xffe6bf,0,22,.49,.76,1.27)
   const fill=new T.PointLight(0xa3cada,0,5,1.5)
   const lamp=new T.PointLight(0xffdd92,1,3.35,1.67)
   lamp.position.set(-1.017,1.27,2.77)
@@ -267,6 +276,7 @@ export function createScene(_T,renderer,initial){
       lift=createLift(landing)
       gear=makeGear()
       scene.add(torch,torch.target,fill,portrait)
+      if(partner)scene.add(partner,partner.target)
       arrival.update(0,'intro',reduced);arrival.film(cam,0,reduced)
       cam.updateProjectionMatrix()
       renderer.compile(street,cam)
@@ -314,7 +324,9 @@ export function createScene(_T,renderer,initial){
       lift.update(s,reduced)
       if(tour){
         lift.camera.aspect=W/H
-        lift.camera.rotateY(-s.p[0].yaw);lift.camera.rotateX(s.p[0].pitch)
+        // Apply look offsets in world yaw and local pitch, preserving the horizon.
+        lift.camera.rotation.y-=s.p[0].yaw
+        lift.camera.rotation.x=clamp(lift.camera.rotation.x+s.p[0].pitch,-1.45,1.45)
         lift.camera.updateProjectionMatrix()
       }
       renderer.render(lift.scene,lift.camera)
@@ -360,7 +372,7 @@ export function createScene(_T,renderer,initial){
     const talk=s.view==='dialogue',speaker=s.reading<0?0:s.reading>=2?3:s.reading+1
     const area=i=>walk?level(s.p[i]):talk&&speaker===3?1:s.stage===9||s.view==='result'?3:0
     const here=area(view.me),needed=n=>here===n||split&&area(1)===n
-    const dark=s.dark?s.power?.97-.35*smooth(s.backup/6):1:0
+    const dark=s.dark?s.power?.984-.125*smooth(s.backup/6):1:0
     const flicker=reduced||tour||!dark?0:(s.flicker>0?.55*Math.abs(sin(s.t*28)):0)+.18*Math.pow(Math.max(0,sin(s.t*1.9)),18)*Math.max(0,cos(s.t*.48))
     const bolt=reduced?0:s.bolt
     flash.intensity=blue.intensity=1.04*smooth(bolt/.69)*(1-s.dawn)
@@ -369,9 +381,10 @@ export function createScene(_T,renderer,initial){
       const daylight=s.storm?Math.max(0,1-s.stormTime*.52)*.24:.56-.19*s.heard.filter(Boolean).length
       hall.update(s.t,dark,flicker,fast,s.dawn,bolt,daylight,s)
       events[0](s)
+      stamp(s,reduced);tracks?.(s,reduced)
       const t=s.clock-2.53
       const faulty=!tour&&!reduced&&s.stage===0&&walk&&t>0&&(t<.21||t>.55&&t<.65||t>1.24&&t<1.67)
-      lamp.intensity=s.power?(faulty?.08:1.31):.025
+      lamp.intensity=s.power?(faulty?.08:s.dark?.71:1.19):.025
       hall.lamp?.(faulty)
       for(const panel of panels)panel(s)
     }
@@ -390,6 +403,16 @@ export function createScene(_T,renderer,initial){
     if(needed(3))load(4).update(s,fast,reduced)
     if(needed(0)||talk)load(0)
     door.visible=s.stage===7&&s.power===1&&!s.seal
+    const catFloor=s.stage===20?10:s.stage===18?9:0
+    cat.root.visible=needed(catFloor)&&s.stage!==19&&(walk||talk||s.view==='tag')
+    if(cat.root.visible){
+      if(cat.root.parent!==place(catFloor))place(catFloor).add(cat.root)
+      if(catFloor===10)cat.root.position.set(arenaCat.x,.025,arenaCat.z)
+      else if(catFloor===9)cat.root.position.set(-1.93,.025,355.49)
+      else cat.root.position.set(deskCat.x,.912,deskCat.z)
+      cat.root.rotation.y=catFloor===10?1.49:catFloor===9?.49:.08
+      cat.animate(s.t,s.cat.hiss?'defend':s.cat.awake?(s.view==='tag'&&s.clock<.79?'wake':'watch'):'sleep',reduced)
+    }
     const n=s.solo?1:s.p.length
     if(!s.solo)for(let i=0;i<n;i++){
       if(!split&&view.me===i)continue
@@ -404,7 +427,7 @@ export function createScene(_T,renderer,initial){
     }
     for(const [i,a] of guests.entries()){
       const speaking=talk&&i===speaker&&s.reading!==3
-      a.root.visible=speaking||walk&&i<3&&needed(0)&&(!i||s.slip)
+      a.root.visible=speaking||walk&&i<3&&needed(0)&&(!i||s.slip)&&s.stage!==21
       if(!a.root.visible)continue
       if(i===0)a.root.rotation.y=.02
       else if(i===3)a.root.rotation.y=-.03
@@ -414,24 +437,30 @@ export function createScene(_T,renderer,initial){
     }
     const g=s.ghost
     visitor.root.visible=false
+    for(const guest of guestsAtNight)if(guest)guest.root.visible=false
+    const stranger=walk&&g.mode!=='away'&&g.kind?
+      (guestsAtNight[g.kind]??=createOtherGuest(g.kind)):visitor
     if(walk&&g.mode!=='away'){
       const where=place(level(g))
-      if(visitor.root.parent!==where)where.add(visitor.root)
-      visitor.root.position.set(g.x,0,g.z);visitor.root.rotation.set(0,g.angle,0)
-      visitor.animate(s.t,s.danger**3*.64,g.moving?1:0,s.scares[s.scareNo%s.scares.length],reduced)
+      if(stranger.root.parent!==where)where.add(stranger.root)
+      stranger.root.position.set(g.x,0,g.z);stranger.root.rotation.set(0,g.angle,0)
+      stranger.animate(s.t,s.danger**3*(g.kind===2?1:.64),g.moving?1:0,s.scares[s.scareNo%s.scares.length],reduced)
     }
     renderer.setScissorTest(split)
     for(let i=0;i<frames;i++){
       const who=split?i:view.me,p=s.p[who],w=1280/frames
       const [yaw,pitch]=who===view.me&&view.eye?[view.eye[0]+p.offset,view.eye[1]]:[p.yaw,p.pitch]
       const f=area(who),floor=place(f),panel=s.panels[who]
-      if(f>=4&&f<=8)ensureLanding().update(s,floors[f],reduced)
+      if(f>=4&&f<=8)ensureLanding().update(s,floors[f],reduced,null,who,yaw,pitch)
       const lens=motion[who],camera=panel?(p.tool===1||s.solo)&&panel.view!=='breaker':p.slot===2&&(p.tool===1||s.solo)
       const aim=walk&&!panel&&!p.hidden&&p.focus
       lens.focus+=(Number(!!aim)-lens.focus)*(reduced?1:1-Math.exp(-dt*15))
       lens.stride+=(Number(walk&&!panel&&!p.hidden&&p.moving&&!reduced)-lens.stride)*(1-Math.exp(-dt*13))
       secret[f]?.(s,split?{me:who}:view)
-      if(torch.parent!==floor)floor.add(torch,torch.target,fill,portrait)
+      if(torch.parent!==floor){
+        floor.add(torch,torch.target,fill,portrait)
+        if(partner)floor.add(partner,partner.target)
+      }
       cam.aspect=tour?W/H:w/720
       if(talk){
         conversationShot(cam,s,castmates,guests[speaker],actorLocation(speaker),floor,reduced)
@@ -447,6 +476,12 @@ export function createScene(_T,renderer,initial){
       }else if(panel){
         const x=panel.view==='chart'?-7:7
         cut(cam,x,1.60,77.98,x,1.43,76,split?71:53)
+      }else if(s.view==='tag'){
+        const pull=reduced?0:1-smooth(s.clock/1.35)
+        cut(cam,-.65,1.286,4.26+pull*.27,-.948,1.018,3.012,43)
+      }else if(s.view==='ledger'){
+        const pull=s.book?.read||reduced?0:1-smooth(s.clock/.82)
+        cut(cam,-16.26+pull*.19,1.49,-5.03,-17.25,1.412,-5.03,46)
       }else if(s.view==='piano'){
         cut(cam,-.57,1.91,-5.28,.9,.92,-7.27,48)
       }else if(p.hidden&&f===1){
@@ -472,13 +507,28 @@ export function createScene(_T,renderer,initial){
       const matched=panel?.view==='survey'?s.panels.find((a,j)=>a?.n===panel.n&&!s.p[j].tool&&a.beam>0)?.beam||0:0
       const uv=matched||(!camera?lens.focus:0),strobe=reduced?0:p.flash
       torch.angle=.51-uv*.18;torch.color.set(uv>.08?0xb5a2ff:0xffe4b4)
-      const nearbyLight=!s.solo&&s.p.some((q,j)=>j!==who&&q.lamp&&!q.hidden&&visible(p,q)&&dist(p,q)<6)
-      const beam=panel?4.2+(panel.view==='survey'?matched*11:0):p.lamp?14.2:p.slot===3?3.6:0
+      let nearbyLight=false
+      if(partner){
+        let other,nearest=19
+        if(walk)for(const q of s.p){
+          if(q===p||!q.lamp||q.hidden||level(q)!==f||!visible(p,q))continue
+          const d=dist(p,q)
+          if(d<nearest){nearest=d;other=q}
+        }
+        partner.intensity=other?19:0
+        if(other){
+          nearbyLight=nearest<5
+          const {x,z,yaw:a,pitch:b}=other,y=1.42+elevation(f,x,z)
+          partner.position.set(x,y,z)
+          partner.target.position.set(x+sin(a)*cos(b),y+sin(b),z-cos(a)*cos(b))
+        }
+      }
+      const beam=panel?4.2+(panel.view==='survey'?matched*11:0):p.lamp?21.8:p.slot===3?5.4:0
       torch.intensity=walk&&!p.hidden?(beam+uv*13+strobe*41)*(1-.29*flicker):0
-      fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.09:nearbyLight?1.01:s.power?.46:.062)
+      fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.09:nearbyLight?.36:s.power?.138:.038)
       portrait.position.copy(cam.position);portrait.position.y+=.35;portrait.position.x-=.34
-      portrait.intensity=talk?(speaker===3?2.02:1.24):0
-      visitor.root.visible=!panel&&walk&&g.mode!=='away'&&visible(cam.position,g)
+      portrait.intensity=s.view==='ledger'?.94:s.view==='tag'?.66:talk?(speaker===3?2.02:1.24):0
+      stranger.root.visible=!panel&&walk&&g.mode!=='away'&&visible(cam.position,g)
       for(const [j,body] of techs.entries())if(body)
         body.root.visible=!panel&&who!==j&&!s.p[j].hidden&&walk&&dist(p,s.p[j])>.46&&visible(cam.position,s.p[j])
       const start=Math.floor(i*W/frames),width=Math.floor((i+1)*W/frames)-start

@@ -1,7 +1,8 @@
 import {freshLift,updateLift,skipTime} from './carRide.js'
 import {fittings,fittingAt,useFitting,tickFittings} from './fittings.js'
 import {accessPoints,position,steps,stairsNear,stairLabel,floorAt,floors,takeStairs} from './routes.js'
-import {cartTrigger,centerZ,stairCrossing} from './liftLayout.js'
+import {cartTrigger,centerZ,stairCrossing,landingSpawn} from './liftLayout.js'
+import {deskCat,quietCase,nightAction,nightChoice,catStep,warded,disturb} from './nightWatch.js'
 import {hauntSpots} from './hauntSpots.js'
 import {more,chapterTick,chapterAction,selectTool,acquired,fight,cryptGoals,poolGoals,kitchenGoals,looking} from './chapters.js'
 import {arrivalDuration} from './streetLayout.js'
@@ -48,6 +49,7 @@ export function jobs(s){
   switch(s.stage){
     case -1:return [23]
     case 0:case 15:return [4]
+    case 21:return [s.cat.awake?68:4]
     case 10:return [13]
     case 11:return [43]
     case 12:return [32]
@@ -74,9 +76,10 @@ export function objective(s){
     10:'Take the elevator to seven',11:'Find the stairs to the seventh floor',
     12:'Find the engineer’s case in the service room on four',13:'Hold Space at the generator starter',
     14:'Answer the ringing phone at the far end of seven',15:'Bring the message back to Alma at reception',
-    16:'Drain the pool and recover the second skull key',17:'Search the kitchen for the third skull key',
-    18:'Look behind the basement shelves',19:'Follow the passage and unlock the skull gate',
-    20:'Light all three marks, then close the breach',
+    16:'Search the baths for the second key',17:'Search the kitchen for the third key',
+    21:s.cat.awake?'Find the night ledger in the hotel office':'Check the front desk. Where is Alma?',
+    18:'Find the shelf from the night ledger',19:'Follow the passage and unlock the skull gate',
+    20:'Restore the three seals around the well',
     8:'Reconnect the generator',6:'Fix the disturbances',2:'Open the piano lock',
     3:s.solo?'Connect power, then trace the call':'Trace the call together',
     7:'Find the door to Room 707',9:'Reconnect the rooftop signal'
@@ -87,7 +90,7 @@ export function targetList(s,i){
   const p=s.p[i],floor=level(p)
   if(floor===-1)return [23]
   if(s.stage===-1)return [4]
-  if(floor===9||floor===10)return cryptGoals(s)
+  if(floor===9||floor===10)return cryptGoals(s,i)
   if(floor===11||floor===12)return required(s)===floor?jobs(s):[floor===11?50:54]
   if(floor===2&&required(s)!==2)return [21]
   if(floor>=4&&floor<=8){
@@ -126,6 +129,10 @@ export function currentTask(s,i){
     return q.lift?'Take the lift to '+levelNames[required(s)]:q.label
   }
   if(f===2&&required(s)!==2)return 'Leave the service room and use the lift outside'
+  if(s.stage===20&&f===10&&s.crypt.seals.every(n=>n===1)){
+    if(s.crypt.emp>0)return !s.solo&&s.crypt.operator===i?'The field is up. A partner must finish the patch.':'The field is up. Patch the breach.'
+    return s.solo?'Charge the EMP, then move to the breach.':i%2?'Charge the EMP while a partner waits at the breach.':'Stand by the breach. A partner can charge the EMP.'
+  }
   if(f===11||f===12||f===10||f===9)return stations[targetList(s,i)[0]]?.label||objective(s)
   if(f!==required(s))return 'Take the lift to '+levelNames[required(s)].toLowerCase()
   if(s.stage===8)return s.solo?(s.schematic?'Match the breakers to the photograph':'Photograph the wiring chart'):s.p[i].tool?'Engineering kit · Set the breakers':'Lamp · Illuminate the chart'
@@ -149,13 +156,13 @@ export function create(seed,solo,size=2){
       if(i>=2)code.push(1+Math.floor(notes()*4))
     })
   }
-  return {...hotelState(seed,count),...fittings(),lift:freshLift(),skip:0,seed,file,solo,route,code,score:0,t:0,clock:0,stage:-1,view:'intro',
+  return {...quietCase(seed,count),...hotelState(seed,count),...fittings(),lift:freshLift(),skip:0,seed,file,solo,route,code,score:0,t:0,clock:0,stage:-1,view:'intro',
     darkDelay:0,stinger:0,aftershock:0,watchDelay:0,cartFright:false,
     secrets:secrets.map(()=>0),brief:5,shutter:0,lamps:Array(6).fill(0),p,old:p.map(()=>0),soundEvents:[],eventId:0,
     ...(count>2?{circuit:[route[2],route[3],...[route[0],route[1],4,1,route[2],route[3]].slice(0,count-2).map(n=>7+n)]}:{}),
     dark:false,night:0,danger:0,scare:0,scareNo:0,scareSide:1,
     shock:13+rand()*19,echo:3+rand()*4,beat:0,distress:0,miss:0,
-    ghost:{x:0,z:-4.7,step:0,moving:false,angle:0,mode:'away',timer:11+rand()*8,target:-1},
+    ghost:{x:0,z:-4.7,step:0,moving:false,angle:0,mode:'away',timer:11+rand()*8,target:-1,kind:0,visits:0},
     line:0,choices:p.map(()=>0),signed:p.map(()=>false),message:'',messageTime:0,
     pin:0,digit:1,playAt:0,played:0,blink:0,cable:0,copy:0,reading:-1,end:null}
 }
@@ -191,6 +198,7 @@ export function nearby(p,s={kit:true,power:1,stage:0}){
     if(!s.p)return null
     const choices=targetList(s,Math.max(0,s.p.indexOf(p)))
     const list=choices.map(k=>stations[k])
+    if(s.stage===20&&s.crypt.seals.every(n=>n===1))list.push(stations[67],stations[69])
     if(f===11||f===12)list.push(stations[f===11?50:54])
     if(f===10&&s.stage===19&&!s.crypt.thrown&&!s.crypt.stone)list.push(stations[61])
     return list.find(q=>dist(p,q.approach||q)<(q.index===67?1.95:1.46)&&dist(p,q)<(q.index===67?5.2:3))||null
@@ -224,6 +232,7 @@ export function nearby(p,s={kit:true,power:1,stage:0}){
     if(dist(p,suites[n])<2.95)return suites[n]
     return null
   }
+  if(s.stage===21&&s.cat.awake&&dist(p,stations[68])<2.45)return stations[68]
   if(r===4&&s.stage===18&&dist(p,stations[29])<1.48)return stations[29]
   if(r===4&&dist(p,lifts[0])<2.13)return lifts[0]
   if(s?.stage===3&&s.circuit?.includes(7+r)&&dist(p,stations[7+r])<2.08)return stations[7+r]
@@ -238,12 +247,14 @@ export function assignment(s,site,i){
   if(site.lift){
     if(s.stage===0)return 'Check the lift'
     if(s.stage===10)return 'Take the lift to seven'
+    if(s.stage===18&&level(s.p[i])===0)return 'Ride to the archives'
     if(level(s.p[i])===2)return 'Return to the fourth floor'
     if(!s.power)return 'Lift out of service'
     const here=level(s.p[i]),dest=required(s)
     return 'Ride to '+levelNames[here===dest?(dest===0?1:0):dest]
   }
   const k=site.index
+  if(k===4&&s.stage===21)return s.cat.awake?'Look at the brass tag':'Wake the cat'
   if(k===4&&s.stage===15)return 'Tell Alma about the call'
   if(k===28&&s.stage===14)return 'Answer the phone'
   if(k===33)return 'Hold to start the generator'
@@ -357,7 +368,9 @@ function haunt(s,dt){
       if(f!==0&&f!==1&&f!==2){g.timer=6;return}
       const at=f===1?{x:focus.x>0?-15:15,z:40}:f===2?{x:focus.x>0?-9:9,z:80}:
         {x:focus.x>0?-12:12,z:focus.z>0?-5:5}
-      Object.assign(g,at,{timer:16+roll()*7,mode:'search',target:people.indexOf(focus),exposure:0})
+      const kind=(s.seed%3+g.visits++)%3
+      Object.assign(g,at,{timer:16+roll()*7,mode:'search',target:people.indexOf(focus),exposure:0,kind})
+      g.angle=Math.atan2(focus.x-at.x,focus.z-at.z)
       cue(s,'door')
     }
   }
@@ -372,13 +385,16 @@ function haunt(s,dt){
     g.target=people.indexOf(target)
     const near=dist(g,target),point=waypoint(g,target,s)
     const exposure=possible.some(p=>p.lamp&&dist(p,g)<9&&looking(p,g,.916)&&visible(p,g))
+    if(g.mode!=='pass'&&warded(s,g,people,cue))return
     if(near<1.28&&visible(g,target)&&g.mode!=='pass')return startle(s,true)
     g.exposure=clamp((g.exposure||0)+dt*(exposure?1.3:-.67),0,1)
     if(g.exposure>=1&&g.mode!=='pass'){g.mode='pass';g.timer=1.08;s.flicker=.45;cue(s,'breath')}
     const d=dist(point,g),watch=looking(target,g,.89)&&visible(target,g)
     s.danger=g.mode==='pass'?0:clamp(1-near/12,0,1)
     // Cross the unlit gaps, stop in doorways, and move when nobody is watching.
-    const pace=watch?.16:1.96
+    const tempo=Math.sin(s.t*3.1+g.step*.35)
+    const pace=g.kind===2?(watch?.57:1.25)+Math.max(0,tempo)*1.68:
+      g.kind===1?1.21+.54*Math.sin(s.t*.9):watch?.16:1.96
     g.moving=d>.12&&g.mode!=='pass'&&!exposure
     if(g.moving){
       const n=Math.min(d,dt*pace)
@@ -386,9 +402,15 @@ function haunt(s,dt){
       g.angle+=Math.atan2(Math.sin(angle-g.angle),Math.cos(angle-g.angle))*Math.min(1,dt*7)
       g.x+=(point.x-g.x)*n/d;g.z+=(point.z-g.z)*n/d;g.step+=n*3.1
     }
+    if(g.mode==='pass'&&s.cat.hiss&&g.timer>0){
+      g.angle+=dt*2.9
+      const dx=g.x-deskCat.x,dz=g.z-deskCat.z,d=Math.hypot(dx,dz)||1
+      const x=g.x+dx/d*dt*2.7,z=g.z+dz/d*dt*2.7
+      if(walkable(x,z,s)){g.x=x;g.z=z}
+    }
     if(g.timer<=0){g.mode='away';g.timer=22+(s.seed+s.beat)%15;g.moving=false;s.danger=0;s.beat++}
   }
-  if(s.shock<=0&&eligible.length&&!s.haunt){
+  if(s.shock<=0&&eligible.length&&!s.haunt&&!s.cat.hiss&&!s.transitionGrace){
     const roll=rng(s.seed+s.scareNo*177+s.beat)
     if(roll()>.33||s.falseAlarm){
       s.falseAlarm=false;startle(s,false)
@@ -479,9 +501,10 @@ function decide(s,u){
     s.trust=decision;s.stage=6;change(s,'walk')
     cue(s,'key');tell(s,'Take the lift to seven. Check the rooms listed in your notes.',4)
   }else{
-    s.verdict=decision;s.stage=18
+    s.verdict=decision;s.stage=21
     s.score+=Math.max(400,1000-s.miss*50)
-    change(s,'walk');cue(s,'phone');tell(s,'Alma: “The basement. Pull the book with a broken spine.”',6)
+    change(s,'walk');cue(s,'phone')
+    tell(s,'Alma: “Come back to reception. I left someone there to help you.”',5)
   }
 }
 function tune(s,u,dt){
@@ -520,11 +543,17 @@ function breaker(s,i,k,dt){
   }
 }
 function explore(s,u,dt){
+  // Give a door press priority over ambient effects on the same tick.
+  // A crossing partner may still be loading the next room on a slower device.
+  s.transitionGrace=u.some(k=>k.ap)||s.p.some(p=>p.arrival>0)?
+    1.2:Math.max(0,(s.transitionGrace||0)-dt)
+  catStep(s,dt,cue)
   haunt(s,dt)
   if(s.scare)return
   const crew=s.p.slice(0,per(s))
   const api={hint,tell,cue,change}
   tickFittings(s,dt)
+  disturb(s,dt,cue)
   chapterTick(s,dt,cue)
   if(s.stage===20){fight(s,u,dt,crew,api);if(s.view!=='walk')return}
   if(s.cart>=0)s.cart+=dt
@@ -551,23 +580,22 @@ function explore(s,u,dt){
     }
     move(p,key,dt,s)
     if(s.stage===11&&s.cart<0&&cartTrigger(p)){
-      s.cart=0;s.flicker=.64;cue(s,'cart')
-      tell(s,'Blocked. Turn back and use the side gallery.',4)
+      s.cart=0;s.flicker=.36;cue(s,'cart')
     }
-    if(s.cart>=0&&s.cart<7&&level(p)===4&&p.z<161.9&&p.z>160.85&&p.x<2.38)p.z=161.94
-    if(s.stage===11&&s.cart>1.72&&!s.cartFright&&level(p)===4&&Math.cos(p.yaw)<-.46){
+    if(s.cart>=0&&s.cart<1&&level(p)===4&&p.z<161.37&&p.z>160.85&&Math.abs(p.x)<2)p.z=161.37
+    if(s.stage===11&&s.cart>.62&&!s.cartFright&&level(p)===4&&p.z<165&&Math.cos(p.yaw)<-.46){
       s.cartFright=true
-      if((s.seed>>>3)%3===1){startle(s,false);return}
-      cue(s,'whisper');s.flicker=.61
+      cue(s,'heel');s.flicker=.19
     }
     const q=nearby(p,s)
     const item=key.ap&&!q?fittingAt(p,s):null
     if(item){
       cue(s,useFitting(s,item),0,i)
+      if(item.shelf)s.disturbance.drawer=0
       if(item.shelf&&s.drawerOut)hint(p,'Claim drawer · Gloves, spectacles and a luggage tag.')
       continue
     }
-    const find=s.entered?nearestSecret(s,p):-1
+    const find=s.entered&&s.kit?nearestSecret(s,p):-1
     if(key.ap&&find!==-1&&!q){
       s.secrets[find]=.001;cue(s,'secret')
       for(const a of crew){a.secret=find;a.notice=6}
@@ -637,6 +665,10 @@ function explore(s,u,dt){
       if(s.stage===14&&level(p)===1)cue(s,'phone')
       continue
     }
+    if(s.stage===21&&!q.hide&&(k===4||k===68)){
+      if(key.ap){nightAction(s,k,i,api);return}
+      continue
+    }
     if(k>=44){chapterAction(s,p,key,i,k,crew,api);continue}
     if(q.suite!=null){
       if(key.ap){
@@ -663,7 +695,9 @@ function explore(s,u,dt){
       }
       continue
     }
+    if((s.stage===0||s.stage===10)&&k!==4)continue
     if(!jobs(s).includes(k)){
+      if(s.stage===21)continue
       if(key.ap)hint(p,k===6?'The storm has closed the street.':s.stage===-1?'Wait for everyone to come inside.':'Hold Shift for your notes and map.')
       continue
     }
@@ -756,14 +790,17 @@ export function update(s,input,dt){
   }else if(s.view==='lift'){
     if(updateLift(s,u,dt,cue)){
       s.stage=11;change(s,'walk')
+      const door=landingSpawn(5)
       s.p.slice(0,per(s)).forEach((p,i)=>{
-        position(p,(i%2?1:-1)*(.3+.25*Math.floor(i/2)),166.7+.29*Math.floor(i/2),0,.12)
+        position(p,(i%2?1:-1)*(.3+.25*Math.floor(i/2)),door.z-.26+.29*Math.floor(i/2),0,.12)
         p.slot=0;p.lamp=false;p.inventory=4
       })
     }
   }else if(s.view==='walk'){
     if(s.stage===0&&s.clock>=2.53&&s.clock-dt<2.53)cue(s,'fuse')
     explore(s,u,dt)
+  }else if(s.view==='tag'||s.view==='ledger'){
+    nightChoice(s,u,{cue,tell,change})
   }else if(s.view==='dialogue'){
     if(go&&s.clock>.32){
       s.line++;s.clock=0

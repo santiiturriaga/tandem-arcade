@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright, expect
 out=Path('.tmp/walkcheck')
 out.mkdir(parents=True,exist_ok=True)
 url=sys.argv[1] if len(sys.argv)>1 else Path('docs/temp/hotel/index.html').resolve().as_uri()
-stops='lobby desk property dining windows piano lift east stairs candles baths arrival'.split()
+stops='lobby desk property dining windows piano lift east stairs candles baths pump kitchen arrival'.split()
 with sync_playwright() as pw:
     browser=pw.chromium.launch(args=['--enable-gpu','--enable-unsafe-swiftshader'])
     page=browser.new_page(viewport={'width':1280,'height':720})

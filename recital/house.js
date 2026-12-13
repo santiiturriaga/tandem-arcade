@@ -713,12 +713,12 @@ export function buildHouse(scene){
     for(const mesh of drawer)mesh.position.x=-.565*T.MathUtils.smoothstep(s?.drawer??0,0,1)
     for(let id=0;id<wings.length;id++)if(wings[id])for(const mesh of wings[id])mesh.visible=!!(visible&1<<id)
     const ramp=s?.dark?T.MathUtils.smoothstep(s.backup??12,0,12):1
-    const outage=s?.power===0?1:s?.power===1?1-ramp*(1-dark*.45):dark
+    const outage=s?.power===0?1:s?.power===1?1-ramp*(1-dark*.96):dark
     dark=outage*(1-dawn)
     daylight*=1-dark
-    const live=(1-dark)*(1-flicker*.968)
-    hemi.intensity=.043+.893*live+.26*daylight
-    key.intensity=.06+.494*live+.39*daylight
+    const live=(1-dark)*(1-flicker*.968)*(s?.tour||s?.dark?1:.82)
+    hemi.intensity=.027+.764*live+.22*daylight
+    key.intensity=.038+.412*live+.34*daylight
     hemi.color.copy(warm).lerp(cold,dark)
     key.color.copy(warm).lerp(cold,dark)
     scene.fog.color.copy(day).lerp(night,dark)

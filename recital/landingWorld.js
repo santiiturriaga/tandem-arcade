@@ -1,9 +1,11 @@
 import * as T from 'three'
 import {atelier,PI,sides} from '../mystery/world/noirKit.js'
 import {cart} from './lobbyProps.js'
-import {centerZ,flight} from './liftLayout.js'
+import {centerZ,flight,galleryPlan} from './liftLayout.js'
 import {candleFire} from './landingFire.js'
 import {stairwell,halfLanding} from './landingStairs.js'
+import {tray,envelope,windowBay} from './landingDetails.js'
+import {landingGlimpse} from './landingGlimpse.js'
 import {landingArt} from './landingArt.js'
 
 const half=PI/2,flat=[-half,0,0],front=[half,0,0]
@@ -67,15 +69,16 @@ function door(k,x,z,yaw,i){
     cyl(.422,1.113,.246,.043,.093,gilt,gold,8,.043,front)
     ball(.422,1.113,.296,.069,.069,.071,gilt,gold)
     box(0,1.768,.177,.442,.224,.04,gilt,gold)
-    print(0,1.768,.2,.416,.199,(i%3)*168,178+80*Math.floor(i/3),168,80)
+    if(i<6)print(0,1.768,.2,.416,.199,(i%3)*168,178+80*Math.floor(i/3),168,80)
+    else print(0,1.768,.2,.416,.199,768+((i-6)%4)*64,512+32*Math.floor((i-6)/4),64,32)
   })
 }
-function frame(k,x,z,yaw){
+function frame(k,x,z,yaw,variation=0){
   k.at(x,1.938,z,yaw,()=>{
     k.box(0,0,.046,1.04,1.485,.088,ebony,k.wood)
     k.box(0,0,.093,.988,1.43,.027,gilt,k.gold)
     k.box(0,0,.114,.911,1.356,.021,ink)
-    k.print(0,0,.128,.856,1.289,512,0,256,384)
+    k.print(0,0,.128,.856,1.289,512,640*(variation%5),256,384)
   })
 }
 function portal(k,z){
@@ -88,44 +91,58 @@ function portal(k,z){
   box(0,3.291,z,4,.337,.38,ebony,wood)
   for(const y of [3.103,3.177,3.365])box(0,y,z,4,.031,.401,gilt,gold)
 }
-function gallery(k){
+function gallery(k,p,fifth){
   const {at,box,plane,rod,marble,wood,gold,carpet,print,halo,pool}=k
-  box(0,-.081,1.2,4,.162,14.4,stone,marble)
-  plane(0,.009,1.2,2.037,14.386,0xffffff,carpet,flat,1,7,8,56)
+  const {rear,top,bottom,near,far,z:entry}=p
+  const mid=(rear-6)/2,len=rear+6
+  box(0,-.081,mid,4,.162,len,stone,marble)
+  plane(0,.009,mid,2.037,len-.014,0xffffff,carpet,flat,1,Math.round(len/2),8,Math.ceil(len*4))
   for(const s of sides){
-    for(const u of [1.044,1.161,1.685])box(s*u,.004,1.2,u===1.161?.089:.024,.013,14.4,ink,marble)
-    for(let j=-4;j<6;j++)box(s*1.42,.004,j*1.38,.394,.013,.394,ink,marble,[0,PI*.25,0])
-    wall(k,2*s,-4.918,-s*half,2.164)
-    candle(k,2*s,-4.18,-s*half)
-    candle(k,2*s,6.868,-s*half)
+    for(const u of [1.044,1.161,1.685])box(s*u,.004,mid,u===1.161?.089:.024,.013,len,ink,marble)
+    for(let j=-4;j*1.38<rear-.3;j++)box(s*1.42,.004,j*1.38,.394,.013,.394,ink,marble,[0,PI*.25,0])
+    wall(k,2*s,(top-6)/2,-s*half,top+6)
+    candle(k,2*s,rear-.74,-s*half)
+    door(k,2*s,-5.05,-s*half,s<0?2:3)
   }
-  box(0,3.517,1.2,4.1,.135,14.4,0x74563d,marble)
-  for(const x of [-1.14,1.14])box(x,3.412,1.2,.078,.082,14.4,bronze,gold)
-  wall(k,-2,3.645,half,9.51)
-  wall(k,2,7.43,-half,1.94)
-  wall(k,2,1.45,-half,5.12)
-  for(const z of [-3.79,3.93,6.49,-5.79])portal(k,z)
-  for(const [i,[x,z]] of [[-2,5.22],[-2,.05],[-2,-5.05],[2,-5.05]].entries())
-    door(k,x,z,x<0?half:-half,i)
-  frame(k,2,1.697,-half)
-  for(const [x,z] of [[-2,3.41],[-2,-.92],[2,3.116],[2,.312]])
-    candle(k,x,z,x===-2?half:-half)
-  box(0,2.877,3.93,2.521,.451,.091,bronze,gold)
-  print(0,2.876,3.983,2.48,.405,0,0,512,92)
-  at(0,2.876,3.877,PI,()=>print(0,0,0,2.48,.405,0,420,512,88))
-  for(const [x,z] of [[2,5.23],[2,-2.47],[-2,-2.47]]){
-    const d=z>0?2.45:2.728
-    box(x,3.083,z,.274,.719,d,ink,wood)
-    box(x,2.727,z,.38,.053,d,gilt,gold)
-    box(x,2.665,z,.301,.065,d-.44,0xffd79c,k.lamps)
-    halo(x,2.643,z,2.17,1.074,0xffa452,.048)
-    pool(x,2.49,z,2.67,0xffb666,2.4)
+  box(0,3.517,mid,4.1,.135,len,0x74563d,marble)
+  for(const x of [-1.14,1.14])box(x,3.412,mid,.078,.082,len,bronze,gold)
+  wall(k,-2,(rear+bottom)/2,half,rear-bottom)
+  wall(k,2,(rear+far)/2,-half,rear-far)
+  wall(k,2,(bottom+near)/2,-half,near-bottom)
+  for(const z of [top,near,far,-5.79])portal(k,z)
+  door(k,-2,entry,half,0)
+  door(k,-2,.27,half,1)
+  frame(k,2,1.405,-half)
+  candle(k,-2,3.68,half)
+  candle(k,2,2.65,-half)
+  if(fifth){
+    portal(k,3.91)
+    door(k,2,5.63,-half,6)
+    door(k,-2,6.93,half,7)
+    door(k,2,13.38,-half,8)
+    frame(k,-2,14.72,half,2)
+    candle(k,-2,12.85,half)
+    candle(k,2,7.53,-half)
+    candle(k,-2,8.33,half)
+    candle(k,2,14.53,-half)
+    tray(k,1.595,13.03,-half)
+    envelope(k,-1.536,6.87,.21)
+  }
+  box(0,2.877,near,2.521,.451,.091,bronze,gold)
+  print(0,2.876,near+.053,2.48,.405,0,0,512,92)
+  at(0,2.876,near-.053,PI,()=>print(0,0,0,2.48,.405,0,420,512,88))
+  for(const [x,z] of [[2,entry],[2,-2.5],[-2,-2.5]]){
+    box(x,3.083,z,.274,.719,3.4,ink,wood)
+    box(x,2.727,z,.38,.053,3.4,gilt,gold)
+    box(x,2.665,z,.301,.065,2.96,0xffd79c,k.lamps)
+    halo(x,2.643,z,2.17,1.074,0xffa452,.033)
+    pool(x,2.49,z,2.67,0xffb666,1.45)
     if(z<0)at(x,2.995,z,x>0?half:-half,()=>{
       box(0,0,.154,1.51,.417,.064,bronze,gold)
       print(0,0,.193,1.463,.364,768,x>0?252:451,256,x>0?109:60)
     })
   }
-  for(const z of [5.323,.4,-4.772]){
+  for(const z of fifth?[15.14,10,5.92,.4,-4.772]:[entry,.4,-4.772]){
     for(const [r,h,y,col] of [[.385,.083,3.402,bronze],[.085,.267,3.255,gilt],[.34,.065,3.109,bronze],[.315,.104,3.025,stone],[.271,.058,2.951,gilt],[.202,.067,2.889,stone]])
       k.cyl(0,y,z,r,h,col,col===stone?k.lamps:gold,16)
     for(let j=0;j<8;j++){
@@ -136,58 +153,79 @@ function gallery(k){
   stairwell(k)
 }
 
-function wings(k){
+function wings(k,p){
   const {at,box,plane,carpet,print,marble,gold,wood}=k
-  // Two long runs and one return, with the carpet turning at the end.
-  for(const [x,z,w,d] of [[9,5.235,14,2.45],[9,-2.475,14,2.73],[14.5,1.45,3,5.12],[-7,-2.475,10,2.73]]){
-    box(x,-.081,z,w,.162,d,stone,marble)
-    box(x,3.517,z,w,.135,d,0x74563d,marble)
-    const side=w>d
-    at(x,0,z,side?half:0,()=>{
-      const length=side?w:d
-      plane(0,.01,0,1.53,length,0xffffff,carpet,flat,1,Math.round(length/1.58),5,Math.ceil(length*4))
-      for(const t of sides){
-        box(t*.862,.004,0,.061,.01,length,ink,marble)
-        box(t*.772,3.412,0,.051,.073,length,bronze,gold)
+  const {west,east,top,bottom,left,right,inner,near,far,turn,end,z}=p
+  const x1=(left+right)/2,x2=(inner+east)/2,z2=(turn+end)/2
+  // Tile the corridor with straight runners and inset square corner rugs.
+  function tile(l,r,a,b,vertical=false){
+    const x=(l+r)/2,y=(a+b)/2,w=r-l,d=b-a
+    box(x,-.081,y,w,.162,d,stone,marble)
+    box(x,3.517,y,w,.135,d,0x74563d,marble)
+    at(x,0,y,vertical?0:half,()=>{
+      const len=vertical?d+1.37:w
+      plane(0,vertical?.011:.01,0,1.912,len,0xffffff,carpet,flat,1,Math.max(1,Math.round(len/1.93)),7,Math.ceil(len*4))
+      for(const s of sides){
+        box(s*1.041,.004,0,.061,.01,len,ink,marble)
+        box(s*1.07,3.412,0,.051,.073,vertical?d:w,bronze,gold)
       }
     })
   }
-  wall(k,9,6.46,PI,14);wall(k,9,-3.84,0,14)
-  wall(k,16,1.31,-half,10.3);wall(k,13,1.45,half,5.12)
-  wall(k,7.5,4.01,0,11);wall(k,7.5,-1.11,PI,11)
-  wall(k,-7,-3.84,0,10);wall(k,-7,-1.11,PI,10)
-  wall(k,-12,-2.475,half,2.73)
-  for(const [x,z,yaw] of [[-12,-2.475,half],[13,1.45,half],[16,1.45,-half],
-    [-7,-3.84,0],[-5,-1.11,PI],[5,-1.11,PI],[10,-1.11,PI],[5,4.01,0],[10,4.01,0]])
-    frame(k,x,z,yaw)
-  door(k,7.6,6.46,PI,4);door(k,7.6,-3.84,0,5)
-  for(const [z,yaw] of [[6.46,PI],[-3.84,0],[4.01,0],[-1.11,PI]]){
-    for(const x of (z===6.46||z===-3.84?[3.7,6.32,8.88,12.04,15.55]:[2.69,7.5,12.38]))
-      candle(k,x,z,yaw)
-    if(z<0)for(const x of [-3.6,-8.22,-11.3])candle(k,x,z,yaw)
+  tile(west,-2,top,bottom)
+  tile(2,east,top,bottom)
+  tile(2,right,near,far)
+  tile(left,right,far,turn,true)
+  tile(left,east,turn,end)
+  tile(inner,east,bottom,turn,true)
+  for(const [x,y] of [[x1,z],[x1,z2],[x2,z2],[x2,-2.5]]){
+    box(x,.012,y,2.16,.008,2.16,ink,marble)
+    plane(x,.017,y,2.06,2.06,0xffffff,carpet,flat,1,1,7,7)
+    for(const s of sides)for(const t of sides)box(x+s*.973,.018,y+t*.973,.078,.005,.078,gilt,gold,[0,PI*.25,0])
   }
-  for(const z of [-1.49,4.27])candle(k,16,z,-half)
-  for(const z of [.065,2.848])candle(k,13,z,half)
-  for(const [x,z,yaw] of [[16,5.158,-half],[14.54,-3.84,0]]){
-    at(x,1.84,z,yaw,()=>{
+  for(const [l,r,y,yaw] of [[2,east,top,0],[west,-2,top,0],[west,-2,bottom,PI],[2,inner,bottom,PI],
+    [2,right,near,0],[2,left,far,PI],[right,inner,turn,0],[left,east,end,PI]])
+    wall(k,(l+r)/2,y,yaw,r-l)
+  for(const [x,a,b,yaw] of [[west,top,bottom,half],[east,top,end,-half],[inner,bottom,turn,half],
+    [left,far,end,half],[right,near,turn,-half]])wall(k,x,(a+b)/2,yaw,b-a)
+  for(const [i,[x,y,yaw]] of [[-7,top,0],[-4.6,bottom,PI],[4.8,bottom,PI],[12.45,bottom,PI],
+    [17.3,top,0],[4.57,near,0],[8.3,far,PI],[15.16,turn,0],[19.18,end,PI],
+    [inner,2.4,half],[left,z2,half]].entries())frame(k,x,y,yaw,i)
+  for(const [i,[x,y,yaw]] of [[7.18,near,0],[7.6,top,0],[15.74,end,PI],[inner,6.25,half],
+    [-10.14,bottom,PI],[14.31,top,0]].entries())door(k,x,y,yaw,i<2?i+4:i+7)
+  tray(k,7.63,near+.39,0)
+  envelope(k,14.27,top+.58,-.34)
+  envelope(k,14.1,top+.96,-.16)
+  for(const [y,yaw,xs] of [[top,0,[-14.85,-8.59,-3.49,3.23,8.83,15.56,20.17]],
+    [bottom,PI,[-12.21,-6.12,6.11,11.13,17.53]],[near,0,[3.05,8.64,11.85]],
+    [far,PI,[5.88]],[turn,0,[17.75]],[end,PI,[10.26,14.21,21.08]]])
+    for(const x of xs)candle(k,x,y,yaw)
+  for(const y of [-.13,4.28,turn-.71])candle(k,inner,y,half)
+  for(const y of [1.12,turn-.4])candle(k,east,y,-half)
+  windowBay(k,west,-2.5,half)
+  windowBay(k,east,3.57,-half)
+  windowBay(k,east,turn-1.98,-half)
+  // Instructions face the traveller as they round each blind bend.
+  for(const [x,y,yaw,goRight] of [[right,z,-half,true],[x1,end,PI,false],
+    [east,z2,-half,false],[x2,top,0,false]]){
+    at(x,1.84,y,yaw,()=>{
       box(0,0,.043,1.54,.478,.08,bronze,gold)
-      print(0,0,.09,1.488,.428,768,451,256,60)
+      print(0,0,.09,1.488,.428,768,goRight?252:451,256,goRight?109:60)
     })
   }
-  // Paired fluted pilasters break up the long runs without narrowing them.
-  for(const x of [4.38,10.99,-6.17])for(const z of x<0?[-2.475]:[5.235,-2.475]){
-    const d=z>0?2.45:2.73
-    box(x,3.27,z,.26,.38,d,ebony,wood)
-    box(x,3.07,z,.29,.035,d,gilt,gold)
-    for(const s of sides){
-      const u=z+s*(d/2-.068)
-      box(x,1.53,u,.206,3.06,.134,walnut,wood)
-      for(const dx of [-.081,0,.081])box(x+dx,1.66,u-s*.075,.015,2.609,.023,bronze,gold)
-      for(const y of [.22,2.966])box(x,y,u,.279,.144,.194,bronze,gold)
-    }
+  for(const [x,y,yaw] of [[5.33,z,half],[17.91,z2,half],[x2,4.9,0],[x2,turn-.47,0],
+    [5.94,-2.5,half],[11.91,-2.5,half],[18.98,-2.5,half],[-6.13,-2.5,half],[-12.87,-2.5,half]]){
+    at(x,0,y,yaw,()=>{
+      box(0,3.27,0,3.4,.38,.26,ebony,wood)
+      box(0,3.07,0,3.4,.035,.29,gilt,gold)
+      for(const s of sides){
+        const u=s*1.632
+        box(u,1.53,0,.134,3.06,.206,walnut,wood)
+        for(const dz of [-.081,0,.081])box(u-s*.075,1.66,dz,.023,2.609,.015,bronze,gold)
+        for(const v of [.22,2.966])box(u,v,0,.194,.144,.279,bronze,gold)
+      }
+    })
   }
 }
-
 function trolley(k,batch,root){
   const make=fn=>assembly(k,batch,root,fn)
   const rig=make(()=>cart({...k,velvet:k.matte,shade(){}}))
@@ -211,7 +249,7 @@ function trolley(k,batch,root){
   root.add(glow)
   return (show,t)=>{
     pivot.visible=casework.visible=shadow.visible=show
-    glow.intensity=show?1.71:0
+    glow.intensity=show?.44+1.33*smooth((t+.02)/.3):0
     if(!show)return
     const roll=smooth(t/.593),tip=Math.max(0,Math.min(1,(t-.412)/.568))**1.74
     const recoil=t>.98?Math.abs(Math.sin((t-.98)*17))*Math.exp(-9*(t-.98)):0
@@ -309,7 +347,14 @@ export function buildLanding(scene){
   // galleries remain in place across the network band change on the turn.
   const models=new T.Group()
   const make=fn=>assembly(k,batch,models,fn)
-  const core=make(()=>gallery(k)),wing=make(()=>wings(k))
+  const standard=galleryPlan(false),long=galleryPlan(true)
+  const core=make(()=>gallery(k,standard,false)),wing=make(()=>wings(k,standard))
+  // Bake separate light pools so the shorter floors don't cast light through
+  // the extended gallery. Both kits still address the same print atlas.
+  const extended=atelier(batch,19389),longFire=candleFire(extended)
+  Object.assign(extended,art,longFire,{lamps:k.lamps,print:art.printer(extended)})
+  const fifthCore=assembly(extended,batch,models,()=>gallery(extended,long,true))
+  const fifthWing=assembly(extended,batch,models,()=>wings(extended,long))
   const rear=make(()=>wall(k,0,8.387,PI,4))
   const lift=make(()=>elevator(k,0,0,0,status))
   const service=make(()=>serviceDoor(k))
@@ -351,9 +396,10 @@ export function buildLanding(scene){
     const group=new T.Group()
     const add=model=>{const part=model.clone();group.add(part);return part}
     root.add(group)
-    add(core)
-    const side=add(wing),back=add(rear),car=add(lift)
-    car.position.set(f<5?-2:0,0,f<5?2:8.387)
+    add(f===5?fifthCore:core)
+    const side=add(f===5?fifthWing:wing),back=add(rear),car=add(lift)
+    if(f===5)back.position.z=long.rear-standard.rear
+    car.position.set(f<5?-2:0,0,f<5?2:8.387+back.position.z)
     car.rotation.y=f<5?half:PI
     if(f<5)add(service)
     if(f===2)add(bottom)
@@ -365,16 +411,17 @@ export function buildLanding(scene){
   const trolleyRoot=new T.Group()
   root.add(trolleyRoot)
   const cartPose=trolley(k,batch,trolleyRoot)
+  const glimpse=landingGlimpse(fn=>assembly(k,batch,root,fn),k,long)
   const hemi=new T.HemisphereLight(0xc6d6fb,0xa38b9c,.23)
   const light=new T.DirectionalLight(0xb1c4ff,.15)
   light.position.set(-4,6,2)
   root.add(hemi,light,light.target)
-  const sideGlow=k.light(3.51,2.788,5.327,0xffb377,1.8,4.68)
+  const sideGlow=k.light(2.3,1.87,5.327,0xffb377,1.8,4.68)
   root.add(sideGlow)
-  function update(s,floor,reduced,inCar=null){
+  function update(s,floor,reduced,inCar=null,who=0,yaw=s.p?.[who]?.yaw,pitch=s.p?.[who]?.pitch){
     const parent=inCar||scene
     if(root.parent!==parent)parent.add(root)
-    root.position.z=inCar?0:centerZ(floor)
+    root.position.z=inCar?standard.rear-long.rear:centerZ(floor)
     for(const {f,group,side,back,car} of levels){
       group.position.y=(f-floor)*2*flight.rise
       group.visible=Math.abs(f-floor)<=1
@@ -382,16 +429,21 @@ export function buildLanding(scene){
       back.visible=car.visible=f!==floor||!inCar
     }
     status.color.set(s.power?0xffcc7a:0xb12815)
-    k.lamps.color.setScalar(s.power?1.17:.021)
     const time=s.t||0,power=s.power||0,bolt=reduced?0:s.bolt||0
     const flicker=reduced?0:.094*Math.sin(9.187*time)*Math.sin(5.903*time)
-    hemi.intensity=.207+.418*power+bolt*.73
-    light.intensity=.131+.215*power+.21*bolt
-    sideGlow.intensity=1.57+1.04*power+flicker
+    const sag=reduced||s.tour?0:Math.max(0,Math.sin(time*.89+.7))**36*(.26+.22*Math.sin(time*24))
+    k.lamps.color.setScalar(power?1.17-.43*sag:.021+.092*sag)
+    const night=floor===5?.037:.066
+    hemi.intensity=night*(1-.24*sag)+.564*power+bolt*.73
+    light.intensity=night*.57+.291*power+.21*bolt
+    sideGlow.position.z=floor===5?long.z:standard.z
+    sideGlow.intensity=(1.29+1.31*power+flicker)*(1-sag)
+    longFire.flicker(time,reduced)
+    glimpse(s,floor,who,yaw,pitch,reduced,!!inCar)
     fire.flicker(time,reduced)
     art.exposure(power)
     trolleyRoot.position.y=(5-floor)*2*flight.rise
-    cartPose(Math.abs(5-floor)<=1,s.cart??-1)
+    cartPose(Math.abs(5-floor)<=1,s.tour?-1:s.cart??-1)
   }
   return {update}
 }

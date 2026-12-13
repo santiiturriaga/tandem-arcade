@@ -13,7 +13,7 @@ export function fittings(){
 export function fittingAt(p,s){
   if(p.hidden||p.arrival||!s.leaves)return null
   const dx=propertyShelf.x-p.x,dz=propertyShelf.z-p.z
-  if(dx>0&&Math.hypot(dx,dz)<2.55&&Math.sin(p.yaw)>.48){
+  if((s.kit||s.tour)&&dx>0&&Math.hypot(dx,dz)<2.55&&Math.sin(p.yaw)>.48){
     return {shelf:true,label:s.drawerOut?'Close the drawer':'Search the drawer'}
   }
   const start=p.z<20?0:6

@@ -56,7 +56,7 @@ function hand(b,d,scale=1){
   }
 }
 
-// Long shoulders and a featureless ivory shell. The unfinished half of a
+// Long shoulders and a cracked ivory shell. The unfinished half of a
 // gilded aureole stays still as the head rocks beneath it.
 function sentinel({b,joint,rand}){
   const trunk=joint(null,0,1140,0)
@@ -85,6 +85,14 @@ function sentinel({b,joint,rand}){
     }
   }
   b.body([[868,101,91],[1008,91,85,52],[1240,48,55,93]],linen)
+  // Uneven lengths of funeral gauze and heavy pendants hang free of
+  // the rigid solar crown. They outline the head against a dark wall.
+  for(const d of sides)for(let j=0;j<6;j++){
+    const a=1.18+.156*j,x=d*302*sin(a),y=1216+302*cos(a)
+    const end=y-364-rand()*591
+    b.cord([[x,y,-39],[x*1.28,y-286,-152],[x*1.46,end,-101]],j%2?4:7,j%2?gold:teal,4,7)
+    b.gem(x*1.46,end,-101,13,51,12,j%2?cold:gold,4,3)
+  }
   const head=joint(trunk,0,1233,111)
   b.body([[-201,0,0,73],[-183,54,95,23],[-133,92,125,6],[-71,118,140],
     [-7,130,151],[78,131,153],[142,115,132],[192,64,78],[208,0,0]],ivory,32,(p,a,v)=>{
@@ -92,6 +100,16 @@ function sentinel({b,joint,rand}){
     p[2]+=max(0,cos(a))**24*19*sin(v*PI)
     return p
   })
+  b.gem(0,5,162,42,108,19,jet,14,8)
+  b.gem(0,14,179,10,69,9,cold,8,6)
+  for(const d of sides){
+    b.cord([[d*7,176,101],[d*28,123,147],[d*48,72,155],
+      [d*43,12,167],[d*28,-91,158],[d*4,-161,129,.18]],6,gold,5,13)
+    b.cord([[d*37,40,161],[d*68,48,138],[d*74,17,134],
+      [d*103,8,99],[d*119,-33,62,.09]],4,jet,4,8)
+    b.cord([[d*81,-31,121],[d*68,-71,126],[d*74,-114,105],
+      [d*54,-171,83,.15]],3,jet,4,7)
+  }
   for(const d of sides)for(let j=0;j<6;j++){
     const x=d*(115+j*9)
     b.cord([[0,179,-51],[x,90,-45],[x,-44,14],[x+d*27,-227,-39],
@@ -131,6 +149,19 @@ function skitter({b,joint,rand}){
       [d*266*r,-49,z+59],[d*156*r,-152,z+88,.13]],22,j%2?linen:ash,7,10)
     b.gem(0,215*r,z,24,19,37,j%3?gold:fire)
   }
+  // The recurved tail carries a cluster of ember sacs behind the
+  // ribbed abdomen. Its weight counters the lunge of the forelegs.
+  const tail=joint(torso,0,59,-410)
+  for(let j=0;j<8;j++){
+    const a=j*.355,r=119-6*j
+    const z=-261*sin(a),y=267*(1-cos(a))
+    b.gem(0,y,z,r,r,r, j%2?jet:'#513a3d',10,6)
+    for(const d of sides)b.gem(d*r*.91,y,z,19,23,24,fire)
+  }
+  for(const d of sides){
+    b.cord([[d*36,446,-188],[d*83,543,-92],[d*49,547,79],[d*7,449,184,.018]],31,ivory,6,10)
+  }
+  b.gem(0,498,-55,53,63,101,fire,12,7)
   const skull=joint(torso,0,42,312)
   b.gem(0,13,78,189,148,202,linen,20,11)
   b.gem(0,-44,201,135,113,134,jet,18,9)
@@ -141,6 +172,10 @@ function skitter({b,joint,rand}){
       b.gem(x,y,z+25,17-i,14,16,fire,10,5)
       b.cord([[x,102,z-68],[x*1.07,81,z+21],[x*1.29,58,z+37,.24]],12,ash)
     }
+    b.cord([[d*125,-43,148],[d*211,-39,289],[d*205,-83,408,.72],
+      [d*127,-138,506,.43],[d*48,-103,493,.012]],44,ivory,7,12)
+    b.cord([[d*138,77,139],[d*203,143,243],[d*267,174,188],
+      [d*329,209,41,.06]],16,jet)
     for(let j=0;j<7;j++){
       const x=d*(26+17*j)
       b.cord([[x,-16,264],[x*1.4,-64,328],[x*1.3,-139,348],
@@ -166,6 +201,7 @@ function skitter({b,joint,rand}){
   return (t,hit)=>{
     torso.position.y=425+12*sin(12*t)+153*hit
     torso.rotation.set(-.43*hit,.05*sin(6*t),.044*sin(6*t))
+    tail.rotation.set(-.19+.13*cos(4*t)-.48*hit,0,.21*sin(3.8*t))
     skull.rotation.set(.123*sin(t*4.1)-.54*hit,.17*sin(t*3.7),.084*cos(7*t))
     for(const {leg,shin,j,d} of legs){
       const phase=t*6.4+(d<0?PI:0)+j*PI
@@ -174,6 +210,37 @@ function skitter({b,joint,rand}){
       shin.rotation.z=d*(.22*lift+.27*hit)
     }
   }
+}
+
+// Scalloped moth wings are pleated between the leading ribs. The
+// eyespots, faded bands and veins share the surface's vertex colours.
+function moth(b,joint,trunk,d){
+  const wing=joint(trunk,142*d,294,-99)
+  const spot=tone('#ff7f34',2.42),rim='#d8935f'
+  const point=(a,r)=>{
+    const len=789+294*Math.sin(a*2.71)+82*cos(a*6.28)-319*Math.exp(-((a-.53)**2)/.004)
+    const t=1.27-2.46*a
+    const scallop=39*(.55-.45*cos(a*56.55))*r**5
+    const x=r*(len-scallop)*cos(t),y=r*(len-scallop)*sin(t)
+    return [d*x,y,-r*(191+95*sin(a*4.7)+27*cos(a*56.55))+49*sin(PI*r)]
+  }
+  b.grid(54,26,(u,v)=>{
+    const [x,y,z]=point(u,v)
+    const dist=Math.hypot((x*d-519)*1.13,(y-523)*.88)
+    const eye=dist<39?spot:dist<87?jet:dist<107?rim:dist<142?'#542b35':null
+    const pigment=eye||(v>.94?jet:v>.86?rim:v>.82?jet:v>.71?'#913e34':v>.675?jet:'#572139')
+    return [x,y,z,pigment,.65+.23*cos(56.55*u)+.14*cos(v*43.+9*u)]
+  })
+  for(let j=0;j<=9;j++){
+    const path=[]
+    for(let i=0;i<=5;i++)path.push([...point(j/9,i/5),1-i*.147])
+    b.cord(path,j===0?21:11,j%3?jet:gold,4,8)
+  }
+  for(let j=0;j<3;j++){
+    const [x,y,z]=point(.72+j*.097,.95)
+    b.cord([[x,y,z],[x+d*27,y-129,z],[x-d*104,y-401+j*81,z+61,.01]],21,j===1?gold:jet,4,9)
+  }
+  return wing
 }
 
 function watcher({b,joint,rand}){
@@ -192,6 +259,7 @@ function watcher({b,joint,rand}){
     })
     trails.push(trail)
   }
+  const wings=sides.map(d=>moth(b,joint,trunk,d))
   const hood=joint(trunk,0,543,38)
   // A continuous hollow cowl, inner lining and a narrow gilt lip.
   b.grid(48,17,(u,v)=>{
@@ -202,8 +270,12 @@ function watcher({b,joint,rand}){
       v>.95?gold:'#292337',.85+.014*edge]
   },true)
   b.gem(0,0,91,186,227,123,'#040308',24,13)
+  b.gem(0,18,217,98,63,32,fire,20,9)
+  b.gem(0,18,245,19,54,12,jet,10,6)
+  b.gem(-21,39,259,10,9,7,ivory)
   for(const d of sides){
-    b.gem(d*43,13,216,16,9,10,fire,12,5,d*.26)
+    b.cord([[d*44,180,104],[d*93,337,125],[d*214,469,93],[d*268,576,-18,.11]],13,gold,5,12)
+    b.cord([[d*17,-63,203],[d*39,-119,214],[d*33,-176,201,.15]],6,fire)
     for(let i=0;i<5;i++){
       const x=d*(113+i*16)
       b.cord([[x,136,209],[x*1.22,17,226],[x*1.26,-168,214],[x*1.48,-378-i*29,114,.06]],9+i*2,i%3?jet:linen,5,9)
@@ -224,6 +296,7 @@ function watcher({b,joint,rand}){
     trunk.position.y=1292+103*sin(2.11*t)+98*hit
     trunk.rotation.set(.11-.43*hit,.16*sin(t*.92),.082*sin(t*1.77))
     hood.rotation.set(.179*sin(t*2),-.175*sin(t*.92),.24*cos(1.2*t))
+    wings.forEach((wing,i)=>wing.rotation.set(-.16+.09*sin(3*t),sides[i]*(.44+.59*sin(4*t)+.46*hit),sides[i]*.11*cos(4*t)))
     trails.forEach((bone,i)=>bone.rotation.set(.14*sin(3*t+i)+.16,0,.12*cos(2*t+i)))
     for(const {upper,elbow,wrist,d} of arms){
       upper.rotation.set(-.33-.17*sin(t*2+d),0,d*(.68+.33*sin(t*2)))

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {PI,tau,sides,surface,oval,path,noise,radial} from '../mystery/world/noirKit.js'
+import {manometer,handwheel} from './amenityFittings.js'
 import {palm} from './lobbyProps.js'
 const half=PI/2,flat=[-half,0,0],front=[half,0,0]
 const {sin,cos}=Math
@@ -104,7 +105,8 @@ function arcade(k,art){
       rod([x,7.963,z],[x,5.811,z],.042,brass,gold)
       for(const [y,r,h,c] of [[5.786,.775,.117,brass],[5.553,.65,.342,glow],[5.339,.632,.066,brass],[5.248,.44,.158,glow],[5.146,.378,.065,brass]])
         cyl(x,y,z,r,h,c,c===glow?basic:gold,20)
-      halo(x,5.383,z,3.13,2.508,0xffcf86,.43)
+      halo(x,5.055,z,3.13,2.508,0xffcf86,.43)
+      k.spill(x,z,4.66,5.78,0xffbb6d)
       pool(x,4.382,z,5.73,0xffd392,1.684)
     }
   }
@@ -125,12 +127,38 @@ function deck(k){
       box(0,h/2,-.5+s*(7.478+t),10.808+2*t-w,h,w,c,m)
     }
     for(let j=-1;j<=1;j++)at(s*12.011,0,j*5.33,-s*half,()=>{
+      k.shade(0,.019,4.8,2.19)
+      for(const t of sides){
+        box(1.519*t,.817,-.023,.075,.087,1.027,brass,gold)
+        box(1.519*t,.68,.382,.075,.286,.081,bronze,gold)
+      }
       for(const t of sides)for(const b of sides)box(t*1.288,.271,b*.442,.088,.519,.083,bronze,gold)
       box(0,.469,0,3.32,.132,1.144,ink,k.wood)
-      box(0,.588,0,3.18,.151,1.086,stone,marble)
-      box(0,1.013,-.423,3.27,.794,.173,aqua,k.wood,[-.232,0,0])
-      for(let i=0;i<3;i++)box(-.876,.719+i*.095,.043,.807,.094,.615,i%2?0xeeeece:0x9acebf,marble,[0,-.098*i,0])
+      k.cast(0,.588,0,3.18,.151,1.086,.071,stone,marble)
+      k.cast(0,1.013,-.423,3.27,.794,.173,.079,aqua,k.wood,[-.232,0,0])
+      for(let i=-6;i<=6;i++)box(i*.224,1.019,-.336,.013,.693,.011,ink,k.wood,[-.232,0,0])
+      const stack=j===s?.731:-.748
+      for(let i=0;i<3;i++)at(stack,.716+i*.095,.061,-.098*i,()=>{
+        k.cast(0,0,0,.807,.099,.616,.047,i%2?0xeeeece:0x9acebf,k.matte)
+        for(const t of sides)box(t*.299,0,.309,.024,.052,.004,ink,k.matte)
+      })
+      if(j!==0)return
+      // A cork float with four canvas bindings and a laced perimeter rope.
+      at(0,2.248,-1.247,0,()=>{
+        k.ring(0,0,0,.459,.126,0xb83f25,k.matte,null,tau,48,12)
+        const rope=[]
+        for(let i=0;i<4;i++){
+          const a=i*half
+          k.ring(0,0,0,.459,.131,stone,k.matte,[0,0,a-.19],.38,6,12)
+          rope.push([.604*cos(a),.604*sin(a),0],[.711*cos(a+PI/4),.711*sin(a+PI/4),0])
+        }
+        k.pipe(rope,.021,stone,k.matte,48,6,true)
+        for(const t of sides)rod([t*.248,.44,-.231],[t*.248,.44,.013],.041,brass,gold)
+      })
     })
+    for(const z of [-6.209,-.5,5.217])at(s*5.93,.047,z,s*half,()=>{
+      k.label(0,0,0,.849,.245,'1.75  M')
+    },-half)
     for(const z of [-5.238,4.44]){
       const x=s*5.256
       if(s>0&&z<0)continue
@@ -151,44 +179,100 @@ function deck(k){
 }
 
 function machinery(k){
-  const {at,box,cyl,ring,rod,pipe,gold,metal,marble,label,pool}=k
-  const red=k.unlit(),uv=k.unlit()
-  at(-8.8,0,-10.733,0,()=>{
-    box(0,.141,0,3.35,.282,1.59,ink,marble)
-    box(0,.853,0,3.142,1.17,1.382,aqua,metal)
-    box(0,1.495,0,3.29,.139,1.508,brass,gold)
+  const {at,box,ball,cyl,ring,rod,pipe,gold,metal,cast,label,pool}=k
+  const status=k.unlit(),uv=k.unlit(),gauge=manometer(k)
+  const enamel=0x25615d,iron=0x1a3136,copper=0xb96332
+  const bolt=(x,y,z,r=.022)=>cyl(x,y,z,r,.026,brass,gold,6,r,front)
+  const X=-8.8,Z=-10.733
+  at(X,0,Z,0,()=>{
+    k.shade(0,.1,5.18,2.71)
+    cast(0,.127,0,3.32,.246,1.591,.068,ink)
+    cast(0,.834,0,3.15,1.194,1.382,.101,enamel)
+    cast(0,1.43,0,3.24,.134,1.472,.043,iron)
+    box(0,1.374,.694,3.115,.024,.059,brass,gold)
     for(const s of sides){
-      const x=1.024*s
-      cyl(x,1.836,.129,.327,2.273,bronze,metal,16)
-      for(const y of [1.676,2.031,2.86])cyl(x,y,.129,.383,.075,brass,gold,16)
-      pipe([[x,2.855,.129],[x,3.18,.129],[x,3.4,-.091],[x,3.4,-.95]],.172,aqua,metal,16,10)
-      for(let i=-3;i<=3;i++)box(x,.938+.089*i,.711,.617,.042,.064,ink,marble)
+      const x=1.066*s
+      // Ribbed filter housings and flanged supply lines through the wall.
+      for(const [y,h,r,c] of [[1.54,.139,.399,iron],[1.676,.171,.329,copper],[1.799,.084,.374,brass],[2.127,.617,.338,enamel],[2.474,.09,.366,brass]]){
+        cyl(x,y,-.103,r,h,c,c===brass?gold:metal,32)
+      }
+      ball(x,2.51,-.103,.337,.218,.337,copper,metal,26)
+      for(let j=0;j<16;j++){
+        const a=j*tau/16
+        cyl(x+.338*sin(a),2.127,-.103+.338*cos(a),.016,.582,bronze,gold,6)
+        if(j%2===0)cyl(x+.356*sin(a),1.63,-.103+.356*cos(a),.026,.05,brass,gold,6)
+      }
+      pipe([[x,2.639,-.103],[x,2.957,-.103],[x,3.126,-.158],[x,3.224,-.291],[x,3.252,-.529],[x,3.252,-.975]],.137,copper,metal,24,20)
+      for(const y of [2.718,2.903])cyl(x,y,-.103,.175,.061,brass,gold,24)
+      cyl(x,3.252,-.807,.274,.139,iron,metal,28,.274,front)
+      pipe([[x,2.552,.115],[x,2.552,.423],[x-.128*s,2.552,.531],[s*.355,2.552,.531],[s*.29,2.451,.531],[s*.29,2.19,.531]],.048,copper,metal,23,10)
+      for(const y of [2.301,2.416])cyl(s*.29,y,.531,.074,.063,brass,gold,10)
+      // Louvered inspection doors, each with a brass pull and screw heads.
+      cast(x,.808,.688,.817,.971,.085,.042,iron)
+      box(x,.809,.735,.699,.822,.024,bronze,gold)
+      box(x,.808,.752,.656,.784,.018,0x091417,metal)
+      for(let i=-3;i<=3;i++)box(x,.811+i*.103,.777,.635,.065,.059,enamel,metal,[.553,0,0])
+      for(const p of sides)for(const q of sides)bolt(x+p*.369,.81+q*.437,.738)
     }
-    box(0,1.394,.728,1.113,1.819,.198,ink,marble)
-    label(0,2.068,.858,.971,.315,'PUMP')
+    cast(0,1.325,.574,1.318,1.836,.452,.105,iron)
+    cast(0,1.327,.802,1.248,1.761,.082,.041,brass,gold)
+    cast(0,1.327,.846,1.193,1.711,.049,.024,0x132b30)
     for(const s of sides){
-      cyl(s*.242,1.637,.86,.176,.068,brass,gold,18,.176,front)
-      cyl(s*.242,1.637,.907,.145,.039,stone,marble,16,.145,front)
-      rod([s*.242,1.637,.93],[s*.174,1.727,.93],.012,ink,metal)
+      for(const t of sides)bolt(s*.533,1.327+t*.788,.877,.025)
+      gauge(s*.266,1.585,.889)
+      box(s*.435,.992,.88,.021,.462,.016,bronze,gold)
     }
-    box(0,1.117,.866,.348,.431,.143,bronze,gold)
-    box(0,1.117,.963,.239,.314,.063,0xffffff,red)
-    pool(0,2.452,1.553,3.14,0xffd998,2.35)
+    label(0,2.015,.884,.94,.209,'P U M P')
+    label(0,.611,.886,.857,.159,'FILTER   Nº  2')
+    cast(0,1.013,.885,.486,.532,.057,.028,bronze,gold)
+    cast(0,1.013,.92,.431,.478,.04,.02,iron)
+    box(0,1.018,.944,.142,.379,.013,0x090d0e,metal)
+    for(const s of sides){
+      cyl(.335*s,1.046,.894,.069,.063,brass,gold,20,.069,front)
+      ball(.335*s,1.046,.927,.051,.051,.032,0xffffff,status,16)
+    }
+    cast(0,2.284,.774,1.107,.083,.508,.039,enamel)
+    box(0,2.238,.942,.853,.034,.139,glow,k.basic)
+    k.halo(0,2.213,1.02,1.31,.464,0xffcb79,.48)
+    pool(0,2.438,1.09,1.856,0xffbd75,.44)
   })
   at(6.119,0,-4.8,half,()=>{
-    cyl(0,.592,0,.176,1.181,ink,metal,12)
-    cyl(0,.083,0,.304,.161,bronze,gold,12)
-    box(0,1.221,0,1.047,.982,.357,ink,marble)
-    label(0,1.889,.079,1.199,.298,'DRAIN')
-    ring(0,1.268,.319,.316,.042,0xb44031,metal,null,tau,22)
-    for(let j=0;j<6;j++)rod([0,1.268,.321],[.294*sin(j*PI/3),1.268+.294*cos(j*PI/3),.321],.022,brass,gold)
-    cyl(0,1.268,.278,.092,.267,brass,gold,10,.092,front)
-    for(const s of sides)box(s*.463,1.238,.184,.021,.841,.014,0xffffff,uv)
-    pool(0,1.86,.994,2.59,0x99e6ff,2.03)
+    k.shade(0,0,1.06,1.75)
+    cyl(0,.592,0,.163,1.181,ink,metal,24)
+    for(const [y,r,h] of [[.074,.319,.138],[.184,.246,.084],[.643,.223,.062]])cyl(0,y,0,r,h,brass,gold,24)
+    cast(0,1.23,0,1.024,1.074,.367,.086,iron)
+    cast(0,1.23,.178,.923,.961,.063,.031,brass,gold)
+    box(0,1.23,.214,.864,.905,.038,ink,metal)
+    for(let i=-4;i<=4;i++)box(i*.093,1.23,.247,.032,.873,.039,enamel,metal)
+    cyl(0,1.243,.295,.121,.135,bronze,metal,20,.121,front)
+    label(0,1.87,.073,1.111,.281,'DRAIN')
+    for(const s of sides){
+      box(s*.462,1.238,.217,.022,.762,.022,0xffffff,uv)
+      for(const t of sides)bolt(s*.443,1.23+t*.43,.226,.026)
+    }
+    pool(0,1.86,.994,2.59,0x99e6ff,.89)
   })
-  return s=>{
-    red.color.setHex(s.pool?.pump?0x5effb4:0xfa543d)
-    uv.color.setHex(s.pool?.pump?0xcba6ff:0x375560)
+  const needles=sides.map(sign=>{
+    const needle=k.part(()=>k.face([[-.011,-.038],[.011,-.038],[0,.141]],.004,0x7b160a,k.matte))
+    needle.position.set(X+sign*.266,1.585,Z+.98)
+    return needle
+  })
+  const lever=k.part(()=>{
+    for(const s of sides)rod([s*.096,0,0],[s*.096,0,.19],.016,brass,gold,9)
+    rod([-.153,0,.19],[.153,0,.19],.049,0xbe3021,metal,20)
+    rod([-.107,0,0],[.107,0,0],.037,bronze,gold,12)
+  })
+  lever.position.set(X,1.019,Z+.962)
+  const wheel=k.part(()=>handwheel(k,.309))
+  wheel.position.set(6.119+.436,1.243,-4.8)
+  wheel.rotation.order='YXZ';wheel.rotation.y=half
+  return (s,t)=>{
+    const live=s.pool?.pump,drain=s.pool?.drain||0
+    status.color.setHex(live?0x5effb4:0xff5036)
+    uv.color.setHex(live?0xcba6ff:0x375560)
+    lever.rotation.x=live?-.855:.855
+    wheel.rotation.z=-drain*2.31*PI
+    for(const [i,needle] of needles.entries())needle.rotation.z=live?-.93+i*.651+drain*1.33+.035*sin(t*13+i):2.29
   }
 }
 
@@ -197,7 +281,10 @@ function water(root){
   // No reflection camera, scene copy or postprocessing pass is needed.
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{time:{value:0},current:{value:0},power:{value:1}},
+    uniforms:{
+      time:{value:0},current:{value:0},power:{value:1},
+      beam:{value:new T.Color(0)},edge:{value:.87}
+    },
     vertexShader:`
       varying vec3 p,sight;
       void main(){
@@ -207,7 +294,8 @@ function water(root){
       }`,
     fragmentShader:`
       varying vec3 p,sight;
-      uniform float time,current,power;
+      uniform float time,current,power,edge;
+      uniform vec3 beam;
       void main(){
         vec2 q=p.xz;
         float a=sin(3.3*q.x+1.7*q.y+time)+cos(q.y*6.-time*.68);
@@ -228,7 +316,10 @@ function water(root){
         vec3 sea=vec3(.016,.274,.302)+.03*net+.14*pow(abs(net*.5),8.);
         vec3 windows=mix(vec3(.081,.21,.25),vec3(.29,.64,.72),band*(1.-pane));
         vec3 color=mix(sea,windows,.17+.75*f)+vec3(1.,.68,.27)*lamp;
-        gl_FragColor=vec4(color*power,.71+.22*f);
+        // Scattered light in the water follows the active viewport's torch.
+        float cone=smoothstep(edge,.997,(mat3(viewMatrix)*v).z);
+        float scatter=cone*(.48+.16*net+pow(max(0.,net*.5),6.))/(3.+dot(sight,sight));
+        gl_FragColor=vec4(color*power+beam*vec3(.28,.88,1.)*scatter,.71+.22*f);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -236,12 +327,21 @@ function water(root){
   const surface=new T.Mesh(new T.PlaneGeometry(10.806,14.961).rotateX(-half),material)
   surface.position.z=-.5
   surface.name='Moving water • gravity drain'
+  // The flashlight moves between scenes for split-screen play. Read its
+  // actual color and intensity after each player's camera has been set.
+  surface.onBeforeRender=(_,scene)=>{
+    const torch=scene.children.find(o=>o.isSpotLight)
+    const {beam,edge}=material.uniforms
+    if(!torch){beam.value.setScalar(0);return}
+    beam.value.copy(torch.color).multiplyScalar(torch.intensity)
+    edge.value=cos(torch.angle)
+  }
   root.add(surface)
-  return (s,t)=>{
+  return (s,t,exposure)=>{
     surface.position.y=-.086-1.477*(s.pool?.drain||0)
     material.uniforms.time.value=t
     material.uniforms.current.value=s.pool?.pump?1:0
-    material.uniforms.power.value=s.power?.86:.49
+    material.uniforms.power.value=.88*exposure
   }
 }
 
@@ -250,5 +350,8 @@ export function baths(k,root){
   arcade(k,art)
   deck(k)
   const controls=machinery(k),waves=water(root)
-  return (s,t)=>{controls(s);waves(s,t)}
+  return (s,t,fast,exposure)=>{
+    art.window.color.setScalar(exposure)
+    controls(s,t);waves(s,t,exposure)
+  }
 }
