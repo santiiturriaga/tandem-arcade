@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crown of Crestwood · The Time Crystal</title>
+<meta name="theme-color" content="#081920">
+<meta name="description" content="Watch the new throne room opening and the updated tree fall in Crown of Crestwood.">
+<meta property="og:image" content="https://santiiturriaga.github.io/tandem-arcade/ports/greymere/watch/opening/cover.jpg">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#faecc8;background:radial-gradient(ellipse at 53% 33%,#173a42,#081920 75%);min-height:100svh;display:grid;place-items:center;font-family:system-ui,sans-serif}main{width:min(100%,1100px);padding:clamp(14px,3vw,36px)}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding-bottom:12px}small{color:#edc889;font:600 11px system-ui;letter-spacing:.19em}h1{font:normal clamp(31px,5vw,56px)/1.15 Georgia,serif;margin:8px 0 0}
+video{display:block;width:100%;aspect-ratio:16/9;background:#03090a;outline:1px solid #b99858;box-shadow:0 18px 48px #0006}
+footer{margin:20px 0 8px}a,button{font:500 15px system-ui;color:#e8d5a3;text-decoration:underline;text-underline-offset:4px;padding:10px 0;cursor:pointer;background:none;border:0}button{color:#a4e7d4}
+@media(orientation:landscape) and (max-height:530px){main{width:min(100%,177.77svh);padding:0}header,footer{display:none}video{max-height:100svh}}
+.screen{position:relative}.start{position:absolute;inset:0;width:100%;height:100%;padding:0;display:grid;place-items:center;background:linear-gradient(transparent 42%,#07131755)}.start[hidden]{display:none}.start span{display:grid;place-items:center;width:clamp(48px,10vw,70px);aspect-ratio:1;border:1px solid #efce90;background:#03181de6;box-shadow:0 0 22px #0005;border-radius:50%;transform:translateY(75%)}.start span:after{content:"";margin-left:4px;border:10px solid transparent;border-left:16px solid #ffebbe;border-right:0}
+</style></head>
+<body><main>
+<header><div><small>CROWN OF CRESTWOOD</small><h1>The Time Crystal</h1></div><small>GAMEPLAY &nbsp; / &nbsp; 00:29</small></header>
+<div class="screen"><video controls playsinline preload="metadata" poster="cover.jpg" src="opening.mp4" aria-label="Crown of Crestwood opening and tree fall"></video><button hidden class="start" aria-label="Play gameplay video"><span></span></button></div>
+<footer><button type="button">Jump to the tree at 0:23</button><a href="opening.mp4">Open MP4</a></footer>
+</main><script>
+const film=document.querySelector("video");
+const start=document.querySelector(".start");
+film.controls=false;
+start.hidden=false;
+function play(){film.controls=true;start.hidden=true;film.play().catch(()=>{start.hidden=false})}
+start.onclick=play;
+film.onplaying=()=>{start.hidden=true;film.controls=true};
+film.onended=()=>{start.hidden=false;film.controls=false};
+function jump(){film.currentTime=23;play()}
+document.querySelector("footer button").onclick=jump;
+if(location.hash==="#tree")film.addEventListener("loadedmetadata",()=>{film.currentTime=23;film.removeAttribute("poster")},{once:true});
+</script></body></html>
