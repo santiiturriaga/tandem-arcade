@@ -57,6 +57,43 @@ def chimpillion(host, guest):
     for f in (a, b):
         f.locator('#next').wait_for(timeout=10000)
         assert f.evaluate('run.answers.length===1 && run.answers[0].seat===1 && total()===100')
+    a.locator('#menu').click()
+    a.locator('#homeGo').click()
+    a.locator('#duel').click()
+    a.locator('#beginDuel').click()
+    for i in range(7):
+        for f in (a,b):
+            f.locator('#answer').wait_for()
+            assert f.evaluate('run.duel && run.answers.length') == i
+        assert a.evaluate('current().id') == b.evaluate('current().id')
+        first,second=(b,a) if i%2 else (a,b)
+        if i==2:
+            first.locator('#skip').click()
+        else:
+            first.locator('#answer').fill(first.evaluate('current().lists[%d][0].name'%(5 if not i else 1)))
+            first.locator('#send').click()
+        first.locator('#duelWait').wait_for()
+        second.wait_for_function('run.locks.some(Boolean)')
+        assert second.evaluate('view==="play" && run.answers.length===run.rival.length && !run.locks[run.player]')
+        if i==3:
+            a.evaluate('endAt=performance.now()+150;trekRoom.sync()')
+        else:
+            second.locator('#answer').fill(second.evaluate('current().lists[%d][0].name'%(0 if not i else 1)))
+            second.locator('#send').click()
+        for f in (a,b):
+            f.locator('#next').wait_for()
+            if i==0: assert f.evaluate('duelTotals()') == [90,20]
+            if i==1: assert f.evaluate('duelTotals()') == [117,53]
+        assert a.evaluate('duelTotals()')==b.evaluate('duelTotals()')
+        second.locator('#next').click()
+    for f in (a,b):
+        expect(f.locator('.duelLine')).to_have_count(7)
+    assert a.locator('#summary .duelTitle').inner_text()==b.locator('#summary .duelTitle').inner_text()
+    a.locator('#again').click()
+    for f in (a,b):
+        f.locator('#answer').wait_for()
+        assert f.evaluate('run.duel&&total()===0&&run.rival.length===0')
+    print('Duel passed hidden picks, independent scoring, catch-up, skip, timeout and rematch',flush=True)
 
 
 def drivesim(host, guest):

@@ -87,7 +87,7 @@ const epoch=Date.UTC(2026,0,1)/86400000;
 function trekNo(day){return day-epoch+1}
 // Interleave shuffled subject lists at roughly even intervals. This avoids runs
 // of the same topic while giving every question the same number of appearances.
-const firstTrek=[0,19,31,1,14,59,48];
+
 const archived=new Set();
 const allIds=()=>questions.filter(q=>!archived.has(q.id)).map(q=>q.id);
 const topicNames={
@@ -133,31 +133,30 @@ function mixedOrder(ids,rng){
   return sequence.sort((a,b)=>a.when-b.when).map(x=>x.id);
 }
 const dailyTours=new Map();
-function tour(number){
-  if(dailyTours.has(number))return dailyTours.get(number);
+function tour(number,seed){
+  const key=seed+'-'+number;
+  if(dailyTours.has(key))return dailyTours.get(key);
   // Keep each quarter's pool fixed, then vary its sequence on each pass.
   // Adjacent tours therefore can't end and start on the same question.
-  const base=mixedOrder(allIds().filter(id=>!firstTrek.includes(id)),randomFrom(0xC41A));
+  const base=mixedOrder(allIds(),randomFrom(seed ^ 0xC41A));
   const result=[];
-  const rng=randomFrom(0x81927+number*1013);
+  const rng=randomFrom((0x81927+number*1013)^seed);
   for(let i=0;i<4;i++){
     const part=base.slice(Math.floor(i*base.length/4),Math.floor((i+1)*base.length/4));
-    if(i===0){
-      if(number===0)result.push(...firstTrek);
-      else part.push(...firstTrek);
-    }
     result.push(...mixedOrder(part,rng));
   }
   if(dailyTours.size>=4)dailyTours.delete(dailyTours.keys().next().value);
-  dailyTours.set(number,result);
+  dailyTours.set(key,result);
   return result;
 }
 function dailyDeck(day){
+  // A fresh browser gets a fresh random sequence. Midnight advances seven places.
+  const seed=store.dailySeed??=crypto.getRandomValues(new Uint32Array(1))[0];
   const index=(day-Date.UTC(2026,11,12)/86400000)*7;
   const len=questions.length-archived.size;
   return Array.from({length:7},(_,k)=>{
     const n=Math.floor((index+k)/len);
-    return tour(n)[index+k-n*len];
+    return tour(n,seed)[index+k-n*len];
   });
 }
 function practiceDeck(topic=''){

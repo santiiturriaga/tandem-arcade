@@ -6462,3 +6462,877 @@ add('commons',"Name a character created by Dr. Seuss.",["The Cat in the Hat|Cat 
 add('commons',"Name an object that could have magical powers in a story.",["wand,ring,mirror,book,staff,sword,stone,lamp,carpet,crystal ball,necklace,amulet,potion,hat,cloak,shoes,slippers,broom|broomstick,gem|gemstone", "crown,key,door,box,apple,rose,flower,tree,bean,spellbook,crystal,orb,pendant,bracelet,watch,clock,hourglass,compass", "map,coin,scroll,quill,pen,paintbrush,camera,mask,doll,toy,flute,harp,drum,violin,feather,quill pen,egg,heart", "dust,star,water,wishing well,fountain,well,teacup,cup,goblet,cauldron,bottle,bag,boots,cape,glove,glasses,helmet,shield", "armor|armour,hammer,brush,needle,thread,rope,chest,lock,portal,window,statue,painting,photograph,diary,card,dice,candle,lantern", "torch,pearl,diamond,ruby,emerald,sapphire,jewel,mirror shard,comb,hairpin,umbrella,snow globe,train,car,ship,boat,computer,phone"]);
 
 ;
+
+// more.js
+// Additional answers for the active banks. Exact matches already in the game
+// retain their display names, rarity, and position within a tier.
+(() => {
+  const activeIds = allIds();
+  const active = new Set(activeIds);
+  const range = (first, last) => Array.from({length: last - first + 1}, (_, offset) => first + offset);
+
+  function accept(id, tier, labels, accepts = () => true) {
+    if (!active.has(id)) return;
+    const q = questions[id];
+    const [name, ...aliases] = labels;
+    const key = normalize(name);
+    if (!key || !accepts(key)) return;
+    let item = q.index.get(key);
+    if (!item && !['logic', 'names', 'rhymes', 'words'].includes(q.cat) && key.length >= 4) {
+      // Singular answers and forms with an optional article already work.
+      const base = normalize(name.replace(/^\s*(the|a|an)\s+/i, ''));
+      const prior = [base, 'the' + base, base.replace(/s$/, ''), base.replace(/ies$/, 'y'),
+        base.replace(/(sh|ch|x|z|s)es$/, '$1')];
+      if (prior.some(form => q.index.has(form))) return;
+    }
+    if (!item) {
+      const mapped = new Set(aliases.filter(a => accepts(normalize(a)))
+        .map(a => q.index.get(normalize(a))).filter(Boolean));
+      if (mapped.size > 1) return;
+      item = mapped.values().next().value;
+    }
+    if (!item) {
+      item = {name, tier};
+      q.lists[tier].push(item);
+    }
+    for (const form of labels) {
+      const normalized = normalize(form);
+      if (normalized && accepts(normalized) && !q.index.has(normalized)) {
+        q.index.set(normalized, item);
+        q.forms.push([normalized, item]);
+      }
+    }
+  }
+
+  function fill(ids, tier, entries) {
+    const terms = entries.split(',').map(entry => entry.trim().split('|'));
+    for (const id of ids) {
+      for (const labels of terms) accept(id, tier, labels);
+    }
+  }
+
+  function aliases(ids, entries) {
+    for (const entry of entries.split(',')) {
+      const [name, ...forms] = entry.trim().split('|');
+      for (const id of ids) {
+        if (!active.has(id)) continue;
+        const existing = questions[id].index.get(normalize(name));
+        if (existing) accept(id, existing.tier, [existing.name, ...forms]);
+      }
+    }
+  }
+
+  function sourceAnswers(sources, maxTier) {
+    const answers = new Map();
+    for (const id of sources) {
+      const q = questions[id];
+      for (const [tier, list] of q.lists.entries()) {
+        if (tier > maxTier) break;
+        for (const item of list) {
+          const key = normalize(item.name);
+          if (q.index.get(key) !== item) continue;
+          const previous = answers.get(key);
+          if (!previous || previous.tier > tier) answers.set(key, item);
+        }
+      }
+    }
+    return answers.values();
+  }
+
+  // Pass canonical answers between compatible prompts only. An answer from a
+  // specialist topic usually belongs lower in the broader prompt's rankings.
+  function inherit(targets, sources, maxTier, accepts = () => true) {
+    const answers = [...sourceAnswers(sources, maxTier)];
+    for (const id of targets) {
+      for (const item of answers) accept(id, Math.min(5, item.tier + 1), [item.name], accepts);
+    }
+  }
+
+  function spellingRule(title) {
+    const letters = title.match(/ (starting with|ending in) ((?:[A-Z], )*[A-Z](?: or [A-Z])?)\.$/);
+    if (letters) {
+      const choices = letters[2].match(/[A-Z]/g).map(letter => letter.toLowerCase());
+      return key => choices.includes(letters[1] === 'starting with' ? key[0] : key.at(-1));
+    }
+    const length = title.match(/ with (\d+) letters?\.$/);
+    if (length) return key => /^[a-z]+$/.test(key) && key.length === Number(length[1]);
+    return null;
+  }
+
+  function spellingBanks(targets, sources, maxTier) {
+    for (const id of targets) {
+      const accepts = spellingRule(questions[id].title);
+      if (accepts) inherit([id], sources, maxTier, accepts);
+    }
+  }
+
+  // Spelling rounds draw from compatible existing specialty banks.
+  const animalBanks = [1, 2, 3, 4, 5, 172, 173, 174, 175, 176, 177, 180,
+    181, 182, 183, 184, 185, 186, 187, 189, 190, ...range(763, 802)];
+  spellingBanks(range(1069, 1106), animalBanks, 3);
+  spellingBanks(range(1107, 1111), [0], 5);
+  spellingBanks(range(1112, 1115), [2, 189, 190, 802], 5);
+  spellingBanks(range(1116, 1118), [5], 5);
+  spellingBanks(range(1119, 1123), [7], 5);
+  spellingBanks(range(1124, 1127), [10], 5);
+  spellingBanks(range(1128, 1131), [9], 5);
+  spellingBanks(range(1132, 1134), [11], 5);
+  spellingBanks(range(1135, 1139), [31, 813, 814, 815], 5);
+  spellingBanks(range(1140, 1144), [51], 5);
+  spellingBanks(range(1155, 1158), [55, 1337, 1338, 1339], 5);
+  spellingBanks(range(1159, 1160), [56, 1347, 1363], 5);
+  spellingBanks(range(1161, 1165), [49, 224, 225], 5);
+  spellingBanks([1166], [50], 5);
+  spellingBanks([1167, 1168], [240], 5);
+  spellingBanks([1169], [364], 5);
+  spellingBanks(range(1170, 1173), [367], 5);
+  spellingBanks([1174], [224], 5);
+  spellingBanks([1175], [246], 5);
+  spellingBanks(range(1176, 1178), [249], 5);
+  spellingBanks(range(1179, 1192), [0, 240], 5);
+  spellingBanks(range(1193, 1206), [9, 10, 195, 196, 197], 5);
+  spellingBanks(range(1207, 1243), [0, 12, 13, 239, 240, 241, 256, 257, 258,
+    259, 260, 261, 262, 263, 264, 267, 268, 895, 896, 1596, 1597, 1598,
+    1600, 1601, 1602, 1603, 1604, 1609], 3);
+  spellingBanks(range(1244, 1264), [52, 56, 57, 205, 206, 235, 1347, 1363], 4);
+  spellingBanks(range(1265, 1273), [54, 734, 818, 944, 960, 961, 962, 963, 975, 990, 1006], 5);
+
+  // Foods by occasion and how they are served.
+  inherit([1621], [1596, 883], 5);
+  inherit([947], [847], 2);
+  inherit([733, 892], [848], 2);
+  inherit([847, 861, 997], [1622], 2, key => /^(apple|pear|peach|plum|banana|grapefruit|grape|berry|cherry|pumpkinbread|bananabread|trailmix|jerky|popcorn|cookie|brownie|muffin)$/.test(key));
+  inherit([266], [240], 4, key => /lettuce|radish|endive|arugula|chicory|cress|sprout|carrot|onion|tomato|pepper|cucumber|celery|snappea|cabbage|kale|corn|spinach|beet|mizuna|bokchoy|turnip|jicama/.test(key));
+  inherit([268], [237], 3, key => /icecream|sherbet|gelato|sorbet|frozen/.test(key));
+  inherit([241], [257, 258, 259, 260, 1600, 1601, 1602], 3, key => /soup|chowder|bisque|ramen|gazpacho|minestrone/.test(key));
+  inherit([261], [256, 257, 258, 259, 260, 1600, 1601, 1602], 4,
+    key => /friedrice|riceroll|ricecake|ricepudding|sushibowl|risotto|arancini|biryani|bibimbap|onigiri|donburi|paella|pilaf|jambalaya|nigir(i|izushi)|yakionigiri/.test(key));
+  inherit([262], [1603, 1604, 1609], 4, key => /potato|hashbrown|homefries|tater|potatopancake/.test(key));
+  inherit([263], [254, 1603, 1609], 4, key => /^(friedegg|scrambledegg|deviledegg|eggbenedict|eggsbenedict|omelet|omelette|poachedegg|boiledegg|eggmuffin|frittata|breakfastquiche|eggsandwich|eggsalad|softboiledegg|hardboiledegg|eggandcheesesandwich)$/.test(key));
+  inherit([1450], [0], 3, key => !/^(prune|raisin|seedlesswatermelon|banana|strawberry|pineapple|plantain|navelorange|cuties|clementine)$/.test(key));
+  fill([0], 3, 'White peach,Yellow peach,Yellow plum,Red plum,Black plum,Donut peach|Flat peach,Black cherry,Sour cherry|Tart cherry|Pie cherry,Rainier cherry,Maraschino cherry');
+  fill([11], 3, 'Smoked paprika,Hot paprika,Sweet paprika,Korean red pepper flakes|Gochugaru,Sichuan pepper|Szechuan pepper,Lemon thyme,Greek oregano,Mexican oregano,Thai basil,Holy basil,Cubeb|Cubeb pepper,Ajwain|Carom seeds,Kala jeera|Black cumin seeds,Black cardamom,Green cardamom,White pepper,Urfa pepper|Urfa biber,Marash pepper|Maraş pepper');
+  fill([12], 4, 'Shropshire Blue,Red Windsor,Stinking Bishop,Chabichou du Poitou,Saint-Félicien,Bleu des Causses,Brie de Meaux,Brie de Melun,Cashel Blue,Stichelton,Lancashire crumbly,Cooper Sharp,Smoked scamorza|Scamorza affumicata');
+  fill([13], 4, 'Pansotti,Cjarsons|Cjalsons,Schlutzkrapfen,Bavette,Spaghetti alla chitarra|Chitarra,Ciriole,Testaroli,Calamaratelle,Tortelli di zucca');
+  aliases([13], 'farfalle|bow tie pasta|bowties,conchiglie|pasta shells|shell pasta,cavatappi|corkscrew pasta|cavatapi,rotini|spiral pasta,elbow macaroni|macaroni elbows|elbows,tagliatelle|tagliatelli,fettuccine|fettuccini|fettucine,agnolotti del plin|agnolotti al plin,acini di pepe|acini de pepe,stelline|little stars pasta,rotelle|wagon wheels pasta,anellini|little rings pasta,gnocchetti sardi|malloreddus,corzetti|croxetti');
+  fill([236], 2, 'Pesto drizzle,Calabrese salami,Chicken tikka,Paneer tikka,Spiced lamb,Potato slices,White clam,Cheese curds,Marinated artichoke,Sweet Italian sausage,Roasted tomato');
+  fill([237], 2, 'Cookie monster,Cookie butter|Biscoff ice cream,Cake batter,Sweet cream,Black raspberry,Marionberry,Thai tea,Coffee toffee,Brown sugar,Caramel popcorn,Stracciatella,Tiger tail|Tiger tiger,Black sesame,Red bean,Honey lavender,Black licorice');
+  fill([238], 2, 'Fried pickles,Pickled red onion,Spicy ranch,Mac and cheese|Macaroni and cheese,Fried green tomato,Tomato jam,Gochujang mayo,Beer cheese,Truffle aioli,Potato chips|Crisps');
+  fill([239, 1621], 3, 'Sally Lunn bread,Pão de queijo|Brazilian cheese bread,Rye crispbread|Knäckebröd,Pane carasau|Carta da musica,Pane di Altamura,Pan de bono|Pandebono,Chipa,Pão francês,Barbari bread|Nan-e barbari,Kesra,Arepa de choclo,Khachapuri,Scaccia,Tunnbröd');
+  fill([240], 4, 'Oyster mushroom,King oyster mushroom,Button mushroom|Champignon,Portobello|Portabella,Shiitake,Wood ear|Cloud ear,Crosne|Chinese artichoke,Salsify,Scorzonera|Black salsify,Sea kale,Florence fennel|Bulb fennel,Water spinach|Kangkong|Ong choy,Chayote,Ridge gourd|Luffa,Winter melon|Wax gourd');
+  fill([241], 3, 'Chicken and barley soup,Beet soup,Potato leek and bacon soup,Chickpea soup,Italian lentil soup,Red pepper and tomato soup,Tortellini soup,Italian sausage and kale soup|Zuppa Toscana,Swedish pea soup|Ärtsoppa,Galbi-tang|Galbitang,Samgyetang|Korean ginseng chicken soup,Kimchi-guk|Kimchi soup,Suān là tāng|Hot and sour soup,Mohinga|Burmese fish noodle soup');
+  fill([242], 3, 'Muffuletta|Muffaletta,Katsu sando,Japanese egg sandwich|Tamago sando,Italian beef sandwich,Chivito,Arayes,Chip butty|French fry sandwich,Crisp sandwich,Sandwich de milanesa,Sándwich de miga,Smörgåstårta,Welsh rarebit,Open faced turkey sandwich,Primanti sandwich|Primanti Brothers sandwich,Bacon egg and cheese|BEC');
+  fill([243, 859], 3, 'White bean dip,Whipped feta dip,Olive tapenade,French onion dip,Smoked trout dip,Crab dip,Cannellini dip,Whipped ricotta dip,Aji verde|Peruvian green sauce,Muhammara|Red pepper and walnut dip,Hot artichoke dip,Caramelized onion dip,Seven layer bean dip,Tomatillo salsa|Salsa verde');
+  fill([243], 3, 'Secret sauce,White barbecue sauce|Alabama white sauce,Chimichurri,Peri-peri sauce|Piri-piri sauce,Lemon butter sauce,Beurre blanc,Green goddess dressing,Toum|Lebanese garlic sauce,Ssamjang,Gochujang,Nuoc cham|Nước chấm,Amba,Maggi seasoning,Malt vinegar');
+  fill([244], 3, 'Chocolate stout cake,Hummingbird cake,Opera cake,Swiss roll|Jelly roll,Dobos torte|Dobosh torte,Esterházy torte,Prinzregententorte|Prince Regent cake,Victoria sandwich cake,Pandan chiffon cake,Matcha roll cake,Japanese cotton cheesecake|Soufflé cheesecake,Basque burnt cheesecake,Semolina cake|Basbousa,Hot milk cake,Chocolate mayonnaise cake,Crumb cake');
+  fill([245, 1621], 3, 'Tahini cookie,Monster cookie,Italian rainbow cookie|Venetian cookie|Seven layer cookie,Alfajor|Alfajores,Khatai|Nankhatai,Maamoul|Maamoul cookie,Melomakarono|Melomakarona,Kourabiedes|Kourabiethes,Rugelach,Polvorón|Polvorones,Benne wafer,Anzac biscuit|Anzac cookie,Speculaas,Spritz cookie,Florentine cookie,Empire biscuit,Jammie Dodger');
+  fill([246, 1043], 3, 'Charleston Chew,Abba-Zaba,Clark Bar,Caramello,Buncha Crunch,Cow Tales,Goetze’s Caramel Creams|Bull’s Eyes,Hi-Chew,Kasugai gummy,Botan Rice Candy,White Rabbit candy,Big League Chew,Fruit Stripe gum,Fun Dip,Push Pop,Ring Pop,Pop Rocks,Chewy Lemonhead');
+  fill([247], 3, 'Oreo O’s,Golden Grahams,Rice Chex,Corn Chex,Wheat Chex,Cheerios Oat Crunch,Blueberry Chex,Shreddies,Weetabix,Ready Brek,Quaker Life|Life cereal,Krave,Curiously Cinnamon,Smorz,Count Chocula,Franken Berry,Boo Berry,Monster Mash cereal,Chocolate Toast Crunch,Ezekiel cereal');
+  fill([248], 3, 'Plain salted|Ready salted,Malt vinegar,Tomato ketchup,Spicy dill pickle,Jalapeño kettle chips,Chili lime,Sea salt and cracked pepper,Wasabi,Seaweed,curry,Marmite,Roast chicken,Grilled steak,Prawn cocktail,All dressed,Spicy sweet chili,Hot honey');
+  fill([249], 3, 'Burgerville,The Habit Burger Grill|Habit Burger,Cook Out,Freddy’s Frozen Custard and Steakburgers|Freddy’s,Wienerschnitzel,Braum’s,Runza,Portillo’s,Swensons,John’s Incredible Pizza,Torchy’s Tacos,Taco Time,Taco Cabana,Taco John’s,Chicken Salad Chick,East Side Mario’s,Freshii,Farmer Boys,Zambrero,Guzman y Gomez|GYG,Mucho Burrito,Barburrito');
+  fill([250], 3, 'Apple Sidra,Postobón,Guaraná Antarctica,Jarritos mandarin,Jarritos tamarind,Manzanita Sol,Sanpellegrino Aranciata,Sanpellegrino Limonata,Vernors,Red Rock Cola,Green River,Ale-8-One|Ale 8,Faygo Redpop,Coca-Cola Cherry Vanilla,Coca-Cola Orange Cream,Sprite Chill');
+  fill([251], 3, 'Café miel,Espresso macchiato,Ristretto,Long black,Café de olla,Shakerato,Café Touba,Café con hielo,Bombón|Café bombón,Café cubano|Cuban coffee,Bicerin,Dirty chai,Dirty horchata,Vietnamese egg coffee|Cà phê trứng,Vietnamese iced coffee|Cà phê sữa đá');
+  fill([252], 3, 'Assam milk tea,Yuanyang|Hong Kong coffee tea,Genmaicha,Hojicha,Kukicha,Gyokuro,Longjing|Dragon Well,White peony tea|Bai Mudan,Silver needle tea|Baihao Yinzhen,Tieguanyin|Iron Goddess of Mercy,Gunpowder green tea,Smoky black tea,Lemon balm tea,Lemon myrtle tea,Barley tea|Mugicha|Boricha,Corn silk tea,Roasted buckwheat tea|Sobacha,Butter tea|Po cha');
+  fill([253, 853], 2, 'Date syrup,Tahini,Almond butter,Sunflower seed butter,Blackberry,Ground flaxseed,Chia seed,Toasted coconut,Sliced pear,Stewed apple,Seedless raspberry jam');
+  fill([254, 1603], 2, 'Buttermilk pancakes,Blueberry pancakes,Silver dollar pancakes,Veggie omelet,Western omelet|Denver omelet,Over easy eggs,Sunny side up eggs,Seasonal fruit,Pork roll|Taylor ham,Turkey bacon,Chicken sausage,Buttermilk biscuit,Corned beef hash,Cheese grits');
+  fill([255], 2, 'Reverse sear,Spatchcock,Dry brine,Deep freeze,Whip to stiff peaks,Grind,Score,Crumb coat,Double bread,Dry roast,Blind bake,Toast spices,Candy fruit,Flute a pie crust,Cut in butter,Rub in butter,Skim the foam,Proof the dough,Stretch and fold');
+  fill([256, 1633], 3, 'Taco de suadero,Salbutes,Pambazo,Tlayuda,Chalupa,Esquites|Mexican street corn cup,Gordita de chicharrón,Taco de canasta,Tacos de guisado,Quesabirria,Alambre,Torta ahogada');
+  fill([257], 3, 'Kitsune udon,Tsukemen|Dipping ramen,Abura soba,Mazemen,Chawanmushi,Tamagoyaki,Onigirazu,Inari sushi,Saba shioyaki,Shogayaki,Nasu dengaku,Beef tataki,Chicken nanban,Hiyashi chuka,Okinawa soba,Warabi mochi');
+  fill([258], 3, 'Malai kofta,Bhindi masala,Gobi Manchurian,Chana masala|Chole,Chole bhature,Hyderabadi biryani,Methi malai matar,Baingan bharta,Dal bukhara,Masala dosa|Masala dosai,Medu vada|Urad dal vada,Idli sambar,Pani puri|Golgappa|Puchka,Papdi chaat,Aloo tikki chaat,Dahi puri,Bhel puri,Pesarattu,Paneer lababdar');
+  fill([259], 3, 'Char siu bao|BBQ pork bun,Cheung fun|Rice noodle roll,Wu gok|Taro puff,Turnip cake|Lo bak go,Claypot rice|Bao zai fan,Lion’s head meatballs,Ants climbing a tree|Ma yi shang shu,Scallion pancake|Cong you bing,Red braised pork|Hong shao rou,Chinese eggplant with garlic sauce|Yu xiang qie zi,Stir fried pea shoots,Stone pot tofu,Crispy roast pork belly|Siu yuk');
+  fill([260], 3, 'Bucatini all’amatriciana,Pasta alla gricia,Pasta alla Norma,Pasta e ceci,Pici all’aglione,Gnocchi alla sorrentina,Trofie al pesto,Trenette al pesto,Pappardelle al cinghiale,Tagliatelle al ragù,Spaghetti alle vongole,Rigatoni alla zozzona,Pollo al mattone,Osso buco|Ossobuco,Vitello tonnato,Cotoletta alla milanese,Risotto alla milanese');
+  fill([261], 3, 'Saffron rice,Jollof rice,Tomato rice|Arroz de tomate,Dirty rice,Pineapple fried rice,Crab fried rice,Kimchi fried rice|Kimchi bokkeumbap,Nasi uduk,Nasi lemak,Nasi kerabu,Okowa,Takikomi gohan,Khao man gai,Khao mok gai,Hoppin’ John,Arroz a la cubana,Bai sach chrouk,Kedgeree');
+  fill([262], 3, 'Smashed potatoes,Pommes Anna|Potatoes Anna,Pommes fondant|Fondant potatoes,Pommes duchesse|Duchess potatoes,Patatas a lo pobre,Potato pavé,Potato skins,Potato waffle|Waffle potato,Butter roasted potatoes,Potato rösti|Roesti,Colcannon,Champ,Boxty');
+  fill([263], 3, 'Eggs in purgatory|Uova in purgatorio,Shakshouka|Shakshuka,Menemen,Çılbır|Turkish eggs,Silog,Tamagoyaki|Japanese rolled omelette,Omurice|Omelet rice,Tortilla española,Chawanmushi,Scotch egg,Century egg,Pickled egg,Tea egg|Marbled egg,Mayak eggs|Korean marinated eggs,Coddled egg');
+  fill([264], 3, 'Butter tart,Treacle tart,Bakewell tart,Eccles tart,Manchester tart,Chiffon pie,Grasshopper pie,Peanut butter pie,Eggnog pie,Concord grape pie,Custard tart|Egg custard tart,Nanaimo tart,Maple syrup pie|Tarte au sirop d’érable,Sugar cream pie|Hoosier pie,Flapper pie,Sour cream raisin pie');
+  fill([265, 854], 2, 'Cookie butter|Speculoos spread,Chocolate curls,Praline bits,Malted milk crumbs,Strawberry compote,Brownie crumbs,Biscoff crumbs,Toasted marshmallow cream,Maple butter,Candied bacon,White chocolate drizzle');
+  fill([266], 2, 'Pickled beet,Pickled red cabbage,Roasted chickpeas,Spiced pepitas,Pumpkin kernels,Sunflower kernels,Toasted pine nuts,Pear slices,Goat cheese crumbles,Chicken strips,Chopped apple,Roasted squash,Strawberry slices,Shaved fennel,Hearts of palm');
+  fill([267], 3, 'Geoduck,Soft shell crab|Softshell crab,Razor clam,Abalone,Sea urchin roe|Uni,Periwinkle,Whelk,Scungilli,Conch,Spanish mackerel,Black cod|Sablefish,John Dory,Gurnard,Butterfish,Hamachi,Ocean perch,Redfish,Norwegian salmon,Rock shrimp');
+  fill([268], 3, 'Spaghettieis,Frozen cheesecake,Fried ice cream,Dondurma,Semifreddo,Soufflé glacé,Pistachio kulfi,Thai rolled ice cream,Patbingsu|Red bean bingsu,Faloodeh,Oreo McFlurry,Chocolate concrete|Frozen custard concrete,Cholado,Raspado,Chamoyada|Mangonada');
+
+  // Real-world places and landmarks.
+  const countryGeography = [14, 15, 16, 17, 99, 100, 104, 105, ...range(505, 557), 611, 628, 1727];
+  aliases(countryGeography, 'United States|US of A|United States of America,United Kingdom|UK|U.K. of Great Britain and Northern Ireland,Czechia|Czech Republic,Cabo Verde|Republic of Cabo Verde|Cape Verde,Timor-Leste|Democratic Republic of Timor-Leste,Republic of the Congo|Congo Republic|Congo-Brazzaville,Democratic Republic of the Congo|Congo-Kinshasa|Democratic Republic of Congo,North Macedonia|Republic of North Macedonia,São Tomé and Príncipe|Saint Thomas and Prince,Georgia|Sakartvelo,Bhutan|Druk Yul,India|Bharat,Brunei|Brunei Darussalam,Bolivia|Plurinational State of Bolivia,Venezuela|Bolivarian Republic of Venezuela,Moldova|Republic of Moldova,Laos|Lao PDR|Lao People’s Democratic Republic,South Korea|Republic of Korea,North Korea|DPR Korea|Democratic People’s Republic of Korea,Syria|Syrian Arab Republic,United Arab Emirates|The Emirates,Vatican City|Vatican City State,Eswatini|Kingdom of Eswatini,Micronesia|Federated States of Micronesia,Bahamas|Commonwealth of the Bahamas,Dominican Republic|República Dominicana,Marshall Islands|Republic of the Marshall Islands,Palestine|State of Palestine');
+  aliases([26, 27, 110, 111, 112, ...range(558, 565), 1728], 'Beijing|Peking,Tbilisi|Tiflis,Kyiv|Kyyiv|Kiev,Paris|Paris France,Vienna|Wien,Prague|Praha,Warsaw|Warszawa,Copenhagen|København,Helsinki|Helsingfors,Tokyo|Tōkyō,Cairo|Al-Qāhirah,Doha|Ad Dawhah,Muscat|Masqaṭ,Amman|Ammān,Colombo|Kolamba,Bucharest|București,Athens|Athina|Athína,Algiers|Alger,Port-au-Prince|Pòtoprens,Belgrade|Beograd,Podgorica|Podgoritsa,Skopje|Skoplje|Skopye,Pristina|Prishtina,Nukuʻalofa|Nukualofa,Andorra la Vella|Andorra-la-Vella,South Tarawa|Tarawa Teinainano');
+  fill([612, 1569, 1615], 3, 'Sainte-Chapelle,Paris Catacombs|Catacombs of Paris,Palais Garnier|Opéra Garnier,Moulin Rouge,Tuileries Garden|Jardin des Tuileries,Place des Vosges,Pont Alexandre III,Petit Palais');
+  fill([613, 1573, 1615], 3, 'Leadenhall Market,St Pancras station,Monument to the Great Fire of London,Kensington Palace,Hampton Court Palace,Sir John Soane’s Museum,Cutty Sark,Royal Observatory Greenwich,Somerset House,Old Royal Naval College,Thames Barrier,Wembley Stadium,Wellington Arch');
+  fill([614, 616], 3, 'Roosevelt Island Tramway,Roosevelt Island,Fort Tryon Park,The Met Cloisters|Cloisters,Soldiers’ and Sailors’ Monument,Washington Square Arch,Frick Collection,The Morgan Library|Morgan Library,Metropolitan Opera House,Lincoln Center,New York Public Library Main Branch|Stephen A. Schwarzman Building,New York Botanical Garden,Wave Hill,Little Island');
+  fill([615, 1568, 1615], 3, 'Scala dei Turchi,Paestum,Herculaneum,Monreale Cathedral,Palazzo Pitti|Pitti Palace,Boboli Gardens,Villa Borghese,Piazza Navona,Basilica of San Vitale,Castel dell’Ovo,Castel del Monte,Lago di Braies|Lake Braies,Cinque Terre National Park,Palace of Caserta|Royal Palace of Caserta');
+  fill([618], 3, 'Mount Whitney,Mount Elbert,Mount Washington,Grand Teton,Maroon Bells,Uncompahgre Peak,Mount St. Helens,Three Sisters,Mount Taranaki|Taranaki Maunga,Mount Ruapehu,Eiger,Mönch,Jungfrau,Mont Ventoux,Ben Macdui,Carpathians|Carpathian Mountains,Dinaric Alps,Great Dividing Range,Drakensberg,Simien Mountains,Tibesti Mountains,Rwenzori Mountains,Altai Mountains,Mount Kinabalu');
+  fill([619], 3, 'Seto Inland Sea,Sea of Marmara,Halmahera Sea,Banda Sea,Java Sea,Savu Sea,Timor Sea,Arafura Sea,Solomon Sea,Ligurian Sea,Sea of Azov,Sea of Åland,Bellingshausen Sea,Amundsen Sea,Lazarev Sea,Weddell Sea,Scotia Sea,Camotes Sea,Visayan Sea,Bohol Sea');
+  fill([620], 3, 'Isle of Skye,Isle of Mull,Isle of Arran,Isle of Man,Anglesey,Jura,Islay,Isle of Lewis,Orkney|Orkney Islands,Shetland|Shetland Islands,Hebrides,Crete,Corfu,Rhodes,Lefkada,Kefalonia|Cephalonia,Hydra,Sporades,Capri,Ischia,Sicily,Sardinia,Elba,Pantelleria,Lampedusa');
+  fill([622], 3, 'Lake McDonald,Crater Lake,Wallowa Lake,Flathead Lake,Yellowstone Lake,Jackson Lake,Mono Lake,Pyramid Lake,Lake Quinault,Lake Chelan,Diablo Lake,Lake Sammamish,Lake Okeechobee,Great Salt Lake,Lake Pontchartrain,Lake O’Hara,Maligne Lake,Emerald Lake,Upper Arrow Lake,Lake of the Woods,Lake Titicaca,Lake Maracaibo,Lake Llanquihue,Lake Nahuel Huapi');
+  fill([623], 3, 'Multnomah Falls,Snoqualmie Falls,Palouse Falls,Latourell Falls,Proxy Falls,Toketee Falls,Ramona Falls,Silver Falls,South Falls,Shoshone Falls,Upper Mesa Falls,Lower Yellowstone Falls,Burney Falls,Vernal Fall,Nevada Fall,Bridalveil Fall,Ribbon Fall,McWay Falls,Alamere Falls,Toccoa Falls,Taughannock Falls,McArthur Falls,Detian Falls|Ban Gioc Falls,Tad Fane Waterfall,Maletsunyane Falls');
+  fill([624], 3, 'Space Needle,CN Tower,Tokyo Skytree,Lotus Tower,Cairo Tower,KL Tower|Kuala Lumpur Tower|Menara Kuala Lumpur,Oriental Pearl Tower,Macau Tower,Euromast,Avala Tower,Torre de Collserola,Kaknästornet,Kyoto Tower,Montjuïc Communications Tower,The Bow,Salesforce Tower,Comcast Technology Center,Wilshire Grand Center,One Vanderbilt');
+  fill([625], 3, 'Forth Bridge,Forth Road Bridge,Queensferry Crossing,Clifton Suspension Bridge,Menai Suspension Bridge,Gateshead Millennium Bridge,Tyne Bridge,New River Gorge Bridge,Chesapeake Bay Bridge,Sunshine Skyway Bridge,Mackinac Bridge,Astoria-Megler Bridge,St. Johns Bridge,Deception Pass Bridge,Iron Bridge,Helix Bridge,Banpo Bridge,Chapel Bridge|Kapellbrücke,Charles Bridge|Karlův most,Ponte 25 de Abril|25 de Abril Bridge,Vasco da Gama Bridge');
+  fill([626], 3, 'Susquehanna River,Schuylkill River,Red River of the North,Willamette River,Rogue River,Snake River,Deschutes River,Skagit River,Snohomish River,Pend Oreille River,Madison River,Platte River,Arkansas River,Canadian River,Brazos River,Yampa River,Green River,Virgin River,Ebro River,Guadalquivir River,Tagus River|Tajo|Tejo,Douro River,Rhône River,Saône River,Somme River,Marne River,Loire River');
+  fill([627], 3, 'Gol Gumbaz,Hampi,Meenakshi Temple|Meenakshi Amman Temple,Mysore Palace|Mysuru Palace,Mehrangarh Fort,Chittorgarh Fort,Konark Sun Temple,Rani ki Vav,Bibi Ka Maqbara,Humayun’s Tomb,Hawa Mahal,Borobudur,Prambanan,Marina Bay Sands,Supertree Grove,Singapore Botanic Gardens,Shwedagon Pagoda,Kyaiktiyo Pagoda|Golden Rock,Mount Popa,Temple of the Emerald Buddha|Wat Phra Kaew,Wat Arun,Wat Pho');
+
+  // Animals that are readily recognized by what they eat and where they live.
+  fill([763], 3, 'Banded mongoose,Striped hyena,Aardwolf,Striped skunk,Striped polecat,Bongo,Greater kudu,Zebra duiker,Numbat,Eastern chipmunk,Thirteen lined ground squirrel,Striped dolphin,Banded sea krait,Tiger salamander,Tiger barb,Zebra loach,Convict cichlid');
+  fill([764], 3, 'Spotted hyena,Spotted skunk,Bushbuck,Spotted gar,Spotted lanternfly,Spotted salamander,Spotted eagle ray,Spotted garden eel,Spotted turtle,Spotted dove,Spotted towhee,Spotted sandpiper,Speckled trout');
+  fill([765], 3, 'Pied avocet,Magellanic penguin,Black and white colobus,Pied kingfisher,Black billed magpie,Yellow billed magpie,Magpie goose,Pied butcherbird,Pied currawong,Black and white warbler,Downy woodpecker,Hairy woodpecker,White headed woodpecker,Black and white ruffed lemur');
+  fill([766], 3, 'Greater rhea,American flamingo,Whooper swan,Trumpeter swan,Tundra swan,Great blue heron,Great egret,Greylag goose,Sandhill crane,Whooping crane,Demoiselle crane,Emu');
+  fill([767], 3, 'Long tailed macaque,Long tailed chinchilla,Long tailed weasel,Long tailed grass lizard,Long tailed widowbird,Long tailed tit,Resplendent quetzal,Veiled chameleon,Red shanked douc,Red tailed monkey,Proboscis monkey');
+  fill([768], 3, 'African savanna elephant,Desert long eared bat,Brown long eared bat,Long eared owl,Greater bilby,Springhare,Cape hare,Lop rabbit,Rex rabbit|Rex breed,Continental giant rabbit,Basset hound,Bloodhound,Great Dane,Borzoi');
+  fill([769], 3, 'Chambered nautilus,Horseshoe crab,American lobster,Gooseneck barnacle,Rock barnacle,Acorn barnacle,Keyhole limpet,Spiny chiton,Spiny oyster,Olive snail,Moon snail,Pacific razor clam,Quahog,Shipworm');
+  fill([770], 3, 'Sable antelope,Roan antelope,Blackbuck,Addax,Scimitar horned oryx,Alpine ibex,Nubian ibex,Siberian ibex,Markhor,Saiga,Barbary sheep,Muskox,European bison,African buffalo,Wild water buffalo,Ankole-Watusi,Takin');
+  fill([772], 3, 'Ringed seal,Baikal seal,Spotted seal,Bearded seal,Cape fur seal,Northern fur seal,European polecat,Stoat,American mink,Black footed ferret,North American river otter,Eurasian otter,Muskrat,Nutria|Coypu,Capybara,Harvest mouse,Deer mouse');
+  fill([773], 3, 'Common coot,Common loon,Pied billed grebe,Dalmatian pelican,American white pelican,Australian pelican,American avocet,American wigeon,King eider,Red breasted merganser,Canvasback,Surf scoter,Redhead duck');
+  fill([774], 3, 'Bettong,Potoroo,Wallaroo,Red necked wallaby,Yellow footed rock wallaby,Springhare,Desert kangaroo rat,Meadow jumping mouse,Cuban tree frog,Glass frog,Agile frog,Jumping spider,Flying fish,Snowshoe hare,Black tailed jackrabbit');
+  fill([776], 3, 'Northern tamandua,Southern tamandua,Silky anteater,Southern tree hyrax,North American porcupine,Prehensile tailed porcupine,Clouded leopard,Sunda clouded leopard,Marbled cat,Genet,Ringtail,Binturong,Coati,Fossa');
+  fill([777], 3, 'Desman|Russian desman,Pyrenean desman,American water shrew,Eurasian water shrew,Water opossum|Yapok,African otter shrew,Marsh mongoose,Marsh rice rat,European water vole,Swimming tenrec,Marsh deer,Sitatunga,Lechwe');
+  fill([778], 3, 'European badger,American badger,Meerkat,Burrowing owl,European rabbit,Pygmy rabbit,Black tailed prairie dog,Yellow bellied marmot,Vancouver Island marmot,Groundhog,Common wombat,Northern hairy nosed wombat,Aardvark,Pink fairy armadillo,Sand martin,Bank swallow,Common kingfisher');
+  fill([779], 3, 'Night monkey|Owl monkey,Potto,Angwantibo,Senegal bushbaby,Philippine tarsier,Slow loris,Pygmy slow loris,Greater galago,Eastern barred bandicoot,Striped possum,Feathertail glider,Greater glider,Kakapo,Oilbird,Chuck-will’s-widow,Common nighthawk');
+  fill([780], 3, 'Common dormouse|Hazel dormouse,Edible dormouse,Garden dormouse,Alpine marmot,Hoary marmot,Woodchuck,Arctic ground squirrel,Richardson’s ground squirrel,Thirteen lined ground squirrel,Big brown bat,Little brown bat,Indiana bat,European hedgehog,Common hamster,Jumping mouse');
+  fill([782], 3, 'African weaverbird,Baltimore oriole,Orchard oriole,Montezuma oropendola,Common tailorbird,Social weaver,Common swift,Chimney swift,Cliff swallow,Purple martin,Edible nest swiftlet,American alligator,Nile crocodile,Western gorilla,Orangutan,Chimpanzee');
+  fill([783], 3, 'Przewalski’s horse,Grevy’s zebra,Plains zebra,Mountain zebra,Wild yak,Kouprey,Gaur,Banteng,African buffalo,European bison,Waterbuck,Hartebeest,Topi,Bontebok,Blesbok,Oribi,Kob,Nilgai,Hippopotamus,White rhinoceros');
+  fill([784], 3, 'Common merganser|Goosander,Anhinga,Double crested cormorant,Great cormorant,Black skimmer,Common tern,Arctic tern,Forster’s tern,Great blue heron,Black crowned night heron,Belted kingfisher,Pied kingfisher,Brown pelican,Great white pelican,Snapping turtle');
+  fill([785], 3, 'Aardwolf,Solenodon,Silky anteater,Pink fairy armadillo,Short beaked echidna,Little brown bat,Mexican free tailed bat,Townsend’s big eared bat,European bee eater,Little bee eater,Tree swallow,Purple martin,American redstart,Common nighthawk,Whip-poor-will');
+  fill([786], 3, 'Bluebottle|Portuguese man o’ war,Lion’s mane jellyfish,Sea nettle,Irukandji jellyfish,White spotted jellyfish,Sea wasp|Australian box jellyfish,Fire coral,Fireworm|Bearded fireworm,Stinging hydroid,Paper wasp,Yellowjacket,European hornet');
+  fill([787], 3, 'Blackpoll warbler,Connecticut warbler,Blackburnian warbler,Common nightingale,Garden warbler,European golden plover,Pacific golden plover,Marbled godwit,Hudsonian godwit,Swainson’s hawk,Broad winged hawk,Short tailed shearwater,Great shearwater,Manx shearwater,European eel,American eel');
+  fill([788], 3, 'Society finch,Lineolated parakeet,Bourke’s parakeet,Red rumped parakeet,Pacific parrotlet,Diamond dove,Button quail,New Zealand rabbit,Mini Rex rabbit,Mini Lop rabbit,Netherland dwarf rabbit,Chilean rose tarantula,Mexican red knee tarantula,Blue tongue skink,African fat tailed gecko,Kenyan sand boa');
+  fill([789], 3, 'Berkshire pig,Tamworth pig,Gloucestershire Old Spot,Large Black pig,Duroc pig,Hereford cattle,Simmental cattle,Highland cattle,Dexter cattle,Shetland pony,Draft horse,Miniature donkey,Saanen goat,Nubian goat,Nigerian dwarf goat,Angora goat,Merino sheep,Jacob sheep,Suffolk sheep,Embden goose,Muscovy duck,Indian Runner duck,Khaki Campbell duck,Silkie chicken,Guinea fowl');
+  fill([790], 3, 'Fossa,Vervet monkey,Saki monkey,Uakari,Red river hog,Visayan warty pig,Chacoan peccary,Babirusa,Lowland anoa,Okapi,Black and white ruffed lemur,Lion tailed macaque,Malayan tapir,Mountain tapir,Steller’s sea eagle,Harpy eagle,Andean condor,King vulture,Helmeted curassow,Demoiselle crane');
+  fill([791], 3, 'Leafy seadragon,Weedy seadragon,Lined seahorse,Giant Pacific octopus,Flamboyant cuttlefish,Common cuttlefish,European lobster,Japanese spider crab,American horseshoe crab,Clown triggerfish,Horn shark,Leopard shark,Giant sea bass,Electric eel,Arapaima,Alligator gar,Spotted gar,Spotted eagle ray,Bluespotted ribbontail ray');
+  fill([792], 3, 'Southern white rhinoceros,Black rhinoceros,Hartebeest,Tsessebe,Bontebok,Blesbok,Roan antelope,Sable antelope,Red lechwe,Waterbuck,Mountain reedbuck,Common duiker,Klipspringer,Greater kudu,Lesser kudu,Gerenuk,Bat eared fox,Aardwolf,Cape fox,White backed vulture,Lappet faced vulture,Bateleur,Secretarybird,Kori bustard');
+  fill([793], 3, 'Eastern barred bandicoot,Greater bilby,Common brushtail possum,Mountain pygmy possum,Straw necked ibis,Australian white ibis,Black swan,Australian pelican,Emu,Striped possum,Feathertail glider,Tawny frogmouth,Satin bowerbird,Superb fairywren,Australian magpie,Thorny devil');
+  fill([794], 3, 'Arctic ground squirrel,Northern collared lemming,Brown lemming,Beluga whale,Arctic char,Greenland shark,Bearded seal,Harp seal,Ribbon seal,Ross’s gull,Ivory gull,Little auk|Dovekie,Black guillemot,Pomarine jaeger,Long tailed jaeger,Sabine’s gull');
+  fill([795], 3, 'Desert kit fox,Pale fox,Libyan jird,Desert hedgehog,Desert iguana,Chuckwalla,Sandfish skink,Texas horned lizard,Rosy boa,Great Basin rattlesnake,Speckled rattlesnake,Stenocara beetle,Jerusalem cricket,Greater roadrunner,LeConte’s thrasher,Gila woodpecker,Cactus wren');
+  fill([796], 3, 'Red howler monkey,White bellied spider monkey,Golden lion tamarin,Emperor tamarin,Goeldi’s monkey,Black crowned squirrel monkey,Red uakari,White faced capuchin,Lowland tapir,Baird’s tapir,Short eared dog,Tayra,Bush dog,Red eyed tree frog,Amazon milk frog,Glass frog,Blue poison dart frog');
+  fill([797], 3, 'Pacific marten,American marten,Fisher,Ermine,Long tailed weasel,Red squirrel,Douglas squirrel,Northern flying squirrel,Southern flying squirrel,White footed mouse,Woodland jumping mouse,Virginia opossum,American woodcock,Ruffed grouse,Spruce grouse,Chestnut backed chickadee,Red breasted nuthatch,Pileated woodpecker');
+  fill([798], 3, 'Pacific treefrog,Pickerel frog,Bronze frog,Green frog,Red spotted newt,Eastern newt,Gray treefrog,Spring peeper,Water boatman,Backswimmer,Whirligig beetle,Great diving beetle,Dragonfly nymph,Damselfly nymph,Mud turtle,Spotted turtle,Wood turtle,Red eared slider');
+  fill([799], 3, 'Ochre sea star,Leather star,Purple sea urchin,Green sea urchin,Pacific blood star,Orange sea cucumber,Tidepool sculpin,Clingfish,Shore crab,Porcelain crab,Opalescent nudibranch,Sea lemon|Lemon nudibranch,Creeping sea cucumber,Gumboot chiton,Black Katy chiton,Black turban snail,Black abalone,Lined shore crab');
+  fill([801], 3, 'Ground beetle,Click beetle,Rose chafer,Leafcutter bee,Mason bee,Small carpenter bee,Sweat bee,Leafhopper,Hoverfly,Lacewing,Stag beetle,Spotted cucumber beetle,Pill bug|Roly poly,Springtail,Millipede,Tiger slug,Gray garden slug,Banded garden snail');
+  fill([802], 3, 'Canyon towhee,California towhee,Abert’s towhee,Spotted towhee,White throated sparrow,Golden crowned sparrow,White crowned sparrow,Song sparrow,Lincoln’s sparrow,Chipping sparrow,Lesser goldfinch,Pine siskin,Evening grosbeak,Black headed grosbeak,Rose breasted grosbeak,Oregon junco,Gray crowned rosy finch,Mountain chickadee,Oak titmouse,Tufted titmouse');
+
+  // Common names for the same item across regional varieties of English.
+  const household = [48, 49, 50, 52, 56, 57, ...range(204, 211), ...range(216, 235),
+    ...range(630, 635), ...range(729, 761), ...range(933, 976), ...range(982, 1003),
+    ...range(1345, 1410), ...range(1412, 1441), ...range(1502, 1566), ...range(1624, 1662)];
+  aliases(household, 'Sofa bed|Hide a bed|Pullout sofa|Pull out couch,Console table|Hall table,Side table|Occasional table,Nightstand|Bedside cabinet|Bedside stand,Ottoman|Hassock|Pouf|Pouffe,Corner sofa|L shaped sofa,Sleeper sofa|Convertible couch,Chaise longue|Chaise lounge,Sofa|Settee|Couch,Cushion|Scatter cushion,Comforter|Bed comforter,Throw blanket|Afghan blanket,Comforter cover|Duvet cover,Duvet|Doona,Large bath towel|Bath sheet,Washcloth|Face flannel|Face washer,Baseboard|Skirting board,Worktop|Work surface,Vacuum|Vacuum cleaner|Hoover,Stick vacuum|Cordless stick vacuum,Dustpan and brush|Dustpan brush set,Junk drawer|Odds and ends drawer,Trash can|Waste bin|Wastebasket,Clothes peg|Clothes pin|Pegs for washing,Electrical outlet|Power point|Plug socket,Power strip|Outlet strip|Extension block,Remote control|Clicker|TV controller,Air conditioner|Air con|A C unit,Doorstop|Door wedge,Light bulb|Globe,Laundry detergent|Washing liquid|Laundry soap,Laundry powder|Washing powder,Washer|Washing machine|Clothes washer,Washer dryer|Washer dryer combo,Dryer|Clothes dryer|Tumble dryer,Dryer sheet|Tumble dryer sheet,Lint remover|Lint shaver|Fabric shaver,Fabric softener|Fabric conditioner,Laundry drying rack|Clothes airer|Clothes horse,Sink|Washbasin|Handbasin,Bathroom cabinet|Vanity cabinet,Bath mat|Bathroom mat,Faucet|Water tap,Plughole|Drain hole,Plunger|Toilet plunger,Laundry basket|Hamper|Washing basket,Shower caddy|Shower rack,Laundry pod|Laundry capsule|Washing capsule,Cell phone|Mobile phone|Mobile handset,Fridge|Refrigerator,Flashlight|Hand torch,Headlamp|Head torch,Ballpoint pen|Biro,Thumbtack|Drawing pin,Mechanical pencil|Propelling pencil|Clutch pencil,Pencil sharpener|Pencil point sharpener,Transparent tape|Sticky tape|Cellophane tape|Sellotape,Aluminum foil|Aluminium foil|Kitchen foil,Plastic wrap|Cling wrap|Clingfilm,Parchment paper|Baking paper,Greaseproof paper|Grease proof paper,Timber saw|Wood saw,Combination square|Combi square,Socket wrench|Socket spanner,Adjustable wrench|Adjustable spanner,Hex key|Allen wrench|Allen key,Claw hammer|Nail hammer,Diagonal cutters|Side cutters,Needle nose pliers|Long nose pliers,Extension cord|Extension lead,Spirit level|Bubble level,Plug adapter|Travel adaptor,Food container|Food storage box,Reusable water bottle|Refillable bottle,Rubbish bag|Bin liner,Carafe|Water carafe,Lint brush|Clothes brush');
+  aliases(household, 'Sweater|Jumper|Pullover,Long sleeve shirt|Long sleeved shirt,Button down shirt|Buttoned shirt|Button through shirt,Tank top|Sleeveless top,Turtleneck|Roll neck|Polo neck,Sports jacket|Sport coat,Slacks|Dress trousers|Dress pants,Rain boots|Wellies|Wellington boots,Running shoes|Runners|Running sneakers|Running trainers,Flip flops|Jandals|Thongs,Hair tie|Ponytail holder|Hair elastic,Ponytail|Pony tail hairstyle,Bobby pin|Kirby grip,Claw clip|Hair claw,Braid|Plait,Bangs|Fringe,Barrette|Hair slide,Beanie|Knit cap|Toque,Bathrobe|Dressing gown|Housecoat,Overalls|Dungarees,Overcoat|Topcoat,Backpack|Rucksack|Knapsack,Fanny pack|Bum bag|Belt bag,Clutch|Clutch bag,Purse|Handbag,Crossbody bag|Crossbody purse,Makeup bag|Cosmetic bag|Cosmetics pouch,Toiletry bag|Dopp kit|Washbag,Carry-on|Cabin baggage|Hand luggage,Checked baggage|Hold luggage,Shopping cart|Shopping trolley,Stroller|Pushchair|Buggy,Elevator|Lift,Train schedule|Rail timetable,Cashier|Checkout clerk,Ticket counter|Ticket office,Departure board|Departures board,Check in counter|Check-in desk|Bag drop counter,Rental car|Hire car,Glove compartment|Glovebox,Windshield|Windscreen,Rearview mirror|Rear view mirror,Brake light|Stop lamp,Turn signal|Blinker|Direction indicator,Hazard lights|Emergency flashers,Trunk|Car boot,Gas cap|Fuel filler cap,Gas pedal|Accelerator pedal,Emergency brake|Hand brake|Parking brake,Stick shift|Gear lever,License plate|Number plate,Muffler|Exhaust silencer,Hubcap|Wheel trim,Tire iron|Wheel brace');
+  const kitchens = [56, 57, 1347, 1356, 1361, 1363, 1403, 1440, 1533, 1534, 1562];
+  aliases(kitchens, 'Slow cooker|Crock-Pot,Microwave|Microwave cooker,Toaster oven|Countertop toaster oven,Kitchen scale|Kitchen scales,Coffee maker|Coffee machine,Espresso machine|Espresso maker,Standing mixer|Stand mixer|Bench mixer,Immersion blender|Stick mixer|Stick blender,Hand mixer|Electric hand whisk,Can opener|Tin opener,Garbage disposal|Waste disposal unit,Hob|Stove top|Burner top,Range hood|Extractor hood|Cooker hood,Steamer basket|Steam basket,Rice cooker|Rice steamer,Popcorn maker|Popcorn popper,Sandwich maker|Toastie maker,Milk frother|Milk foamer,Soda maker|Carbonated water maker,Waffle maker|Waffle iron,Silicone spatula|Rubber scraper,Skillet|Frying pan|Frypan,Roasting pan|Roasting tin,Sheet pan|Baking tray,Cooling rack|Wire rack,Loaf pan|Loaf tin,Muffin pan|Muffin tin,Springform pan|Springform tin,Dutch oven|Cocotte,Pot holder|Pan holder,Kitchen tongs|Cooking tongs,Corkscrew|Wine opener,Flatware|Cutlery,Spatula|Pancake turner');
+  const foods = [0, 11, 12, ...range(236, 268), ...range(843, 897), 947, 997, 1365, 1450,
+    1451, ...range(1596, 1609), 1612, 1621, 1622, 1632, 1633, 1644];
+  aliases(foods, 'Arugula|Rocket leaves|Garden rocket,Eggplant|Aubergine|Brinjal,Scallion|Spring onion|Green onion,Red beet|Red beetroot,Bell pepper|Sweet pepper|Capsicum,Sugar snap pea|Sugar snap,Watercress|Water cress,Snow pea|Mangetout,Chinese cabbage|Napa cabbage|Wombok,Zucchini|Courgette,Rutabaga|Swede,Chickpea|Garbanzo bean,Broad bean|Fava bean,Jicama|Mexican turnip,Butter lettuce|Butterhead lettuce,Chinese broccoli|Gai lan|Kai lan,Chayote|Mirliton|Choko,Daikon|White radish|Mooli,Taro|Dasheen,Cassava|Yuca root|Manioc,Cilantro|Fresh coriander,Açaí|Acai berry,Persimmon|Kaki fruit,Makrut lime|Thai lime,Citrus caviar|Finger lime,Pawpaw|American pawpaw,Goldenberry|Cape gooseberry|Physalis,Prune|Dried plum,Sultana|Golden raisin,Peanut|Groundnut|Goober,Hazelnut|Filbert,Unsweetened baker’s chocolate|Unsweetened baking chocolate,Powdered sugar|Confectioners sugar|Icing sugar,Caster sugar|Superfine sugar,Heavy cream|Heavy whipping cream,Dried coconut|Desiccated coconut,Flaked almonds|Sliced almonds,Vanilla pod|Vanilla bean,Tomato paste|Tomato purée concentrate,Baking soda|Bicarbonate of soda|Sodium bicarbonate,Instant coffee|Soluble coffee,Carbonated water|Fizzy water|Sparkling water,Half and half|Coffee cream,Hot cocoa|Drinking chocolate,Soda|Soft drink|Fizzy drink|Soda pop,French fries|Chips|Finger chips,Potato chips|Potato crisps,Mozzarella stick|Mozzarella cheese stick,Baked potato|Jacket potato,Mashed potato|Potato mash,Mac and cheese|Macaroni cheese,Peanut butter and jelly|PB and J|PBJ,Buttered bread|Bread and butter,Chocolate sprinkles|Chocolate jimmies,Nonpareils|Hundreds and thousands,Doughnut|Donut,Doughnut hole|Donut hole,Candy floss|Cotton candy|Fairy floss,Ice pop|Ice lolly,Ice cream float|Ice cream soda,Shaved ice|Shave ice,Whipped topping|Dessert whip,Pouring cream|Single cream,Clotted cream|Devonshire cream,Dark treacle|Black treacle,Salted caramel|Sea salt caramel,Caramel sauce|Caramel topping,Chocolate chips|Chocolate morsels,Sherbet|Sherbert,Chocolate bar|Candy bar,Instant noodles|Cup noodles,Marshmallow treat|Rice cereal treat,Cereal bar|Breakfast bar');
+
+  // Everyday scenes. Keep the examples specific enough to be recognizable.
+  fill([204], 2, 'Butler’s pantry,Scullery,Keeping room,Home studio,Home theater|Media room,Home gym,Bonus room,Foyer,Prayer room,Three season room,Screened porch,Server closet,Workshop,Loft landing');
+  fill([205], 2, 'Rain shower head,Shower door,Handheld shower head,Shower rack,Toilet cistern|Toilet tank,Toilet roll holder,Shower bench,Shower chair,Corner shower,Shampoo dispenser,Washcloth hook,Shower threshold,Vanity light,Medicine cabinet,Shaving mirror');
+  fill([206], 2, 'Drain strainer brush,Microfiber duster,Electrostatic cloth,Steam mop,Grout brush,Scrub sponge,Steel wool pad,Washing soda,Scouring powder,Furniture polish,Wood floor cleaner,Stove top cleaner,Robot mop,Carpet rake,Tack cloth,Melamine sponge|Magic Eraser');
+  fill([207], 3, 'Windshield washer nozzle,Washer fluid reservoir,Alternator belt,Timing cover,Valve cover,Serpentine belt tensioner,Throttle body,Oil pressure sensor,Engine mount,Roof rail,Seat track,Rear parcel shelf,Sun visor clip,Seat release lever,Door hinge,Door latch,Child safety lock');
+  fill([208], 3, 'Seatpost clamp,Bottom bracket shell,Cassette lockring,Derailleur hanger,Frame bag,Top tube bag,Pannier rack,Dropper post,Chain guide,Chain catcher,Fork crown,Fork steerer,Tire bead,Rim tape,Presta valve,Valve cap,Quick release skewer,Thru axle,Puncture repair kit');
+  fill([209], 2, 'Self service bag drop,Passport control booth,Bus gate,Prayer room,Family restroom,Nursing room,Observation deck,Charging column,Lost property counter,Left luggage office,Water refill station,Passenger assistance desk,Flight information screen,Shoe shine stand,Pet relief area');
+  fill([210], 3, 'Ram air turbine,Auxiliary power unit|APU,Static port,Slat,Static wick,Tail skid,Wing fence,Trailing edge,Fuel filler port,Wing root,Emergency floor lighting,Reading light switch,Call button panel,Galley cart lock,Jumpseat harness,Underseat stowage,Window trim,Overhead bin latch');
+  fill([211], 3, 'Pram dinghy,Coracle,Umiak,Pirogue,Outrigger canoe,Voyaging canoe|Wa’a kaulua,Packraft,Drift boat,Whitewater raft,Jon boat,Flatboat,Punt,Narrowboat|Canal narrowboat,Skipjack|Chesapeake skipjack,Pocket cruiser,Longtail boat,Felucca,Dhow,Ketch,Yawl,Barque|Bark,Brigantine');
+  fill([214], 3, 'Durak,Beggar My Neighbour|Beggar My Neighbor,Scopa,Briscola,Cassino|Casino card game,Russian bank,Stop the Bus,Egyptian Ratscrew|Egyptian War,Goofspiel,Hand and Foot,Slobberhannes,Garbage|Trash,Hundred and one,Piquet,Karma card game');
+  fill([215], 3, 'Fn lock,Emoji key,Dictation key,Do not disturb key,Mission control key,Launchpad key,Numeric keypad enter|Numpad enter,Numeric keypad decimal|Numpad decimal,Power key,Sleep key,Wake key,Brightness up,Brightness down,Keyboard backlight up,Keyboard backlight down');
+  fill([216], 2, 'Wobble bridge,Talk tube|Speaking tube,Spring seesaw,Accessible swing,Wheelchair carousel,Transfer platform,Climbing boulder,Climbing dome,Climbing wall panel,Rope pyramid,Low zip line,Sensory panel,Musical chimes,Water table,Rotating bucket seat,Skate ramp');
+  fill([217], 2, 'Shadow tag,Sharks and minnows,Stuck in the mud,Sardines,Flashlight tag,Blanket ball,Elastics|Chinese jump rope,Crab soccer,Silent ball,One bounce catch,Red light purple light,Mother may I,What time is it Mr. Wolf|Mr Wolf,Grandmother’s footsteps');
+  fill([218], 2, 'Chair swing|Wave swinger,Observation tower,Adventure course,Drop slide,Slide raft,Alpine coaster,Inverted coaster,Wooden coaster,Tilt coaster,Spinning coaster,Motion simulator ride,Motion theater,Zip coaster,Haunted maze,Frog hopper,Sky swing,Spinning pendulum ride,Slingshot ride');
+  fill([219], 2, 'Pull along toy,Wobble toy,Shape sorter,Stacking rings,Pretend grocery set,Toy kitchen set,Toy cash register,Toy tool bench,Doll stroller,Doll cradle,Finger puppet,Hand puppet,Marble run,Kite spinner,Magic slate,Magnetic drawing board,Jumping popper,Water ring toss toy');
+  fill([221], 3, 'Hemp twill,Linen blend,Wool challis,Wool flannel,Merino jersey,Wool gabardine,Boiled wool,Cupro|Bemberg,Modal jersey,Viscose jersey,Lyocell|Tencel,Double gauze,Swiss dot cotton,Silk noil,Silk charmeuse,Silk organza,Silk chiffon,Dupioni silk|Dupion silk,Seersucker cotton');
+  fill([222], 2, 'Blending stump|Paper stump|Tortillon,Kneaded eraser|Putty rubber,Mechanical eraser,Palette knife,Brush pen,Water brush,Dip pen,Palette cup,Brush washer,Masking fluid,Art masking tape,Carbon paper,Transfer pencil,Tracing light box,Paint dauber,Paper palette,Graphite stick,Watercolor block');
+  fill([223], 2, 'Messenger satchel,Brief bag,Field bag,Frame bag,Handlebar bag,Roll top dry bag|Dry sack,Insulated tote,Wine tote,Diaper backpack,Nappy bag,Doctor’s bag,Camera sling,Lunch tote,Zipper pouch,Organizer pouch,Helmet bag,Ski boot bag,Vertical garment case');
+  fill([224], 2, 'Chukka boot,Desert boot,Engineer boots,Service boots,Hiking sandals,Walking sandals,Gladiator sandal,Fisherman sandal,Jelly shoe,Ballet flats|Ballerinas,Platform mule,Driving loafers,Boat shoes,Split toe shoes|Tabi shoes,Water shoes,Climbing shoes,Approach shoes,Trail runners,Recovery slides');
+  fill([225], 2, 'Boonie hat,Baseball visor,Golf visor,Aviator hat,Trapper hat,Conical straw hat|Asian conical hat,Newsboy cap|Baker boy cap,Flat cap|Driving cap,Pork pie hat,Tyrolean hat,Campaign hat,Stetson|Western hat,Bowler hat|Derby hat,Cloche hat,Sou’wester,Fleece balaclava');
+  fill([226], 2, 'Curtain bangs,Side swept bangs,Micro bangs,Shag cut,Wolf cut,Jellyfish cut,Bixie cut,Blunt bob,Asymmetrical bob,French bob,Graduated bob,Long bob|Lob,Textured crop,French crop,Edgar cut,Temple fade|Brooklyn fade,Drop fade,Burst fade,Frohawk,Butterfly haircut,Flat twists,Two strand twists,Bantu knots');
+  fill([227], 2, 'Color corrector,Under eye brightener,Makeup sponge|Beauty sponge,Stippling brush,Fan brush,Angled liner brush,Foundation brush,Cut crease brush,Powder puff,Eyelash curler pad,Brow stencil,Spoolie,Brow wax,Brow pomade,Cream blush,Liquid blush,Setting powder,Color changing lipstick,Tinted lip balm,Lip stain');
+  fill([228], 2, 'Roll top food bag,Sleeping bag liner,Inflatable sleeping pad,Camp blanket,Camping pillow,Water reservoir,Collapsible water bottle,Guyline|Guy rope,Tent stake puller,Tent repair sleeve,Groundsheet|Ground cloth,Camp lantern,Camp shower,Camp towel,Insect net,Ventilated camp chair,Ultralight stove,Collapsible kettle');
+  fill([229, 1612], 2, 'Gingerbread house,Candy cane');
+  fill([229], 2, 'Christmas tree skirt,Tree collar,Window snowflake,Christmas village,Christmas countdown sign,Paper snowflake,Hanging mistletoe,Artificial holly,Christmas wall hanging,Stocking holder,Evergreen swag,Tinsel garland,Eucalyptus wreath,Advent candle,Advent star,Christmas lantern,Snow globe');
+  fill([230], 2, 'Vow book,Card box,Seating chart,Flower arch,Backdrop curtain,Floral hoop,Table runner,Table number,Escort card,Welcome sign,Memorial candle,Flower wall,Reserved seat sign,Cake stand,Cupcake tower,Receiving line sign,Corsage pin,Garter belt,Confetti cone,Ribbon wand');
+  fill([231], 2, 'Stationery store,Art supply shop,Outdoor gear shop,Running store,Used bookstore,Sewing shop,Fabric store,Fishing tackle shop,Phone repair shop,Craft chocolate store,Cheese shop,Spice shop,Tea shop,Music shop,Record store,Pet grooming shop,Secondhand clothing shop,Costume shop');
+  fill([232], 2, 'Bay window,Window box,Soffit,Fascia,Corner board,Window casing,Dormer,Transom,Sidelight,Weather vane,Storm door,Security screen door,Shutters,Gutter guard,Downspout extension,Rain chain,Porch light,Awning,Skylight,Ridge vent,Dog door');
+  fill([233], 2, 'Carabiner clip,Toggle bolt,Molly bolt,Wing nut,Thumb screw,Machine screw,Wood screw,Dowel pin,Roll pin,Spring pin,Cotter pin,Split ring,Retaining ring,Snap ring,Clothespin,Velcro strap,Hook and eye,Clevis pin,Hose clamp,Draw latch,Toggle latch,Binder clip');
+  fill([234], 2, 'Tooth powder,Portable water flosser,Interdental brush,Denture cup,Denture brush,Soap travel case,Shampoo bar,Travel makeup wipes,Travel pack of tissues,Moisturizing lip balm,Hand cream stick,Beard comb,Beard oil,Styptic pencil,Shaving brush,Shower cap,Shower sandals,Hair towel');
+  fill([235], 2, 'Picture light,Wall washer light,Track light,Recessed downlight,Under cabinet light,Clip on reading light,Book light,Touch lamp,Smart bulb,Smart night light,Emergency lantern,Paper lantern,Candle lantern,Storm lantern,Bulkhead light,Security light,Solar path light,Rock salt lamp|Salt lamp,Arc floor lamp,Pharmacy lamp');
+
+  // Sports and leisure.
+  fill([45], 3, 'Hues and Cues,The Crew Mission Deep Sea,Clank Catacombs,Captain Sonar,Twilight Inscription,Planet Unknown,Bruxelles 1893,My City,Evolution Climate,Dune Imperium Uprising,Bunny Kingdom,Blood Rage,Inis,Ra,Tigris and Euphrates,Yellow and Yangtze,Through the Ages,Advanced Civilization,Advanced Squad Leader,Magic Maze,The Quest for El Dorado|Quest for El Dorado,Res Arcana,Rallyman GT');
+  fill([46], 2, 'Visible mending,Sashiko,Needle felting,Wet felting,Paper quilling,Printmaking,Linocut,Woodblock printing,Block printing,Screen printing,Letterpress,Cyanotype,Bookbinding,Marbling paper,Paper cutting,Scherenschnitte,Bead weaving,Tablet weaving,Weaving baskets,Rug hooking,Rug tufting,Leather tooling,Pyrography|Wood burning,Marquetry,Intarsia,Cloisonné,Jewelry casting,Resin casting');
+  fill([47], 3, 'Jookin,Chicago stepping,Chicago footwork,Detroit jit,Shag dance|Carolina shag,Collegiate shag,St. Louis shag,Modern jive,Eisa,Bon odori,Céilí|Ceili,Set dancing,Irish sean-nós dance,Quebradita,Son jarocho,Joropo,Soukous,Ndombolo,Azonto,Afrobeats dance,Pantsula,Amapiano dance,Mapouka');
+  fill([319], 3, 'Pike push-up,Archer push-up,Clapping push-up,Hand release push-up,Spiderman push-up,Side plank reach through,Hollow rock,Reverse crunch,Alternating toe touch,V-up,Heel tap,Dead bug,Bird dog,Glute bridge march,Single leg glute bridge,Single leg deadlift,Skater jump,Broad jump,Standing oblique crunch,Curtsy lunge,Cossack squat');
+  fill([320], 3, 'Ski erg|Ski trainer,Air bike,Fan bike,Curved treadmill,Air resistance rower,Cable crossover machine,Glute ham developer|GHD,Reverse hyper machine,Assisted pull up machine,Hack squat machine,Belt squat machine,Standing calf raise machine,Seated calf raise machine,Weightlifting platform,Weight sled|Exercise sled,Foam roller,Punching bag,Speed bag,Gymnastic rings,Spin bike,Mini resistance band,Slant board,Ab wheel,Sliding discs');
+  fill([721, 723], 3, 'Paddle tennis|Pop tennis,Platform tennis,Wheelchair tennis,Beach handball,Racketlon,Four square volleyball');
+  fill([721], 3, 'Footvolley,Beach soccer,Beach volleyball doubles,Tennis doubles,Box lacrosse,Indoor field hockey,Underwater hockey,Underwater rugby,Roller hockey,Powerchair football,Wheelchair handball');
+  fill([722], 3, 'Whitewater canoeing,Alpine skiing,Ski jumping,Skeleton,Luge,Short track speed skating,Downhill mountain biking,Track cycling,BMX racing,BMX freestyle,Mountain unicycling,Go kart racing,Enduro motorcycling,Speedway motorcycle racing,Box lacrosse,Sport climbing,Via ferrata');
+  fill([723], 3, 'Roller hockey,Sitting volleyball,Wheelchair rugby,Wheelchair handball,Floorball,Real tennis|Court tennis,Pelota|Basque pelota,Jai alai,Frontenis,Teqball,Four square');
+  fill([724], 3, 'Snow kiting,Snow scootering,Ski touring,Backcountry skiing,Ski mountaineering,Ski jumping,Nordic combined,Biathlon,Monoskiing,Telemark skiing,Ice sailing,Ice yachting,Ice swimming,Bandy,Ringette,Stick curling');
+  fill([725], 3, 'Track cycling,Cyclocross,Downhill mountain biking,Cross country running,Steeplechase,Sprint kayaking,Canoe sprint,Kayak cross,Short track speed skating,Long track speed skating,Speed skiing,Ski cross,Snowboard cross,Cross country skiing,Biathlon,Skijoring,Water ski racing,Obstacle course racing');
+  fill([726], 3, 'Tug of war,Basque pelota,Croquet,Cricket,Jeu de paume,Kayak cross,Canoe slalom,Canoe sprint,Track cycling,Mountain biking,Keirin,Omnium,Madison,Team pursuit,Individual time trial,Trampoline gymnastics,Rhythmic gymnastics,Artistic gymnastics,Artistic swimming,Breaking,Combined climbing,Speed climbing,Dressage,Equestrian eventing,Equestrian jumping,Sabre fencing,Epee fencing,Foil fencing,Decathlon,Heptathlon,Triple jump,High jump,Pole vault,Hammer throw,Discus throw,Shot put,Javelin throw,Steeplechase,Modern pentathlon,Open water marathon swimming,Marathon race walk relay');
+  fill([727], 3, 'Paddle tennis,Platform tennis,Real tennis,Jai alai,Frontenis,Basque pelota,Racketlon,Shinty,Bandy,Floorball,Roller hockey,Indoor field hockey,Street golf,Pitch and putt,Speed golf,English billiards,Carom billiards,Three cushion billiards,Bumper pool');
+  fill([728], 3, 'Fencing,Archery,Orienteering,Fell running,Sport climbing,Bouldering,Ice climbing,Mountaineering,Slacklining,Speed walking|Racewalking,Canoeing,Stand up paddleboarding,Whitewater rafting,Dragon boat racing,Artistic swimming,Discus throw,Hammer throw,Longboarding,Roller derby,Inline speed skating,Snowshoe racing,Snowboard cross');
+  aliases([319, 320, 322, 323, 325, ...range(721, 737)], 'Push-up|Press-up,Jumping jack|Star jump,Jump rope|Skipping rope,Exercise bike|Stationary bicycle,Elliptical|Cross trainer,Weights|Free weights,Table tennis|Wiff waff,Soccer|Association football,American football|Gridiron football,Rugby union|Fifteen a side rugby,Ten pin bowling|Tenpin,Bocce|Bocce ball,Goalkeeper|Keeper|Goal tender,Center back|Centre half,Right back|Right fullback,Left back|Left fullback,Attacking midfielder|Number ten,Defensive midfielder|Holding midfielder,Second striker|Support striker,Artistic swimming|Synchronised swimming|Synchronized swimming');
+
+  // Music, media, and named characters.
+  fill([31, 813], 3, 'Alto flute,Bass flute,Contrabass flute,Sopranino recorder,Bass recorder,Piccolo trumpet,Pocket trumpet,Bass trumpet,Bass trombone,Wagner tuba,Tenor horn|Alto horn,Baritone horn,Saxhorn,Flügelhorn,Bass saxophone,Sopranino saxophone,Contrabass clarinet,Basset horn,Basset clarinet,Oboe d’amore,Cor anglais,Bass oboe,Heckelphone,Rauschpfeife,Shawm,Shakuhachi,Dizi,Bansuri,Kaval,Duduk,Zurna,Sopila,Mijwiz,Kèn bầu,Shehnai,Nadaswaram,Sho|Shō,Sheng,Quena,Gaita');
+  fill([31, 814], 3, 'Baritone guitar,Parlor guitar,Tenor guitar,Resonator guitar,Lap steel guitar,Pedal steel guitar,Banjo ukulele|Banjolele,Tenor banjo,Plectrum banjo,Octave mandolin,Mandocello,Baroque violin,Viola d’amore,Viola da gamba,Violone,Treble viol,Rebec,Rabāb|Rebab,Sarangi,Sarinda,Esraj,Dilruba,Kamancheh,Hardanger fiddle,Crwth,Nyckelharpa,Erhu,Gaohu,Zhonghu,Morin khuur|Horsehead fiddle,Koto,Kokyu,Shamisen,Biwa,Pipa,Sanxian,Guqin,Zheng|Guzheng,Santur|Santoor,Yangqin,Dan tranh|Đàn tranh');
+  fill([31, 815], 3, 'Ride cymbal,Crash cymbal,Splash cymbal,China cymbal,Suspended cymbal,Frame drum,Bodhrán,Daf,Tar drum,Darbuka|Doumbek,Tombak|Zarb,Riq,Dhol,Dholak,Mridangam,Kanjira,Hourglass drum,Talking drum,Bata drum,Taiko,Shime daiko,Handpan,Tongue drum,Wood slit drum|Slit drum,Udu,Agogô,Quijada,Cabasa,Shekere,Caxixi,Waterphone,Flexatone,Vibra slap,Güiro,Reco reco,Ratchet|Ratchet percussion,Anvil,Mallet blocks');
+  fill([816], 3, 'Machine head|Tuning machine,Truss rod nut,Truss rod cover,Neck plate,Neck pocket,Neck joint,Neck block,Tail block,Battery compartment,Bridge plate,Bridge saddle,Bridge pin,Endpin,Endpin jack,Jack plate,Pickguard screw,Pickup cover,Pickup pole piece,Pickup ring,Pickup surround,Control cavity,Control plate,Selector cap,Tone pot,Volume pot,Potentiometer,Bracing,X bracing,Kerfing|Kerfed lining');
+  fill([817], 3, 'DI box|Direct box,Pedalboard,Power conditioner,Audio snake,Stagebox,Wireless receiver,Amp head,Speaker cabinet,Drum riser,Monitor wedge,In ear monitor,Microphone clip,Microphone stand boom,Guitar stand rack,Set list taped to the floor,Tape marks,Floor fan,Moving head light,Follow spot,Backdrop scrim,Video wall,Projection screen,Confetti cannon');
+  fill([818], 3, 'Live sound engineer,Front of house engineer|FOH engineer,Monitor engineer,Stagehand,Stage carpenter,Stage electrician,Stage manager,Assistant stage manager,Lighting designer,Lighting console programmer,Followspot operator,Projectionist,Show caller,Rigger,Flying operator,Fly crew,Deck crew,Backline technician,Drum tech,Guitar tech,Event producer,Production runner,Venue manager,House manager,Ticket taker');
+  fill([820], 2, 'Coffeehouse,Listening room,Record shop,Rehearsal studio,University recital hall,Farmers market,Community center,Outdoor amphitheater,Band shell,Park bandstand,Chapel,Brewpub,Winery tasting room,Festival main stage,Dance hall,Ballroom,Museum atrium,Public plaza,Street corner,Resort lounge');
+  fill([824], 2, 'Track list,Library button,Seek to start,Jump forward 30 seconds,Replay 15 seconds,Skip intro,Skip silence,Crossfade control,Gapless playback,Repeat one,Repeat all,Shuffle all,Resume playback,Play next,Clear queue,Save album,Mark as favorite,Music output picker,AirPlay button,Cast button,Mono mode');
+  fill([842], 2, 'A cappella trio,Barbershop quartet,Stand-up routine,Improvised scene|Improv sketch,Musical theater number,Ribbon routine,Hula hoop routine,Rope skipping,Diabolo tricks,Plate spinning,Card flourish,Paper tearing act,Speed drawing,Live painting,Shadow puppetry,Baton twirling,Tumbling,Contortion,Balancing act');
+  fill([1759], 3, 'Kazul,Malefor,Cynder,Nefarian,Onyxia,Kalecgos,Nozdormu,Ysera,Malygos,Wrathion,Chromie|Chronormu,Volvagia,Valoo,Singe|Singe from Dragon’s Lair,Drago|Drago from Dragonheart,Ruined Dragon');
+  fill([1760], 3, 'L3-37,AP-5,AZI-3,EV-9D9,8D8,4-LOM,2-1B,FX-7,PROXY,R5-D4,Mouse droid|MSE-6,General Grievous’ MagnaGuard|IG-100 MagnaGuard,Helper|H.E.L.P.eR.,Kryten,Talkie Toaster,Cubix,Jenny Wakeman|XJ-9,Megas,Robot Jones,Octus,Robot Santa|Futurama Robot Santa,Clamps|Francis X Clampazzo,Donbot,URL|Futurama URL');
+  fill([1763], 3, 'Basil|Basil of Baker Street,John Luther|Detective John Luther,Columbo|Frank Columbo,Jane Tennison,Stella Gibson,Marcella Backland,Saga Norén,Sarah Lund,Cassie Stuart,Sunny Khan,Jimmy Perez,Vera Stanhope,Gil Grissom,Catherine Willows,Mac Taylor,Horatio Caine,Leroy Jethro Gibbs|Jethro Gibbs,Temperance Brennan,Seeley Booth,Patrick Jane,Teresa Lisbon,Richard Castle,Kate Beckett');
+  fill([1781], 3, 'Alfie,Captain,Mia,Tiny,Dougie,Winnie,Fido,Doreen,Banjo,Hercules,Busker,The Checkout Lady,The Doctor,The Whale Watching Captain,Gruber,Juniper,Pretzel');
+})();
+
+;
+
+// fifty.js
+add('food',"Name an ingredient people mix into salad dressing.",[
+  "Olive oil,Vinegar,Lemon juice,Salt,Black pepper|Pepper,Garlic,Mustard,Mayonnaise|Mayo",
+  "Honey,Water,Yogurt|Yoghurt,Sugar,Buttermilk,Sour cream,Balsamic vinegar,Parmesan|Parmesan cheese,Apple cider vinegar",
+  "Dijon mustard|Dijon,Red wine vinegar,Lime juice,Garlic powder,Onion powder,Dill,Chives,Anchovies,Parsley,Green onion|Scallion",
+  "Shallot,White wine vinegar,Rice vinegar,Worcestershire sauce,Blue cheese,Maple syrup|Maple,Cilantro|Coriander leaves,Tahini",
+  "Sesame oil,Soy sauce,Orange juice,Avocado,Capers,Tarragon,Basil,Miso,Poppy seeds",
+  "Grapeseed oil,Sherry vinegar,Sumac,Agave nectar|Agave,Silken tofu,Hemp seeds,Mirin,Yuzu juice,Celery seed"
+]);
+add('food',"Name something that can be the main filling in a dumpling.",[
+  "Pork,Chicken,Beef,Shrimp|Prawn|Prawns,Potato,Cheese,Cabbage,Mushrooms|Mushroom",
+  "Spinach,Tofu,Lamb,Apple,Ground turkey|Minced turkey,Sweet potato,Red bean paste,Pumpkin",
+  "Kimchi,Scallion|Green onion|Spring onion,Leek,Crab,Fish,Ricotta,Blueberries,Cherries,Pork and chives",
+  "Chives,Carrots,Black beans,Peas,Lentils,Butternut squash,Sauerkraut,Peanuts",
+  "Glass noodles|Cellophane noodles|Bean thread noodles,Water chestnut,Lotus seed paste,Black sesame paste,Chestnuts,Turnip,Dates,Chocolate",
+  "Taro,Radish,Purple yam|Ube,Mung bean paste,Coconut,Plum,Apricot,Bamboo shoots,Poppy seed paste"
+]);
+add('food',"Name a dish people often make in a single pot.",[
+  "Chili|Chilli,Chicken noodle soup,Macaroni and cheese|Mac and cheese|Mac n cheese,Spaghetti,Oatmeal|Porridge,Beef stew,Chicken and rice,Mashed potatoes",
+  "Gumbo,Jambalaya,Chicken curry,Potato soup,Lentil soup,Tomato soup,Vegetable soup,Rice pudding",
+  "Chicken and dumplings,Red beans and rice,Minestrone,Split pea soup,Clam chowder,Fried rice,Pasta primavera,Baked beans,Pasta and peas",
+  "Risotto,Paella,Congee|Rice porridge,Black bean soup,Pot roast,Chicken tortilla soup,Corn chowder,Butternut squash soup",
+  "Biryani,Ramen,Mapo tofu,Dal|Daal|Dahl,Chicken cacciatore,Beef bourguignon|Beef Burgundy,Shakshuka,Chicken adobo",
+  "Hoppin' John,Mujadara|Mujaddara,Khichdi|Khichri,Cassoulet,Goulash,Colcannon,Feijoada,Fasolada,Pozole|Posole"
+]);
+add('food',"Name a dish commonly made with beans, peas or lentils.",[
+  "Chili|Chilli,Baked beans,Bean burrito,Split pea soup,Lentil soup,Hummus,Falafel,Refried beans",
+  "Minestrone,Three-bean salad,Red beans and rice,Black bean soup,Bean dip,Pea and ham soup,Chana masala|Chole,Lentil curry|Dal|Daal|Dahl",
+  "Vegetarian chili|Veggie chili,Green bean casserole,Bean and cheese quesadilla,Pasta e fagioli|Pasta fazool,Black bean burger,Burrito bowl,Taco soup,Rice and peas,Pea and potato curry",
+  "Pea risotto,Edamame,Bean stew,Lentil salad,White bean soup,Succotash,Lentil loaf,White chicken chili|White chili",
+  "Hoppin' John,Boston baked beans,Cowboy caviar,Chickpea curry|Chickpea and potato curry,Chickpea salad,Pea and mint soup,Chili mac,Ful medames|Foul mudammas",
+  "Feijoada,Cassoulet,Mujadara|Mujaddara,Fasolada,Frijoles charros|Charro beans,Ribollita,Khichdi|Khichri,Cholent,Rajma"
+]);
+add('food',"Name a flavor of jam, jelly or fruit preserves.",[
+  "Strawberry,Grape,Raspberry,Blackberry,Blueberry,Apricot,Peach,Orange|Orange marmalade",
+  "Cherry,Apple,Plum,Mixed berry|Berry,Pineapple,Mango,Fig,Blackcurrant",
+  "Cranberry,Pear,Strawberry rhubarb,Red raspberry,Guava,Lemon|Lemon marmalade,Black raspberry,Boysenberry,Fig and orange",
+  "Elderberry,Gooseberry,Redcurrant,Huckleberry,Mulberry,Passion fruit,Cloudberry,Lingonberry",
+  "Rhubarb,Quince,Damson,Loganberry,Kiwi,Nectarine,Apple cinnamon,Peach ginger",
+  "Medlar,Serviceberry|Saskatoon berry,Tayberry,Sloe,Sea buckthorn,Loquat,Yuzu,Crabapple,Rose hip"
+]);
+add('food',"Name a food or drink commonly sold pickled or fermented.",[
+  "Pickled cucumber|Pickle|Cucumber|Gherkin,Sauerkraut,Kimchi,Olive,Yogurt|Yoghurt,Pickled onion|Onion,Pickled jalapeño|Jalapeno",
+  "Pickled beet|Beet|Beetroot,Pickled ginger|Ginger|Gari,Pickled egg,Miso,Tempeh,Kefir,Sourdough,Cheese",
+  "Pickled carrot,Pickled cabbage,Pickled herring,Pickled radish|Radish,Pickled garlic,Natto,Soy sauce,Caper,Pickled banana blossom,Pickled quail egg,Kombucha",
+  "Pickled green beans|Dilly beans,Pickled okra,Pickled green tomato,Pickled turnip,Pickled cauliflower,Pickled pepperoncini|Pepperoncini,Fish sauce,Doenjang",
+  "Giardiniera,Piccalilli,Preserved lemon|Pickled lemon,Pickled mango|Mango pickle,Banana peppers,Pickled watermelon rind,Pickled red cabbage,Takuan,Water kefir",
+  "Umeboshi,Atchara|Atsara,Pickled mustard greens,Pickled lotus root,Pickled bamboo shoots,Torshi|Tursu,Beet kvass,Lacto-fermented salsa,Pickled pearl onion"
+]);
+add('food',"Name something people put in a bag of trail mix.",[
+  "Peanuts|Peanut,Raisins|Raisin,Chocolate chips|Chocolate chip,Almonds|Almond,M&M's,Cashews|Cashew,Pretzels|Pretzel,Walnuts|Walnut",
+  "Dried cranberries|Craisins,Sunflower seeds,Pumpkin seeds|Pepitas,Pecans|Pecan,Granola,Dried banana chips|Banana chips,Pistachios|Pistachio,Dried apricots",
+  "Dried mango,Dried cherries,Peanut butter chips,Hazelnuts|Hazelnut,Macadamia nuts|Macadamias,Brazil nuts|Brazil nut,Coconut flakes|Dried coconut,Popcorn,Fruit gummies|Gummies",
+  "Roasted chickpeas,Roasted edamame,Dried blueberries,Chocolate-covered raisins,Cereal,Corn nuts,Wasabi peas,Yogurt chips",
+  "Dried apple slices,Dried pineapple,Dried dates,Dried figs,Sesame sticks,Rice crackers,Cacao nibs,Mini marshmallows",
+  "Dried strawberries,Dried goji berries,Carob chips,Toasted soy nuts,Pine nuts,Toasted buckwheat,Toasted quinoa,Dried mulberries,Maple-roasted seeds"
+]);
+add('food',"Name a food or drink commonly flavored with ginger.",[
+  "Ginger ale,Ginger beer,Gingerbread|Gingerbread cookies,Ginger snaps,Ginger tea,Chai|Chai tea,Ginger candy|Candied ginger",
+  "Gingerbread latte,Ginger cake,Ginger chicken,Ginger lemonade,Pumpkin pie,Ginger dressing,Ginger kombucha,Carrot ginger soup",
+  "Ginger marmalade,Ginger ice cream,Thai ginger chicken|Gai pad king,Kimchi,Salmon teriyaki,Spiced apple cider,Carrot cake,Moscow mule,Ginger shortbread",
+  "Chicken tikka masala,Butter chicken,Chicken korma,Ginger scallion sauce,Ginger scallion noodles,Chewy molasses cookies|Molasses cookies,Pear ginger jam,Spiced squash soup",
+  "Ginger milk pudding|Ginger milk curd,Tang yuan in ginger syrup,Bak kut teh,Pickled ginger|Gari,Golden milk|Turmeric latte,Pfeffernüsse,Dutch speculaas|Speculaas,Switchel",
+  "Sticky Jamaican ginger cake,Shoga-yaki,Gingerbread syrup,Salabat,Sujeonggwa,Ginger chutney,Carrot ginger juice,Ginger miso dressing,Ginger lemon cordial,Ginger oat biscuits"
+]);
+add('extra',"Name something people might temporarily fix with tape.",[
+  "Torn paper|Paper,Ripped book page|Book page,Cardboard box,Glasses|Eyeglasses|Spectacles,Torn poster|Poster,Broken handle,Loose cable,Cracked phone case|Phone case",
+  "Parcel|Package,Envelope,Broken toy,Ripped tent|Tent,Loose window screen|Window screen,Torn backpack|Backpack,Detached shoe sole|Shoe sole,Ripped pocket",
+  "Broken picture frame|Picture frame,Torn book jacket|Book jacket,Torn window shade|Window shade,Broken umbrella|Umbrella,Ripped trash bag|Trash bag,Torn map|Map,Broken folder|Folder,Loose hem,Ripped poster board|Poster board",
+  "Torn notebook cover|Notebook cover,Cracked plastic bin|Plastic bin,Loose desk drawer|Drawer,Peeling label|Label,Loose floor mat|Floor mat,Split garden hose|Garden hose,Loose lampshade|Lampshade,Loose window seal|Window seal",
+  "Torn gift wrap|Wrapping paper,Broken doll limb|Doll arm,Split rain boot|Rain boot,Torn banner|Banner,Loose license plate frame|License plate frame,Torn kite|Kite,Scratched or cracked CD case|CD case,Torn paper bag|Paper bag",
+  "Loose suitcase latch|Suitcase latch,Ripped rain poncho|Rain poncho,Split vinyl seat|Vinyl seat,Torn kayak spray skirt|Kayak spray skirt,Torn wetsuit|Wetsuit,Cut greenhouse cover|Greenhouse cover,Split book spine|Book spine,Loose zipper pull|Zipper pull,Torn gift bag"
+]);
+add('extra',"Name something that could get caught in a zipper.",[
+  "Shirt,Jacket lining|Lining,Hair,Scarf,Shoelace,Sweater,String|Cord,Pants|Trousers",
+  "Drawstring,Glove,Sock,Coat sleeve|Sleeve,Loose thread,Backpack strap,Loose flap of fabric|Fabric flap,Keychain|Key ring",
+  "Blanket,Pillowcase,Dress hem|Hem,Tie,Stuffed animal|Plush toy,Hoodie,Tent fabric,Towel,Strand of yarn|Yarn",
+  "Sleeping bag lining,Bed sheet,Undershirt,Ribbon,Lanyard,Lace trim,Headphone cord|Earbud cord,Dog leash|Dog lead",
+  "Plastic bag,Paper tag,Mosquito netting|Mosquito net,Veil,Rain poncho,Carpet fringe,Hat strap,Camera strap",
+  "Foam padding,Feather,Cotton batting,Webbing strap|Webbing,Bag divider,Sequin,Fabric belt,Elastic loop,Stuffing from a pillow"
+]);
+add('extra',"Name something you could use to cushion a fragile parcel.",[
+  "Bubble wrap,Newspaper|Crumpled newspaper,Packing peanuts|Foam peanuts,Cardboard,Foam,Paper|Crumpled paper,Towel,Blanket",
+  "Tissue paper,Cushion|Pillow,Old T-shirt|Shirt,Plastic air pillows|Air cushions|Air pillows,Styrofoam|Polystyrene,Corrugated cardboard,Socks,Rag|Cloth",
+  "Shredded paper,Foam sheet,Cardboard dividers|Dividers,Cotton wool|Cotton balls,Honeycomb paper,Wrapping paper,Dishcloth|Dish towel|Tea towel,Sponge,Paper packing pads",
+  "Foam corner protectors|Corner guards,Paper bag,Scarf,Quilt,Sheet|Bedsheet,Old sweater|Sweater|Jumper,Paper towels|Paper towel,Microfiber cloth",
+  "Wood wool|Excelsior,Felt,Foam sleeve,Shredded cardboard,Soft toy|Stuffed animal,Air-column bag,Thin yoga mat|Yoga mat,Inflatable packing film",
+  "Molded pulp insert|Molded paper pulp,Cardboard edge protector,Crinkle paper,Sheep's wool,Old egg cartons|Egg cartons,Kraft paper,Recycled denim insulation,Starch packing foam,Quilt batting"
+]);
+add('extra',"Name something people do to tell similar belongings apart.",[
+  "Write their name,Add a sticker,Use different colors|Color code,Add a name tag|Name tag,Label it,Write initials|Initials,Use a permanent marker|Marker,Put tape on it",
+  "Tie on a ribbon,Tie on colored string,Add a luggage tag|Luggage tag,Engrave initials|Engraving,Embroider a name|Embroidery,Add a pin,Draw a symbol,Apply a patch",
+  "Put a cover on it,Use a different case,Add a key ring,Use a different pattern,Add a charm,Write a number,Add a rubber band,Paint a mark,Decorate with colored tape",
+  "Use a different phone wallpaper|Wallpaper,Attach a colored clip,Add beads,Write with nail polish|Nail polish,Use colorful laces,Wrap a small flag around it,Add colored straps,Print a custom label",
+  "Add a patterned decal|Decal,Use a stamp,Make a monogram|Monogram,Attach a colored carabiner,Add reflective tape,Use a custom handle wrap,Add a barcode,Mark it with fabric paint",
+  "Sew in a fabric label,Use an iron-on transfer,Use a wax pencil,Attach a heat-shrink label,Add an etched design,Use a QR code,Add a zipper pull,Use a colored silicone band,Laser-etch a name"
+]);
+add('extra',"Name something people place on a table to protect its surface.",[
+  "Tablecloth,Coaster,Placemat,Trivet|Hot pad,Towel,Newspaper,Table protector,Table runner",
+  "Cutting board|Chopping board,Tray,Paper towel,Cardboard,Napkin,Dish towel,Plastic sheet,Paper plate",
+  "Silicone mat,Wax paper|Waxed paper,Craft mat,Drop cloth,Desk blotter,Oilcloth,Cork mat,Glass tabletop|Glass top,Magazine,Clean sheet of printer paper|Printer paper",
+  "Vinyl tablecloth|Plastic tablecloth,Wooden board,Butcher paper,Aluminum foil|Tin foil,Cooling rack,Cookie sheet|Baking tray,Mouse pad,Cutting mat",
+  "Heatproof tile|Ceramic tile,Padded table cover,Cling film|Plastic wrap,Chalkboard contact paper,Canvas drop cloth,Parchment paper,Table pad,Old blanket",
+  "Acrylic sheet,Polycarbonate sheet,Woven mat,Leather desk pad,Paper roll,Tempered glass sheet,Felt liner,Self-healing cutting mat,Woven bamboo mat"
+]);
+add('extra',"Name something people use to prop a door open.",[
+  "Doorstop|Door wedge,Rock|Stone,Brick,Chair,Shoe,Book,Box,Trash can|Garbage can|Bin",
+  "Foot,Backpack,Piece of wood|Wood block,Door mat,Stool,Bucket,Shopping bag,Stack of magazines",
+  "Flowerpot|Plant pot,Firewood|Log,Bottle,Furniture wedge,Weight|Dumbbell,Rolled-up towel,Crate,Door hook,Stack of newspapers",
+  "Broom,Sandbag,Toolbox,Luggage|Suitcase,Bench,Hand truck|Dolly,Dog bed,Door kickstand|Kickdown door stop",
+  "Cinder block|Concrete block,Walking stick,Carpet offcut,Skateboard,Door chain|Retaining chain,Draft stopper|Draft excluder,Wood shim,Heavy bag of books",
+  "Rubber chock|Wheel chock,Folded cardboard,Cast-iron figurine,Door hold-open magnet|Magnetic door holder,Flagstone,Old tire|Old tyre,Wheelbarrow,Weighted fabric doorstop,Exercise sand weight"
+]);
+add('extra',"Name something people often cut with scissors.",[
+  "Paper,Hair,Fabric|Cloth,Cardboard,String,Tape,Ribbon,Wrapping paper",
+  "Thread,Yarn,Price tag|Clothing tag,Newspaper,Coupon|Vouchers,Leaves,Flowers,Photograph|Photo|Picture",
+  "Construction paper|Colored paper,Tissue paper,Plastic packaging,Grass,Herbs,Recipe clipping,Labels,Old T-shirt,Rope",
+  "Felt,Foam sheet,Envelopes,Frayed seam,Gift wrap ribbon|Curling ribbon,Denim,Thin leather,Elastic",
+  "Parchment paper,Chicken bones|Poultry bones,Nori|Seaweed sheet,Chives,Laminate sheet,Craft wire,Iron-on patch,Crepe paper",
+  "Bias tape,Hook-and-loop tape|Velcro,Rubber sheet,Muslin,Oilcloth,Quilt batting,Floral mesh,Embroidery floss,Drink straw,Tea bag"
+]);
+add('extra',"Name something people measure before installing it.",[
+  "Curtains,Door,Window,Carpet,Flooring,Shelf,Blinds,Countertop|Worktop",
+  "Kitchen cabinets|Cabinets,Tile,Mirror,Bathtub,Refrigerator|Fridge,Stove|Range,Dishwasher,Shower door",
+  "Garbage disposal,Shower curtain rod,Toilet,Sink,Handrail,Bookshelf,Washer|Washing machine,Wall-mounted TV|TV mount,Recessed shelving|Built-in shelf",
+  "Gutter,Door frame,Window screen,Baseboard|Skirting board,Trim,Fence,Curtain rod,Wallpaper",
+  "Roof shingles,Deck boards,Picture rail,Medicine cabinet,Closet organizer,Security camera,Floating vanity,Ceiling fan",
+  "Range hood|Extractor hood,Crown molding|Coving,Window sill,Stair tread,Weather stripping,Sliding door track,Ceiling tile,Attic ladder,Bathroom grab bar"
+]);
+add('extra',"Name a material or item that can wrinkle.",[
+  "Paper,Shirt,Pants|Trousers,Skin,Cloth|Fabric,Socks,Dress,Bedsheet|Sheet",
+  "Curtains,Tablecloth,Skirt,Tie,Linen,Cotton,Silk,Jeans",
+  "Pillowcase,Wrapping paper,Tissue paper,Cash|Banknote|Paper money,Letter,Photograph,Cuff,Cardboard,Sweater",
+  "Napkin,Ribbon,Leather,Satin,Velvet,Apron,Blouse,Scarf",
+  "Wax paper,Parchment paper,Vinyl,Aluminum foil|Tin foil,Paper bag,Dried fruit,Air-drying clay,Paint film|Paint",
+  "Chiffon,Taffeta,Rayon,Organza,Crepe paper,Plastic film,Fondant,Canvas,Burlap,Jerseys"
+]);
+add('extra',"Name something that can crumble into small pieces.",[
+  "Cookie|Biscuit,Bread,Cake,Cracker,Rock|Stone,Soil|Dirt,Chalk,Potato chip|Crisp",
+  "Brick,Dry mud,Sandcastle,Old paper,Shortbread,Toast,Clay,Brown sugar",
+  "Plaster,Feta|Feta cheese,Concrete,Blue cheese,Taco shell,Graham cracker,Dried leaf,Cornbread,Dry cheese rind",
+  "Granola,Pastry crust|Pie crust,Crouton,Cheese puff,Stale muffin,Dry sponge,Chipped paint,Styrofoam",
+  "Freeze-dried fruit,Meringue,Pumice,Charcoal,Compressed sandstone,Halva|Halvah|Halawa,Panko,Soft pastels|Pastel stick",
+  "Freeze-dried candy,Streusel,Old natural rubber,Weathered wax,Pressed powder makeup,Mortar,Perlite,Wood damaged by dry rot|Dry-rotted wood,Marzipan"
+]);
+add('extra',"Name an object that uses mesh or netting.",[
+  "Fishing net,Basketball hoop|Basketball net,Soccer goal|Football goal,Window screen,Strainer|Sieve,Mosquito net,Hammock,Tennis net",
+  "Hockey goal,Volleyball net,Colander,Screen door,Mesh bag,Laundry bag,Hairnet,Trampoline enclosure|Trampoline safety net",
+  "Bird feeder,Lacrosse goal,Crab trap,Pool skimmer,Fly screen,Tea strainer,Butterfly net,Veil,Beach tote with mesh|Mesh beach tote",
+  "Cargo net,Cargo bag,Duffel bag with mesh pockets,Laundry hamper,Mesh office chair,Beekeeping veil,Badminton net,Ball carry net",
+  "Dishwasher utensil basket,Kitchen splatter screen,Aquarium net,Onion bag,Mesh pencil case,Camping food cover,Mesh produce bag,Fireplace screen",
+  "Bait bag,Garden trellis net,Silkscreen|Screen printing frame,Mesh microphone grille,Mesh drum head,Paint strainer bag,Gutter guard,Fly-fishing landing net,Live-well bait net"
+]);
+add('science',"Name something you could use as a makeshift ruler.",[
+  "Finger,Hand,Thumb,Dollar bill|Banknote,Pencil,Shoe,Credit card|Bank card,Piece of paper",
+  "Coin,Foot,Forearm,Notebook,Phone,Book,A4 sheet|A4 paper,Straw",
+  "Paper clip,Toothpick,Paint stirrer,Craft stick|Popsicle stick,Chopstick,Playing card,Postcard,Sticky note|Post-it,Spoon",
+  "String,Roll of tape,Yardstick-sized plank|Plank,Toilet paper tube,Matchbox,Pen,Key,Index card",
+  "Tile,Domino,Baseball card|Trading card,Cassette tape,Compact disc|CD,Battery,Dice|Die,Standard brick",
+  "Guitar pick,USB stick,LEGO brick|Lego block,Cotton swab|Q-tip,Dinner plate,Record sleeve,Passport,Clothespin|Clothes peg,Unsharpened crayon|Crayon"
+]);
+add('world',"Name a city whose name is also used as a person's first name.",[
+  "Austin,Paris,London,Sydney,Charlotte,Jackson,Victoria,Madison,Florence,Savannah",
+  "Adelaide,Alexandria,Aurora,Lincoln,Phoenix,Denver,Tyler,Dallas,Milan,Aspen",
+  "Dover,Brooklyn|Brooklyn Ohio,Chandler,Chelsea,Helena,Trenton,Troy,Bristol,Salem,Adrian,Remy",
+  "Orlando,Warren,Spencer,Lawrence,Dayton,Cody,Dawson,Hudson,Monroe,Quincy",
+  "Cameron,Marion,Reed,Kendall,Franklin,Clark,Sheldon,Shelby,Mitchell,Colby",
+  "Chester,Clinton,Blair,Colton,Jasper,Emery,Oliver,Harvey,Abilene,Taylor,Clifton"
+]);
+add('world',"Name a real place whose name includes the word New.",[
+  "New York City|NYC,New Zealand|NZ,New Jersey|NJ,New Orleans|NOLA,New Mexico,New England,New Delhi,New Hampshire",
+  "New York State|State of New York|New York|NY,New South Wales|NSW,New Haven,New Brunswick,New Britain,New Guinea,New Caledonia,New Bedford",
+  "New Rochelle,New London,New Braunfels,New Paltz,New Castle,New Hampton,New Plymouth,New Westminster,New Milford",
+  "New Harmony,New Albany,New Bern,New Iberia,New Ulm,New Smyrna Beach,New Providence,New Taipei|New Taipei City",
+  "New Philadelphia,New Port Richey,New Glarus,New Hope,New Canaan,New Martinsville,New Glasgow,New Minas",
+  "New Market,New Norfolk,New Ross,New Alresford,New Romney,New Quay,New Milton,New Brighton,New Hanover,New Cuyama"
+]);
+add('sights',"Name a symbol or feature you might see in a map key.",[
+  "Road,Airport,River,Hospital,Park,Train station,School,Mountain",
+  "Camping|Campground,Parking lot|Car park,Gas station|Petrol station,Museum,Restroom|Toilet,Trail|Hiking trail,Bridge,Bus stop",
+  "Capital city,Lake,Border,Ferry terminal,Bicycle route|Bike path,Forest,Library,Restaurant,Hotel|Lodging",
+  "Drinking water,Place of worship,Scenic viewpoint|Viewpoint,Information center,Fire station,Police station,Picnic area,Swimming area",
+  "Boat launch,Marsh,Contouring|Contour lines,Tunnel,One-way road,Elevator|Lift,Wheelchair access,Dog park",
+  "Canoe portage,Glacier,Quarry,Wildlife refuge,Waterfall,Dam,Historic monument,Ranger station,Historic railroad"
+]);
+add('sights',"Name a kind of museum people can visit.",[
+  "Art museum|Art gallery,Science museum,Natural history museum,History museum,Children's museum,Air and space museum|Aerospace museum,Car museum|Automobile museum,Wax museum",
+  "Railway museum|Train museum,Maritime museum,Military museum,Sports museum,Music museum,Local history museum,Technology museum,Living history museum|Open-air museum",
+  "Photography museum,Design museum,Fashion museum,Toy museum,Space museum|Astronautics museum,Contemporary art museum,Archaeology museum,Film museum|Cinema museum,Firefighting museum",
+  "Agricultural museum,Textile museum,Motorcycle museum,Paleontology museum,Money museum|Currency museum,Postal museum,Glass museum,Ceramics museum",
+  "Magic museum,Comic museum,Video game museum,Chocolate museum,Cartoon museum,Circus museum,Puppet museum,Folk art museum",
+  "Clock museum|Horology museum,Newspaper museum,Architecture museum,Printing museum,Telephone museum,Animation museum,Bicycle museum,Miniature museum,Dollhouse museum"
+]);
+add('nature',"Name an animal that uses camouflage to avoid being seen.",[
+  "Chameleon,Octopus,Stick insect|Walking stick,Tiger,Snow leopard,Polar bear,Leaf insect,Moth",
+  "Flounder,Cuttlefish,Arctic fox,Grasshopper,Tree frog,Leopard,Praying mantis,Hare|Snowshoe hare",
+  "Stonefish,Ptarmigan,Crocodile,Alligator,Deer|White-tailed deer,Katydid,Snowy owl,Horned lizard,Fennec fox",
+  "Weedy seadragon|Common seadragon,Orchid mantis,Speckled sanddab,Pipefish,Flatfish|Sole,Gecko|Leaf-tailed gecko,Green snake|Rough green snake,Coral crab",
+  "Ghost crab,Decorator crab,Leafy seadragon,Mimic octopus,Tawny frogmouth,Great gray owl,Leaf butterfly|Dead leaf butterfly,Copperhead",
+  "Potoo,Inchworm,Oak beauty moth,Arctic hare,Peacock flounder,Rock ptarmigan|Rock grouse,Flapped-neck chameleon,Gaboon viper,Bark mantis"
+]);
+add('nature',"Name an animal that eats nuts or seeds.",[
+  "Squirrel,Chipmunk,Mouse,Rat,Parrot,Hamster,Sparrow,Pigeon",
+  "Blue jay,Crow,Cardinal,Chickadee,Parakeet|Budgie,Finch,Dove,Gerbil",
+  "Woodpecker,Black bear,Macaw,Titmouse,Cockatoo,Quail,Wild turkey|Turkey,Nuthatch,Gray partridge",
+  "Goldfinch,Ostrich,Jay|Eurasian jay,Monkey|Capuchin,Badger,Deer|White-tailed deer,Peacock|Peafowl,Grosbeak",
+  "Scrub jay,Nutcracker|Clark's nutcracker,Agouti,Capercaillie,Ground squirrel,Prairie dog,Crossbill,Wild boar|Boar",
+  "Pinyon jay,Painted bunting,Hawfinch,Cockatiel,Paca,Gouldian finch,Abyssinian lovebird,Redpoll,Nutria"
+]);
+add('nature',"Name a plant people grow for its pleasant scent.",[
+  "Rose,Lavender,Jasmine,Mint,Lilac,Rosemary,Basil,Gardenia",
+  "Honeysuckle,Lily,Hyacinth,Peony,Lemon tree,Orange tree,Lemon balm,Chamomile",
+  "Sweet pea,Daphne,Lily of the valley,Curry plant,Lemongrass,Mock orange,Freesia,Stock|Night-scented stock,Bergamot orange",
+  "Magnolia,Tuberose,Heliotrope,Chocolate cosmos,Nicotiana|Flowering tobacco,Sweet alyssum,Orange jessamine,Night-blooming jasmine",
+  "Scented geranium,Roman chamomile|Lawn chamomile,Lemon verbena,Sweet woodruff,Lemon thyme,Osmanthus|Sweet olive,Pineapple sage,Patchouli",
+  "Fragrant viburnum,Wintersweet,Winter honeysuckle,Carolina allspice,Night phlox,Sweet box|Sarcococca,Sweet violet,Clove pink,Clove basil"
+]);
+add('nature',"Name something a stream might carry downstream.",[
+  "Leaves|Leaf,Stick,Twig,Rock|Stone,Sand,Mud,Fish,Log",
+  "Branch,Foam,Ice,Waterweed|Aquatic weed,Plastic bag,Water bottle|Bottle,Pine cone,Pebble",
+  "Feather,Silt,Clay,Algae,Blossoms|Flower blossoms,Seeds|Seed,Acorn,Insect,Old tennis ball|Tennis ball",
+  "Driftwood,Bark,Sawdust,Nut shell,Oil slick,Litter,Paper boat,Cork",
+  "Gravel,Snow slush|Slush,Reed,Empty can|Can,Polystyrene cup|Foam cup,Plastic wrapper,Straw,Grass clippings",
+  "Dissolved minerals,Needles|Pine needles,Moss,Waterlogged golf ball|Golf ball,Snail shell,Spores,Wet ash,Bits of charcoal|Charcoal,Eggshell"
+]);
+add('science',"Name something you might examine with a microscope.",[
+  "Cell,Bacteria,Hair,Dust,Leaf,Blood,Water from a pond|Pond water,Insect",
+  "Skin,Pollen,Salt,Sugar,Mold|Mould,Fiber|Fibre,Feather,Algae",
+  "Yeast,Onion skin,Flower petal,Plant stem,Insect wing,Soil,Mite,Spore,Magnified print|Printed ink dots",
+  "Sand,Cotton,Paper,Plankton,Starch,Wood,Volcanic ash,Snowflake",
+  "Diatom,Euglena,Amoeba,Paramecium,Rotifer,Pigment particles,Human cheek cells|Cheek swab,Spider silk",
+  "Tardigrade|Water bear,Nematode,Daphnia|Water flea,Foraminifer|Foraminifera,Potato starch,Silica gel grain,Butterfly wing scales,Diatomaceous earth,Stomata|Leaf pores"
+]);
+add('science',"Name an everyday device or toy that uses gears.",[
+  "Bicycle|Bike,Clock,Car,Hand-cranked pencil sharpener|Pencil sharpener,Wristwatch|Watch,Wind-up toy,Manual can opener|Can opener,Hand mixer",
+  "Fishing reel,Washing machine,Garage door opener,Power drill,Meat grinder,Food processor,Blender,Sewing machine",
+  "Wind-up music box|Music box,Ratchet wrench,Electric screwdriver,Remote-control car|RC car,Stand mixer,Wind-up robot,Wind-up alarm clock,Hand-cranked eggbeater|Eggbeater,Ceiling fan with gearbox",
+  "Mechanical timer,Motorcycle,Electric can opener,Adjustable desk crank,Copy machine|Photocopier,Printer,Scanner,Roller shutter",
+  "Treadmill,Bread maker,Popcorn machine with a stirring arm,Burr coffee grinder|Coffee grinder,Hand-cranked ice cream maker|Ice cream maker,Hand-operated pasta maker|Pasta maker,Train set,Forklift",
+  "Electric recliner,Motorized desk,Motorized camera lens,Label printer,Tube wringer,Mechanical odometer,Window regulator,Crank umbrella,Kitchen scale with rack and pinion"
+]);
+add('extra',"Name something people turn upside down as part of using it.",[
+  "Ketchup bottle|Ketchup,Squeeze bottle,Shampoo bottle|Shampoo,Hourglass,Drinking glass|Glass,Cup,Paint can,Garden pot|Flowerpot",
+  "Watering can,Measuring jug,Mixing bowl|Bowl,Honey bottle|Honey,Syrup bottle|Syrup,Salt shaker|Salt,Dish-drying rack,Ink stamp|Rubber stamp",
+  "Pepper shaker,Glue bottle|Glue,Muffin tin,Cake pan,Ice cube tray,Cutting board,Juice carton,Drink dispenser,Hairspray bottle",
+  "Snow globe,Salad dressing bottle|Salad dressing,Water jug,Laundry detergent bottle,Pepper grinder,Soap refill bottle,Waffle iron|Flip waffle maker,Mop bucket",
+  "Spray bottle,Condiment packet|Sauce packet,Empty paint tray,Cold brew filter basket,Reusable mayonnaise bottle|Mayonnaise bottle,Flip-over sand mold|Sand mold,Bike|Bicycle,Removable vacuum dust cup",
+  "Oil dispenser bottle,Hand-crank salad spinner basket,Candle mold,Ceramic pudding mold|Pudding basin,Crème caramel ramekin|Ramekin,Upside-down tomato planter,Reusable squeeze pouch,Seed-starting tray,Concrete planter mold"
+]);
+add('extra',"Name something that hangs from a cord, rope or cable.",[
+  "Pendant light|Hanging light,Swing,Hammock,Gondola|Cable car,Chandelier,Necklace,Potted plant|Hanging plant,Bird feeder",
+  "Tire swing|Tyre swing,Clothesline pulley bucket|Pulley bucket,Picture frame,Wind chime,Tree ornament|Ornament,Name badge|Lanyard badge,Stage light,Flag",
+  "Clothes|Laundry,Solar lantern,Lifeboat,Construction platform,Zipline rider,Theater curtain,Window blind,Pinata,Gardening basket",
+  "Trapeze,Hanging sign,Basket,Ticket badge,Conference microphone,Air freshener,Suspended speaker,Ship's anchor",
+  "Punching bag|Heavy bag,Paraglider harness|Paraglider,Climbing rope ladder|Rope ladder,Acrobatic hoop|Aerial hoop,Hanging lamp shade|Lampshade,Key on a lanyard,Window plant shelf,Cable-suspended sculpture",
+  "Suspended footbridge|Rope bridge,Chalk bag,Hanging fishing scale,Elevator car|Lift car,Stage scenery,Hanging fruit basket,Parachute harness,Foucault pendulum|Pendulum,Stage scenery counterweight"
+]);
+add('extra',"Name something you can adjust to fit different people.",[
+  "Belt,Hat|Cap,Watchband|Watch strap,Chair,Backpack,Car seat,Bike seat|Bicycle seat,Helmet",
+  "Seat belt,Glasses|Eyeglasses,Ring,Sandals,Suspenders|Braces,Headphones,Necklace,Fitness tracker band",
+  "Apron,Tie,Life jacket|Life vest,Adjustable bed,Ski boots,Swim goggles|Goggles,Bracelet,High chair,Pedal straps",
+  "Baby carrier,Wheelchair,Desk,Walking stick|Cane,Crutches,Inline skates|Rollerblades,Trekking poles|Hiking poles,Hiking boot laces",
+  "Tool belt,Guitar strap,Diving mask|Scuba mask,Dog-walking waist leash,Camera harness,Climbing harness,Weightlifting belt,Football shoulder pads",
+  "Bar stool,Cross-country ski poles,Overalls|Dungarees,Riding stirrups,Rowing machine foot straps,Drum throne,Violin shoulder rest,Adjustable dress form,Head-mounted magnifier"
+]);
+add('extra',"Name something people attach to the outside of a backpack.",[
+  "Keychain|Key ring,Water bottle,Pin|Badge,Patch,Carabiner,Flashlight|Torch,Luggage tag|Name tag,Camping mat|Sleeping mat",
+  "Key,Tent,Bedroll,Stuffed toy|Plushie,Whistle,Umbrella,Skateboard,Reflector",
+  "Solar panel,Hiking poles|Trekking poles,Bicycle helmet|Helmet,Paracord,Sanitizer|Hand sanitizer,Compass,Bag charm,Ribbon,Suitcase lock|Lock",
+  "Sleeping bag,Camera clip|Camera,Ice cleats,Gloves,Rain cover,Snowshoes,Portable speaker,Trekking towel",
+  "Bike light|Safety light,Signal mirror,Snack pouch,Garbage bag,Trail identification tag,Drone case,Waterproof phone pouch,Foldable seat pad",
+  "Balance weights for training,Lens pouch,Climbing quickdraw,Climbing shoes,Dog waste bag dispenser,Trail gaiters,Disinfectant wipes,Tripod,Hiking headlamp|Headlamp"
+]);
+add('extra',"Name something you could turn an empty cardboard box into.",[
+  "Fort|Play fort,Playhouse,Robot costume|Robot,Dollhouse,Cat bed,Storage bin,Car|Toy car,Recycling bin",
+  "Spaceship|Rocket,Train|Toy train,Puppet theater,Mailbox,Gift box,Play kitchen,Toy chest,Picture frame",
+  "Castle,Boat|Toy boat,Mask,Desk organizer|Organizer,School diorama|Diorama,Drum,Pinata,Maze,Miniature barn|Toy barn",
+  "Toy garage,Model city,Cardboard crown|Crown,Pet carrier,Dinosaur costume,Shadow puppet screen,Seasonal decoration,Bookends",
+  "Lightbox|Photo lightbox,Miniature stage,Game board,Marble run,Cat scratcher,Photo prop,Card holder,Beanbag toss target",
+  "Solar oven,Seedling tray,Foldable laptop stand,Drawing easel,Floor mat,Desk drawer divider,Compost bin liner,Wet paint shield,Bookrest"
+]);
+add('living',"Name a job where being good at drawing is useful.",[
+  "Artist,Illustrator,Architect,Animator,Graphic designer,Cartoonist,Fashion designer,Art teacher",
+  "Tattoo artist,Interior designer,Comic artist|Comic book artist,Industrial designer,Landscape architect,Set designer,Art director,Video game designer|Game designer",
+  "Storyboard artist,Concept artist,Mechanical engineer,Product designer,Forensic sketch artist|Police sketch artist,Art therapist,Muralist,Museum exhibit designer,Children's book illustrator",
+  "Furniture designer,Jewelry designer|Jewellery designer,Draftsperson|Drafter|Draftsman,Toy designer,Character designer,Costume designer,Sign painter,Technical illustrator",
+  "Scientific illustrator,Medical illustrator,Architectural renderer,Printmaker,Urban planner,Landscape designer,Packaging designer,Shoe designer|Footwear designer",
+  "Courtroom sketch artist,Car designer|Automotive designer,Caricaturist,Textile pattern designer,Carpet designer,Scenic painter,Botanical illustrator,Board game illustrator,Greeting card illustrator"
+]);
+add('culture',"Name something published in a newspaper besides news reports.",[
+  "Weather forecast,Comics,Crossword puzzle,Advertisements|Ads,Obituaries,Letters to the editor,Editorial,Horoscope",
+  "Sports scores,Movie reviews,Book reviews,Recipes,Advice column,Classified ads|Classifieds,Opinion column,Cartoons",
+  "TV listings,Job ads|Help wanted,Real estate listings,Wedding announcements,Birth announcements,Events calendar,Restaurant reviews,Movie showtimes|Cinema listings,Concert reviews",
+  "Sudoku,Corrections,Word search,Lost and found notices,Engagement announcements,Stock prices,Lotto results|Lottery numbers,Photo essay",
+  "Guest column|Op-ed,Book excerpt,Pet adoption notices,Word jumble,What's on guide|Arts listings,Travel feature,Poem,Subscription offer",
+  "Transit timetable,Paid public notice,Tide table,Bridge column,Chess puzzle,Serialized fiction,Letter from the editor,Statement of ownership,Letter of thanks"
+]);
+add('culture',"Name a book with an animal name in its title.",[
+  "The Very Hungry Caterpillar,The Cat in the Hat,The Tale of Peter Rabbit|Peter Rabbit,The Lion the Witch and the Wardrobe,Fantastic Mr Fox,If You Give a Mouse a Cookie,Brown Bear Brown Bear What Do You See,Three Little Pigs|The Three Little Pigs",
+  "The Rainbow Fish,War Horse,The Horse and His Boy,Diary of a Wimpy Kid Dog Days|Dog Days,Clifford the Big Red Dog|Clifford,The Runaway Bunny|Runaway Bunny,The Mouse and the Motorcycle,The Cricket in Times Square",
+  "One Fish Two Fish Red Fish Blue Fish,The Grouchy Ladybug,The Pigeon Finds a Hot Dog,Don't Let the Pigeon Drive the Bus,Make Way for Ducklings,The Ugly Duckling,The Little Red Hen,Frog and Toad Are Friends,The Elephant and the Bad Baby",
+  "The Fox and the Hound,The Tale of Benjamin Bunny,The Fox and the Star,The Poky Little Puppy,The Trumpet of the Swan,The Black Stallion,The Story of Babar the Little Elephant|The Story of Babar,The Dog Who Wouldn't Be",
+  "Polar Bear Polar Bear What Do You Hear,The Tiger Who Came to Tea,The Little Mouse the Red Ripe Strawberry and the Big Hungry Bear,Island of the Blue Dolphins,The Saggy Baggy Elephant,The Shy Little Kitten,Julie of the Wolves,Mr Popper's Penguins",
+  "A Bear Called Paddington,The Sheep-Pig|Babe the Gallant Pig,Owl Moon,How to Steal a Dog,The Rabbit Listened,The White Giraffe,The Tale of Jemima Puddle-Duck,The Yearling,The Hundred and One Dalmatians|101 Dalmatians"
+]);
+add('culture',"Name a TV show based on a published book or comic book.",[
+  "Game of Thrones|GOT,The Walking Dead|TWD,The Handmaid's Tale,Sherlock,One Piece,The Charlie Brown and Snoopy Show,The Witcher,Bridgerton",
+  "A Series of Unfortunate Events,Anne with an E,Little House on the Prairie,The Baby-Sitters Club,The Lincoln Lawyer,The Sandman,Goosebumps,His Dark Materials",
+  "Percy Jackson and the Olympians|Percy Jackson,Good Omens,Big Little Lies,Outlander,The Umbrella Academy,The Boys,The Queen's Gambit,Sweet Tooth,The Summer I Turned Pretty",
+  "Winnie the Pooh|The New Adventures of Winnie the Pooh,Clifford the Big Red Dog|Clifford,Arthur,The Magic School Bus,Curious George,A Discovery of Witches,The Berenstain Bears,Paddington|The Adventures of Paddington",
+  "Heartstopper,Paper Girls,The Last Kingdom,The Wheel of Time,The Mysterious Benedict Society,Normal People,Locke & Key,Shadow and Bone",
+  "Jonathan Strange & Mr Norrell,The Alienist,Alias Grace,North and South,The Pillars of the Earth,The Lost Flowers of Alice Hart,Station Eleven,Wolf Hall,Fingersmith"
+]);
+add('culture',"Name a fictional character known for a catchphrase.",[
+  "Homer Simpson,Bart Simpson,SpongeBob SquarePants|SpongeBob,Scooby-Doo,Mickey Mouse,Bugs Bunny,Buzz Lightyear,Darth Vader",
+  "Yoda,Terminator|The Terminator|T-800,Shrek,Donkey,Joey Tribbiani|Joey,Pikachu,Mario,Peter Griffin",
+  "Ron Burgundy,B. A. Baracus,Arnold Jackson,Barney Stinson,Sheldon Cooper,Steve Urkel|Urkel,Shaggy Rogers|Shaggy,Velma Dinkley|Velma,Captain Picard|Jean-Luc Picard",
+  "Austin Powers,Doctor Evil|Dr Evil,Kermit the Frog|Kermit,Fred Flintstone,Dexter|Dexter's Laboratory Dexter,Yogi Bear,Eric Cartman|Cartman,Johnny Bravo",
+  "Hannibal Smith,Al Bundy,Tim Taylor|Tim the Tool Man Taylor,Jimmy McGill|Saul Goodman,Michelle Tanner,Fran Fine,Michael Scott,Dwight Schrute",
+  "Dale Gribble,Philip J Fry|Fry,Bender|Bender Bending Rodriguez,Foghorn Leghorn,Daffy Duck,Marvin the Martian,Daria Morgendorffer|Daria,Inspector Gadget,Captain Planet"
+]);
+add('culture',"Name a movie or TV franchise with an official video game.",[
+  "Star Wars,Harry Potter,Marvel's Spider-Man|Spider-Man,Batman,Jurassic Park|Jurassic World,The Lord of the Rings|LOTR,Toy Story,SpongeBob SquarePants|SpongeBob",
+  "Ghostbusters,Indiana Jones,James Bond|007,Teenage Mutant Ninja Turtles|TMNT,The Simpsons,Shrek,Avatar|James Cameron's Avatar,The Lion King",
+  "Pirates of the Caribbean,Back to the Future,The Matrix,The Incredibles,Aladdin,Frozen,Kung Fu Panda,Transformers,The LEGO Movie|LEGO Movie",
+  "LEGO Ninjago|Ninjago,The Walking Dead,Doctor Who,Star Trek,Power Rangers,Dragon Ball Z|Dragon Ball,One Piece,Naruto",
+  "Scooby-Doo,The Addams Family,The Powerpuff Girls,Adventure Time,Ben 10,Asterix,Tintin,The Smurfs",
+  "E.T. the Extra-Terrestrial|ET,Gremlins,The Goonies,The Polar Express,Winx Club,Bluey,Inspector Gadget,Mission Impossible,Wallace & Gromit"
+]);
+add('culture',"Name a way a movie can show that time has passed.",[
+  "A clock changes|Clock,A calendar changes|Calendar,Older version of a character|Aging,Text says how much time passed|Time jump title card,Day turns to night|Sunset,Seasons change|Changing seasons,Time-lapse,Montage",
+  "Sun rises|Sunrise,Clothes change|New clothes,Hair grows longer|Longer hair,Character has gray hair|Gray hair,Clocks spin,Leaves change color,Calendar pages flip,Character grows a beard",
+  "Snow melts,Children grow up|Kids grow up,A voice-over tells you|Narration,Wedding photos appear,A plant grows,Construction is finished,A building is demolished,Birthday candles change number,Music speeds up over changing scenes",
+  "A meal gets eaten,Candles burn down,Paint dries,Flowers wilt,Paper yellows,An hourglass empties,Shadows move,Weather changes",
+  "Milk expires,Postmarks have new dates,Headlines change,An appointment reminder displays a later date,A date written in a diary changes,An ice cube melts,An animal grows older,Fruit ripens",
+  "Battery level falls,Bread rises,A project gets completed,A tree grows,Tide rises or falls|Tide changes,An abandoned room gathers dust,Footprints disappear under snowfall,Walls develop cracks,Layers of snow build up"
+]);
+add('culture',"Name a song whose title names a real place.",[
+  "Sweet Home Alabama,Hotel California,New York New York,Party in the U.S.A.,Born in the U.S.A.,London Bridge Is Falling Down|London Bridge,California Dreamin',Welcome to New York",
+  "Waterloo,Chicago,New York State of Mind,London Calling,Viva Las Vegas,Going to California,Streets of Philadelphia,Walking in Memphis",
+  "Georgia on My Mind,Havana,Miami,Philadelphia Freedom,I Left My Heart in San Francisco,San Francisco Be Sure to Wear Flowers in Your Hair|San Francisco,California Love,California Gurls,California Here I Come",
+  "Africa,Back in the U.S.S.R.,One Night in Bangkok,Midnight Train to Georgia,Leaving Las Vegas,Streets of London,Barcelona,Detroit Rock City",
+  "Beverly Hills,Penny Lane,Streets of Bakersfield,Ventura Highway,No Sleep Till Brooklyn,Englishman in New York,Wichita Lineman,Katmandu|Kathmandu",
+  "By the Time I Get to Phoenix,Graceland,Memphis Tennessee|Memphis,L.A. Woman,Hollywood Nights,Cleveland Rocks,The Only Living Boy in New York,Solsbury Hill,San Antonio Rose"
+]);
+add('culture',"Name something that might be printed on a concert ticket.",[
+  "Artist name|Performer|Band name,Venue name|Venue,Date,Time,Seat number|Seat,Row,Price,QR code",
+  "Barcode,Section|Seating section,Event name,Ticket number,Venue address,Opening act,Admission type,Doors open time|Doors open",
+  "Ticket issuer,Order number,Seat map,Promoter name,Resale rules|Resale restriction,Age requirement|Age limit,Tax,Fees|Service charge,Tour name",
+  "Parking instructions,Currency,Website,Customer service number,Event logo,Artist photo,Venue phone number,General admission|GA",
+  "Entry gate|Gate,Accessibility information,Aisle,Box number,Day of the week,No re-entry|Re-entry policy,Refund policy,Ticket holder name",
+  "Face value,Purchase date,Sponsor logo,Set time,Ticket format,Security hologram,Event sponsor,Warning about prohibited items,Box office phone number"
+]);
+add('sports',"Name an object a referee or other sports official might use.",[
+  "Whistle,Stopwatch|Timer,Flag,Penalty card|Card,Coin,Score sheet|Scorecard,Pen,Rulebook",
+  "Watch,Yellow card,Red card,Notebook,Clipboard,Headset,Microphone,Measuring tape|Tape measure",
+  "Match ball|Game ball,Video replay monitor|Replay screen,Offside flag,Penalty flag,Baseball umpire mask|Umpire mask,Scoreboard,Communication radio|Walkie-talkie,Starting horn,Line flag",
+  "Starting blocks,Finish-line camera|Photo finish camera,Shot clock,Alternate possession arrow|Possession arrow,Line chalk,Calibration gauge,White flag,Hockey puck|Puck",
+  "Caliper,Goal-line technology system|Goal-line camera,Electronic scoring box,Steel measuring tape,Foul indicator,Ball pressure gauge|Pressure gauge,Wind gauge|Anemometer,Javelin measuring spike",
+  "Distance wheel|Measuring wheel,Pedometer,Shot put scale,Ball marker,Spare whistle lanyard|Whistle lanyard,Boundary antenna|Antenna,Race transponder,Counter|Tally counter,Handheld electronic penalty clock"
+]);
+add('sports',"Name a feature you might see on a miniature golf course.",[
+  "Windmill,Tunnel,Waterfall,Bridge,Hole,Flag,Ramp,Artificial grass|Astroturf|Artificial turf",
+  "Clown mouth,Castle,Loop|Loop-the-loop,Rock,Water hazard,Pond,Fountain,Pirate ship",
+  "Lighthouse,Moving obstacle,Scorecard holder,Numbered sign,Putting mat,Bench,Boulder wall,Putting green,Elevated walkway",
+  "Dinosaur,Dragon,Cave,Water wheel,Volcano,Rock garden,Dry creek bed,Wooden border",
+  "Curved bank|Banked turn,Sand trap|Bunker,Glow-in-the-dark paint,Wheelchair ramp,Mushroom sculpture,Aquarium-themed obstacle,Shipwreck,Water channel",
+  "See-saw bridge|Tilting bridge,Light-up bumper,Tee marker,Elevation change|Slope,Trap door,Catch net,Elevated tee platform,Automatic ball return,Castle drawbridge"
+]);
+add('words',"Name an animal whose English name is also an English verb.",[
+  "Dog,Cat,Duck,Fish,Fly,Bear,Bat,Rat",
+  "Seal,Crane,Ram,Wolf,Goose,Snake,Bug,Worm",
+  "Parrot,Badger,Ferret,Ape,Monkey,Hound,Fox,Crow,Sponge",
+  "Buck,Hawk,Skunk,Weasel,Squirrel,Slug,Crab,Leech",
+  "Skate,Quail,Perch,Grouse,Carp,Flounder,Snipe,Lark",
+  "Rook,Beetle,Rabbit,Whale,Shark,Buffalo,Swan,Gull,Whelp,Foal"
+]);
+add('sports',"Name an animal used as a sports team mascot.",[
+  "Lion,Tiger,Bear,Eagle,Wolf,Bulldog,Horse,Shark",
+  "Falcon,Panther,Jaguar,Dolphin,Raven,Ram,Buffalo|Bison,Wildcat",
+  "Penguin,Hornet,Blue jay,Cardinal,Oriole,Marlin,Grizzly bear,Coyote,Grasshopper",
+  "Bobcat,Buck|Deer,Timberwolf|Gray wolf,Pelican,Seahawk|Osprey,Stingray|Ray,Alligator|Gator,Beaver",
+  "Duck,Goose,Otter,Moose,Kangaroo,Koala,Badger,Wolverine",
+  "Stag,Anteater,Horned frog|Horned lizard,Jackrabbit,Roadrunner,Catamount|Cougar|Mountain lion,Chanticleer|Rooster,Elephant,Lobster"
+]);
+add('culture',"Name a video game title that contains the name of an animal.",[
+  "Angry Birds,Duck Hunt,Goat Simulator,Untitled Goose Game,Donkey Kong,Sonic the Hedgehog,Frogger,Snake",
+  "Donkey Kong Country,Star Fox,Cat Quest,Nintendogs,Ecco the Dolphin,Earthworm Jim,Dog's Life,The Wolf Among Us",
+  "Tony Hawk's Pro Skater,Donkey Kong 64,Spider-Man|Marvel's Spider-Man,Batman Arkham Asylum|Arkham Asylum,Shark Tale,Cat Goes Fishing,Bee Simulator,Squirrel With a Gun,Teenage Mutant Ninja Turtles|TMNT",
+  "Bear and Breakfast,Chicken Police,Battletoads,Later Alligator,Goat Simulator 3,Cat Quest II,Disney's The Lion King|The Lion King,Duck Game",
+  "DuckTales,The Falconeer,Mole Mania,Super Monkey Ball,Catlateral Damage,Pigeon Wings,Donkey Kong Country Tropical Freeze,The Frog Detective The Haunted Island|The Haunted Island|Frog Detective",
+  "Gex 3 Deep Cover Gecko,Horse Tales Emerald Valley Ranch|Horse Tales,Donkey Kong Country Returns,Shark! Shark!,Chicken Run,Pink Panther's Passport to Peril|The Pink Panther Passport to Peril,Whale Trail,Bear Simulator,Chicken Invaders"
+]);
+add('culture',"Name something you might see illustrated on a postage stamp.",[
+  "Flag,President,Queen,King,Bird,Flower,Landmark,Butterfly",
+  "Eagle,Ship,Airplane,Dinosaur,Train,Spacecraft,Cat,Dog",
+  "Bridge,Mountain,Map,Monument,Forest,Car,Football|Soccer ball,Olympic rings,Fruit",
+  "Famous author|Author,Astronaut,Scientist,Artist,Musician,Cartoon character,Stadium,Historical event",
+  "Lighthouse,Wildflower,Christmas tree,Snowman,Insect,Seashell,Whale,Underwater scene",
+  "Coral reef,Postbox|Mail box,Steam locomotive,Radio telescope,Constellation,Windmill,National park,Architectural detail,Seafarer"
+]);
+
+;
+
+// duel.js
+// Both seats get the same seven prompts. The host resolves a pair atomically.
+// Only the host (or the shared device) holds unscored picks.
+const duelPoints=[20,30,40,55,70,90];
+let pendingPicks=[null,null];
+function duelRows(){
+  return party.guest?[run.rival,run.answers]:[run.answers,run.rival];
+}
+function duelTotals(){
+  return duelRows().map(rows=>rows.reduce((s,a)=>s+a.earned,0));
+}
+function duelGain(tier,own,other){
+  if(tier<0)return 0;
+  // A one-tier advantage is always worth at least as much as the handicap.
+  const help=Math.sign(other-own)*Math.min(5,Math.floor(Math.abs(other-own)/20));
+  return duelPoints[tier]+help;
+}
+function duelRules(){
+  return '<p>Both players answer the same seven prompts. Answers stay hidden until both lock in or time runs out. The deeper chimp wins.</p>'+
+    '<p>Correct answers earn <strong>20–90 m</strong>. For every 20 m of lead, the trailing player gets 1 extra metre and the leader earns 1 less, up to 5 m each. Misses earn zero.</p>';
+}
+function chooseDuel(){
+  if(party.guest||party.blocked)return;
+  if(party.online&&party.size!==2){
+    openDialog('Two players needed','<p>Invite just one friend to play a duel. This group can still play a team trek.</p>');
+    return;
+  }
+  openDialog('1v1 Duel',duelRules()+(party.online?
+    '<p>You’re <strong>Player 1</strong>. Both timers start together.</p>':
+    '<p>On one device, take turns with <strong>25 seconds each</strong>. Look away while the other player types.</p>')+
+    menuButton('beginDuel',party.online?'Start online duel':'Pass & play',true)+
+    (!party.online&&party.embedded?menuButton('duelInvite','Invite a friend'):''));
+  $('beginDuel').onclick=()=>{closeDialog();startDuel()};
+  if($('duelInvite'))$('duelInvite').onclick=()=>{closeDialog();party.invite()};
+}
+function startDuel(){
+  if(party.guest||party.blocked)return;
+  const deck=shuffle(mixedOrder(allIds(),Math.random).slice(0,7),Math.random);
+  run={duel:true,daily:false,day:dayNumber(),topic:'',deck,answers:[],rival:[],remaining:25000};
+  resetScene(0);sfx('start');duelRound();
+}
+function duelRound(){
+  pendingPicks=[null,null];
+  run.locks=[false,false];
+  run.player=party.online?(party.guest?1:0):run.answers.length%2;
+  run.remaining=25000;
+  if(!party.online)handoff();else ask();
+}
+function handoff(){
+  mode('handoff');
+  pauseAt=0;
+  $('answer').value='';
+  $('answer').blur();
+  visible('stage',true);visible('reveal',true);
+  $('reveal').innerHTML='<div class="kicker">DUEL · '+(run.answers.length+1)+' / 7</div>'+
+    '<h2 class="answerText">Player '+(run.player+1)+'</h2>'+
+    '<p class="alt">Take the keyboard. Your timer starts when you’re ready.</p>'+
+    menuButton('ready','Show prompt',true);
+  $('ready').onclick=()=>{sfx('tap');ask()};
+  $('ready').focus({preventScroll:true});
+}
+function duelStatus(){
+  if(!run?.duel||view!=='play')return;
+  const me=run.player;
+  const locked=run.locks[me],other=run.locks[1-me];
+  $('round').textContent='P'+(me+1)+' · DUEL · '+(run.answers.length+1)+' / 7';
+  visible('form',!locked);visible('duelWait',locked);
+  $('skip').disabled=locked;
+  if(locked){
+    $('answer').value='';$('answer').blur();
+    $('duelWait').textContent='Locked in';
+    hint('Waiting for Player '+(2-me)+'…');
+  }else if(other&&party.online&&!$('clue').classList.contains('bad'))hint('P'+(2-me)+' locked in.');
+}
+function duelLock(item,reason,at,seat){
+  if(view!=='play'||party.guest)return;
+  const n=party.host?seat:run.player;
+  const missed=()=>({name:'Time’s up',tier:-1,closeCall:false});
+  if(reason==='Time’s up'&&party.host){
+    for(let i=0;i<2;i++)pendingPicks[i]??=missed();
+  }else{
+    if(pendingPicks[n])return;
+    pendingPicks[n]=item?{name:item.name,tier:item.tier,closeCall:endAt-at<=5000&&at<endAt}:
+      reason==='Skipped'?{name:'Skipped',tier:-1,closeCall:false}:missed();
+  }
+  run.locks=pendingPicks.map(Boolean);
+  if(!run.locks.every(Boolean)){
+    if(!party.online){
+      run.player=1-n;run.remaining=25000;handoff();
+    }else{duelStatus();party.sync()}
+    sfx('tap');return;
+  }
+  const prev=total(),scores=duelTotals();
+  const rows=duelRows();
+  pendingPicks.forEach((a,i)=>{
+    rows[i].push({...a,earned:duelGain(a.tier,scores[i],scores[1-i]),seat:i});
+  });
+  pendingPicks=[null,null];
+  run.phase='result';run.completed=run.answers.length===7;
+  lastAction=performance.now();$('answer').blur();
+  reveal();animateReward(total()-prev);
+  const itemShown=duelReaction();
+  if(itemShown.earned){sfx('drop',itemShown.tier);if(itemShown.closeCall)sfx('phew')}else sfx('miss');
+}
+function duelReaction(){
+  const a=run.answers.at(-1),b=run.rival.at(-1);
+  return !party.online&&b.earned>a.earned?b:a;
+}
+function duelCaption(final){
+  const [a,b]=duelTotals();
+  if(a===b)return final?'It’s a draw!':'Level at '+a+' m';
+  const player=a>b?1:2;
+  return final?'Player '+player+' wins!':'P'+player+' leads by '+Math.abs(a-b)+' m';
+}
+function duelReveal(){
+  const i=run.answers.length-1;
+  const rows=duelRows();
+  const scores=duelTotals();
+  $('reveal').innerHTML='<div class="kicker">ROUND '+(i+1)+' / 7'+(party.online?' · YOU ARE P'+(run.player+1):'')+'</div>'+
+    '<h2 class="duelTitle">'+duelCaption(false)+'</h2>'+
+    rows.map((answers,k)=>{
+      const a=answers[i],delta=a.earned-(duelPoints[a.tier]||0);
+      const mod=delta?' ('+(delta>0?'+':'')+delta+' m)':'';
+      return '<div class="pickRow p'+k+'"><span>P'+(k+1)+'</span><div><b>'+esc(a.name)+'</b><small style="color:'+(colors[a.tier]||'#ffa899')+'">'+(ranks[a.tier]||'Miss')+mod+'</small></div><div class="gains"><b>+'+a.earned+' m</b><small>'+scores[k]+' m total</small></div></div>';
+    }).join('')+
+    menuButton('next',i===6?'See results '+icon('go'):'Next question '+icon('down'),true);
+  $('next').onclick=advance;
+}
+function duelSummary(){
+  const [a,b]=duelTotals(),rows=duelRows();
+  $('summary').innerHTML='<div class="kicker">DUEL · FINAL DEPTH</div>'+
+    '<h2 class="duelTitle">'+duelCaption(true)+'</h2>'+
+    '<div class="duelScore"><span class="p0">P1 &nbsp;'+a+' m</span><span class="p1">P2 &nbsp;'+b+' m</span></div>'+
+    rows[0].map((r,i)=>'<button class="resultLine duelLine" data-i="'+i+'"><em>'+esc(r.name)+'</em><b class="p0">'+r.earned+'</b><b class="p1">'+rows[1][i].earned+'</b><em>'+esc(rows[1][i].name)+'</em></button>').join('')+
+    '<div class="row resultBtns">'+(!party.guest?menuButton('duelHome','Main menu'):'')+menuButton('again',party.guest?'Host picks next':'Rematch',true)+'</div>';
+  $('summary').scrollTop=0;
+  $('summary').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>{
+    const i=+el.dataset.i;
+    openDialog('Round '+(i+1),'<p><strong>'+esc(questions[run.deck[i]].title)+'</strong></p>'+
+      rows.map((r,k)=>'<p class="p'+k+'">P'+(k+1)+' · '+esc(r[i].name)+' &nbsp; +'+r[i].earned+' m</p>').join(''));
+  });
+  if($('duelHome'))$('duelHome').onclick=home;
+  $('again').disabled=!!party.guest;
+  $('again').onclick=()=>{if(!party.guest&&!party.blocked){beginReturn();if(view==='returning')party.changed()}};
+}
+
+;

@@ -18,7 +18,7 @@ When just two people have joined an eight-seat link, both can open **Party** and
 
 - **Murder Mystery** lets groups split up, question guests independently and work on different tables in pairs. Larger groups need more follow-up interviews. Everyone votes on the final accusation.
 - **The Hotel** adds workstations and lock dials as more players arrive. **Roll a Fat Friend** adds lanes, with one independent pilot for odd-sized groups.
-- **Starhold** adds enemy waves and a tougher boss. **Undertow** gives the crew six chests per diver. **Chimpillion** accepts the first valid answer from the group. **DriveSim** shares a private convoy and **Alpine Descent** puts the party on a private slope.
+- **Starhold** adds enemy waves and a tougher boss. **Undertow** gives the crew six chests per diver. **Chimpillion** accepts the first valid answer from the group in a team trek. With two players, the host can instead select Duel to compare answers and depths after both players lock in. **DriveSim** shares a private convoy and **Alpine Descent** puts the party on a private slope.
 - In 26 pair games, three or more players start in **One goal**. Each pair plays the same challenge. Every pair contributes to a shared target of 75% of the medal score per pair, rounded up after adding the pairs together. Everyone earns the average pair score. An extra player gets the solo helper. The host can switch to **Team Cup** in the Party menu for competitive standings. Both modes end when all pairs finish or after three minutes.
 - In **Bounce Brigade**, smash together to bridge the gap between paddles. In **Pear Pressure**, swap fruit on a shared shelf. **Beat Street** lets partners hold matching notes to cover a miss. In **Firefly Pact**, tap Shift together to pull the fireflies closer. In **Gravity Well**, a docked pilot can widen their partner’s target. In **Rain Check**, a gold landing grows lily pads for the next crossing.
 
@@ -65,7 +65,7 @@ The cab, climb and entrance play automatically. Control starts in the lobby. The
 
 - [Alpine Descent](https://santiiturriaga.github.io/tandem-arcade/#game=alpine) loads its own resort screen. Choose a private party for up to eight players or a solo run. Everyone starts at Roundhouse. Meet on the same mountain to see each other.
 - [DriveSim](https://santiiturriaga.github.io/tandem-arcade/#game=drivesim) supports eight drivers in a free drive or traffic race. In [Crown of Crestwood](https://santiiturriaga.github.io/tandem-arcade/#game=greymere) the host chooses the save and presses Enter. The second player joins automatically.
-- [Chimpillion](https://santiiturriaga.github.io/tandem-arcade/#game=chimpillion) replaces the previous trivia slot. Choose from ten topics and work together through seven prompts. Old Deep Cut links and favorites open Chimpillion.
+- [Chimpillion](https://santiiturriaga.github.io/tandem-arcade/#game=chimpillion) replaces the previous trivia slot. Choose from ten topics and work together through seven prompts, or choose Duel with one friend. For two people on one device, choose Play solo, then Duel and Pass & play. Old Deep Cut links and favorites open Chimpillion.
 - Sunward, Fractle Island and TIDEFALL are solo. Each game keeps its own controls and save format. See [PORTS.md](PORTS.md) for standalone project management and local refresh instructions. Joyshift, Neoncade, Powder Rush and Static are retired from the arcade. Their saves remain on the device.
 
 ## 3D classics

@@ -40,7 +40,7 @@ with sync_playwright() as p:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(game, wait_until='networkidle')
     assert page.evaluate('''[allIds().length, Object.keys(topicNames).length,
-       allIds().reduce((n,id)=>n+questions[id].lists.flat().length,0)]''') [:2] == [1580,10]
+       allIds().reduce((n,id)=>n+questions[id].lists.flat().length,0)]''') == [1580,10,137563]
     page.evaluate('dailyDeck=()=>[0,19,31,1,14,59,48]')
     page.keyboard.press('Enter')
     submit(page, 'bananna')

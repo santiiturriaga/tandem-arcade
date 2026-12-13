@@ -33,7 +33,7 @@ function fitKeyboard(){
   }
 }
 function zoneName(d){
-  return d<80?'Sunlit canopy':d<175?'Hanging gardens':d<280?'Cloud forest':d<400?'Wild understory':d<520?'Fern hollow':d<650?'Twilight grove':d<700?'Moonlit roots':'Forest floor';
+  return d<80?'Treetops':d<175?'Hanging gardens':d<280?'Cloud forest':d<400?'Wild understory':d<520?'Fern hollow':d<650?'Twilight grove':d<700?'Moonlit roots':'Forest floor';
 }
 function resetScene(score){
   if(score!==700)treasureAt=null;
@@ -41,7 +41,7 @@ function resetScene(score){
 }
 function beginReturn(){
   if(view!=='summary')return;
-  if(reduced()){start(false,true,run.topic);return}
+  if(reduced()){if(run.duel)startDuel();else start(false,true,run.topic);return}
   const from=total();
   lift={start:performance.now(),from,duration:780+Math.sqrt(from)*14,topic:run.topic,
     x:hero?hero.x/W:.5,y:hero?hero.y/H:.66,h:hero?hero.h:Math.min(H*.23,W*.42)};
@@ -58,7 +58,11 @@ function hud(){
   lastHud=n;
   $('score').textContent=n;
   $('meters').textContent=n+' m';
-  $('zone').textContent=zoneName(n);
+  if(run?.duel){
+    const [a,b]=duelTotals();
+    $('score').textContent='P1 '+a+'m';
+    $('meters').textContent='P2 '+b+'m';
+  }
   let ticks='';
   for(let k=Math.ceil((n-55)/10)*10;k<n+55;k+=10){
     if(k<0||k>700)continue;
@@ -121,8 +125,54 @@ function speech(x,y,h,age){
   fg.fillText('Phew!',px+w/2,py+ht/2+s*.22,w-5*s);
   fg.restore();
 }
+function duelRace(t,now){
+  const vertical=tall&&!short,summary=view==='summary';
+  const box=$(summary?'summary':'stage').getBoundingClientRect();
+  const top=vertical?Math.max(69,H*.105):H*.20;
+  const bottom=vertical?box.top-16:H*.82;
+  const room=bottom-top;
+  if(room<65)return null;
+  const size=Math.min(vertical?W*.275:box.left*.302,room*.55,H*.207,200);
+  const labelSize=clamp(round(size/6),12,21);
+  const rows=duelRows(),totals=duelTotals();
+  const f=reduced()||view!=='result'?1:clamp((now-lastAction)/860,0,1);
+  const eased=f*f*(3-2*f);
+  const scores=rows.map((row,i)=>totals[i]-(row.at(-1)?.earned||0)*(1-eased));
+  // Follow the midpoint of the race but keep both seats on the same scale.
+  const range=Math.max(vertical?125:220,Math.abs(scores[0]-scores[1])+25);
+  const span=Math.max(0,room-size-labelSize*1.45-8);
+  const base=Math.max(0,(scores[0]+scores[1]-range)*.5);
+  for(let k=0;k<2;k++){
+    const x=(vertical?W*(k?.71:.29):box.left*(k?.752:.315))+sin(t*2+k)*size*.018;
+    const y=top+size*.52+span*clamp((scores[k]-base)/range,0,1);
+    const last=rows[k].at(-1);
+    let pose='idle',elapsed=0;
+    if(view==='result'){
+      pose=last.earned?(f<.86?'drop':'cheer'):'miss';
+      if(last.closeCall&&now-lastAction<1350){pose='phew';elapsed=(now-lastAction)/1000}
+    }else if(summary)pose=totals[k]>=totals[1-k]?'cheer':'miss';
+    else if(view==='play'&&!run.locks[k]&&(party.online||k===run.player)){
+      const left=endAt-(pauseAt||performance.now());
+      if(left>0&&left<=5000){pose='nervous';elapsed=reduced()?.32:(5000-left)/1000}
+    }
+    const grip=chimpGrip(x,y,size);
+    vine(grip.x,grip.y,size,0,t);
+    drawChimp(fg,x,y,size,t+k*.63,pose,elapsed,k);
+    if(pose==='phew'&&!vertical&&size>=100)speech(x,y,size,elapsed);
+    const tag='P'+(k+1)+' '+round(scores[k])+'m';
+    fg.save();fg.font='700 '+labelSize+'px Canopy,monospace';fg.textAlign='center';fg.textBaseline='middle';
+    const width=Math.ceil(fg.measureText(tag).width+labelSize*.85),cy=round(y+size*.54+labelSize*.6);
+    const color=k?'#87f8ef':'#ffe269';
+    rect('#081f23',x-width/2,cy-labelSize*.66,width,labelSize*1.3);
+    rect(color,x-width/2,cy+labelSize*.61,width,2);
+    fg.fillStyle=color;fg.fillText(tag,round(x),cy);
+    fg.restore();
+  }
+  return null;
+}
 function place(t,now){
   const home=view==='home';
+  if(run?.duel&&!lift&&view!=='returning')return duelRace(t,now);
   if(view==='summary'&&tall&&!short)return null;
   let x,y,h,pose='idle',elapsed=0;
   if(lift){
@@ -152,14 +202,15 @@ function place(t,now){
     x=space*.65;y=H*(short?.52:.466);
   }
   let p=0;
-  if(view==='play'){
+  if(view==='play'&&!$('form').hidden){
     const left=endAt-(pauseAt||performance.now());
     if(left>0&&left<=5000){
       pose='nervous';elapsed=reduced()?.32:(5000-left)/1000;
     }
   }
   if(view==='result'){
-    pose=run.answers.at(-1).earned?'cheer':'miss';
+    const response=run.duel?duelReaction():run.answers.at(-1);
+    pose=response.earned?'cheer':'miss';
     if(travel){
       p=clamp((now-travel.start)/travel.duration,0,1);
       if(p<.8)pose='drop';
@@ -167,7 +218,7 @@ function place(t,now){
       const drop=Math.min(room,h*(.30+travel.n*.0025));
       y+=drop*(Math.sin(p*Math.PI*1.75)*Math.sin(p*Math.PI)**.7);
     }
-    if(run.answers.at(-1).closeCall&&now-lastAction<1380){
+    if(response.closeCall&&now-lastAction<1380){
       pose='phew';elapsed=Math.max(0,now-lastAction)/1000;
     }
   }
@@ -309,7 +360,9 @@ function frame(now){
   if(lift){
     const u=clamp(((now-lift.start)/lift.duration-.12)/.64,0,1);
     depth=lift.from*(1-u*u*(3-2*u));
-    if(now>=lift.start+lift.duration)start(false,true,lift.topic);
+    if(now>=lift.start+lift.duration){
+      if(run.duel)startDuel();else start(false,true,lift.topic);
+    }
   }
   if(travel){
     const f=clamp((now-travel.start)/travel.duration,0,1);

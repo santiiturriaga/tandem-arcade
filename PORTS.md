@@ -48,7 +48,7 @@ To apply a new release, first save any local edits in the target directory. Appe
 | Joyshift | Copies `index.html` and `Third-party notices.txt`. The videos and source archive stay outside the arcade. |
 | TIDEFALL | Adds a data favicon and assembles notices from the matching project’s installed Three.js, Lucide and Fontsource licenses. Install that project’s locked dependencies beside the HTML first. Review the license list when dependencies change. |
 | Fractle Island | Copies the standalone HTML unchanged. |
-| Chimpillion | Splits inline styles and scripts, retains credits and the full question bank, then loads `tools/chimpillion/room.js` before the UI. The importer applies `tools/chimpillion/team.patch` to the UI and appends the room startup call to the scene. Maintain the team integration in these sources. |
+| Chimpillion | Splits inline styles and scripts, retains credits and the full question bank, then loads `tools/chimpillion/room.js` before the UI. The UI uses the room adapter when present. For legacy exports the importer still applies `tools/chimpillion/team.patch`. It appends the room startup call to the scene. A per-launch URL reloads the frame manifest and a shared content hash versions the scripts and styles. Maintain the team integration in these sources. |
 
 ## DriveSim
 

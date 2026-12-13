@@ -1,6 +1,9 @@
 'use strict';
+// The offline game needs no network code. Tandem supplies a room transport before the UI.
+const party=typeof trekRoom==='undefined'?{sync(){},changed(){}}:trekRoom;
 const $=id=>document.getElementById(id);
 const icons={
+ pair:'M3 1h4v5H3zM1 8h7v6H0V9h1zM10 3h4v4h-4zM10 9h5v1h1v4h-6z',
  menu:'M1 2h14v2H1zM1 7h14v2H1zM1 12h14v2H1z',
  chart:'M1 8h3v6H1zM6 2h4v12H6zM12 5h3v9h-3z',
  sound:'M0 6h3V5h1V4h1V3h1V2h2v12H6v-1H5v-1H4v-1H3v-1H0zM10 5h1v1h1v4h-1v1h-1zM12 2h1v1h1v2h1v6h-1v2h-1v1h-1v-2h1v-2h1V6h-1V4h-1z',
@@ -26,12 +29,12 @@ paintBanana($('fruit'));
 const favicon=document.createElement('link');
 favicon.rel='icon';favicon.href=$('fruit').toDataURL();document.head.appendChild(favicon);
 const keyName='chimpillion.save.1';
-let canSave=!trekRoom.online, toastHandle, lastDisk;
+let canSave=!party.online, toastHandle, lastDisk;
 const playerTab=Math.random().toString(36).slice(2);
 const emptyStats=()=>({played:0,best:0,bank:0,streak:0,last:0,max:0,perfects:0});
 let store=(()=>{try{lastDisk=localStorage.getItem(keyName);return JSON.parse(lastDisk)||{}}catch{return {}}})();
 // A new team starts its own trek. Solo saves and personal streaks stay private.
-if(trekRoom.online)store={sound:store.sound,reduced:store.reduced};
+if(party.online)store={sound:store.sound,reduced:store.reduced};
 store.stats||=emptyStats();
 // Opening the same run in another tab passes ownership of its clock to that tab.
 function syncSave(){
@@ -42,7 +45,7 @@ function syncSave(){
     const newer=JSON.parse(disk)||{};
     newer.stats||=emptyStats();
     lastDisk=disk;
-    const active=run&&runSlot(run.daily,run.topic);
+    const active=run&&!run.duel&&runSlot(run.daily,run.topic);
     if(active&&newer[active]?.owner===playerTab)newer[active]=run;
     store=newer;
     soundUI();
@@ -85,20 +88,20 @@ soundUI();
 let view='home', run, pauseAt=0, lastTick, endAt=0, lastAction=-1e5;
 const reduced=()=>store.reduced??window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const visible=(id,b)=>{$(id).hidden=!b};
-const total=()=>run.answers.reduce((s,r)=>s+r.earned,0);
+const total=()=>run.duel&&!party.online?Math.max(...duelTotals()):run.answers.reduce((s,r)=>s+r.earned,0);
 function current(){return questions[run.deck[run.answers.length]]}
 function suspend(){
-  if(view==='play'&&!pauseAt&&!trekRoom.guest){pauseAt=performance.now();cacheClock()}
-  trekRoom.sync();
+  if(view==='play'&&!pauseAt&&!party.guest){pauseAt=performance.now();cacheClock()}
+  party.sync();
 }
 function resume(){
-  if(document.hidden||$('modal').open||trekRoom.blocked)return;
+  if(document.hidden||$('modal').open||party.blocked)return;
   if(view==='play'){
     if(pauseAt)endAt+=performance.now()-pauseAt;
-    $('answer').focus({preventScroll:true});
+    if(!$('form').hidden)$('answer').focus({preventScroll:true});
   }else if(view==='result')$('next').focus({preventScroll:true});
   pauseAt=0;
-  trekRoom.sync();
+  party.sync();
 }
 function cacheClock(){
   if(view==='play'){run.remaining=Math.max(0,endAt-(pauseAt||performance.now()));run.draft=$('answer').value;save()}
@@ -108,7 +111,7 @@ function openDialog(title,html){
   $('heading').textContent=title;
   $('contents').innerHTML=html;
   if(!$('modal').open)$('modal').showModal();
-  trekRoom.sync();
+  party.sync();
   $('modal').scrollTop=0;
   $('close').focus({preventScroll:true});
 }
@@ -123,10 +126,10 @@ $('modal').addEventListener('click',e=>{
 const menuButton=(id,label,gold=false)=>'<button id="'+id+'" class="btn wide '+(gold?'gold':'')+'">'+label+'</button>';
 function guide(){
   openDialog('How to play',
-    (trekRoom.online?'<p><strong>Team trek</strong> · The host starts the trek and can pause or skip. Everyone can answer and advance. The first accepted answer scores for the team.</p>':'')+
+    (run?.duel?duelRules():(party.online?'<p><strong>Team trek</strong> · The first valid answer scores for the team. For separate scores, choose Duel with two players.</p>':''))+
     '<p>Answer <strong>7 prompts</strong> in <strong>25 seconds each</strong>. Type a name and press Enter or tap the arrow. Your first accepted answer counts.</p>'+
     '<p>Rare picks earn more bananas. <strong>One banana takes you 1 m down.</strong> Reach 700 m to find the forest floor.</p>'+
-    '<div class="tiers">'+ranks.map((name,i)=>'<div class="row"><b style="color:'+colors[i]+'">'+name+'</b><span>'+points[i]+'</span></div>').join('')+'</div>'+
+    '<div class="tiers">'+ranks.map((name,i)=>'<div class="row"><b style="color:'+colors[i]+'">'+name+'</b><span>'+(run?.duel?duelPoints:points)[i]+'</span></div>').join('')+'</div>'+
     '<p>Try another answer if yours is missing. Tap a result after the trek to see its list and rarity scores.</p>'+
     '<p>The daily trek resets at midnight. Free play cycles through <strong>'+allIds().length.toLocaleString('en-US')+' prompts</strong>. For a themed round, use <strong>Menu → Pick a topic</strong>.</p>'+
     menuButton('got','GOT IT',true));
@@ -155,15 +158,15 @@ function chooseTopic(){
   }
 }
 function menu(){
-  const play=view==='play'||view==='result';
-  openDialog(play&&!trekRoom.guest?'Trek paused':'Menu','<div class="menuItems">'+
+  const play=view==='play'||view==='result'||view==='handoff';
+  openDialog(play&&!party.guest?'Trek paused':'Menu','<div class="menuItems">'+
     menuButton('back',play?'RESUME':'CLOSE MENU',true)+
-    (!trekRoom.guest&&view!=='home'?menuButton('homeGo','Main menu'):'')+
-    (trekRoom.guest?'':menuButton('topics','Pick a topic'))+
-    menuButton('directions','How to play')+(trekRoom.online?'':menuButton('numbers','Your stats'))+
+    (!party.guest&&view!=='home'?menuButton('homeGo','Main menu'):'')+
+    (party.guest||run?.duel?'':menuButton('topics','Pick a topic'))+
+    menuButton('directions','How to play')+(party.online?'':menuButton('numbers','Your stats'))+
     menuButton('less','Motion '+(reduced()?'– Reduced':'– Full'))+
     (document.fullscreenEnabled?menuButton('full',document.fullscreenElement?'Exit fullscreen':'Fullscreen'):'')+
-    (play?'<div class="muted">'+(trekRoom.guest?'The host controls the timer.':trekRoom.host?'Team progress lasts for this session.':'Your progress is saved automatically.')+'</div>':'')+'</div>');
+    (play?'<div class="muted">'+(party.guest?'The host controls the timer.':run.duel?'Leaving ends this duel.':party.host?'Team progress lasts for this session.':'Your progress is saved automatically.')+'</div>':'')+'</div>');
   $('back').onclick=closeDialog;
   if($('topics'))$('topics').onclick=chooseTopic;
   if($('homeGo'))$('homeGo').onclick=()=>{cacheClock();closeDialog();home()};
@@ -176,6 +179,7 @@ function menu(){
 $('menu').onclick=menu;$('guide').onclick=guide;$('stats').onclick=stats;
 $('daily').onclick=()=>start(true);
 $('free').onclick=()=>start(false);
+$('duel').onclick=chooseDuel;
 function mode(v){
   view=v;
   $('game').className=v;
@@ -183,19 +187,20 @@ function mode(v){
   visible('controls',v!=='returning');
   visible('home',v==='home');
   const active=v==='play'||v==='result';
-  for(const id of ['stage','hud','gauge','zone'])visible(id,active);
+  for(const id of ['stage','hud','gauge'])visible(id,active);
+  $('game').classList.toggle('dueling',!!run?.duel);
   visible('play',v==='play');visible('reveal',v==='result');visible('summary',v==='summary');
   if(!active)$('answer').blur();
   if(active)updateSteps();
 }
 function stamp(){
-  if(trekRoom.guest){
+  if(party.guest){
     $('dailyTag').textContent='TEAM TREK';
     $('action').textContent='WAITING FOR HOST';
     return;
   }
   const day=dayNumber(), daily=store.daily?.day===day?store.daily:null;
-  $('dailyTag').textContent=(trekRoom.host?'TEAM · DAILY #':'DAILY TREK #')+trekNo(day);
+  $('dailyTag').textContent=(party.host?'TEAM · DAILY #':'DAILY TREK #')+trekNo(day);
   $('action').textContent=daily?.completed?'VIEW RESULTS':daily?'RESUME TREK':'START DESCENT';
   $('free').innerHTML=icon('infinite')+(store.practice&&!store.practice.completed?'Resume':'Free play');
 }
@@ -203,10 +208,10 @@ function home(){
   if(store.waitingPractice&&store.practice?.completed){
     store.practice=store.waitingPractice;delete store.waitingPractice;save();
   }
-  pauseAt=0;run=null;mode('home');stamp();resetScene(0);trekRoom.changed();
+  pauseAt=0;run=null;mode('home');stamp();resetScene(0);party.changed();
 }
 function start(daily,fresh=false,topic=''){
-  if(trekRoom.guest||trekRoom.blocked)return;
+  if(party.guest||party.blocked)return;
   syncSave();
   const day=dayNumber(),slot=runSlot(daily,topic);
   run=store[slot];
@@ -231,22 +236,28 @@ function ask(){
   run.phase='play';
   mode('play');
   $('round').textContent=(run.daily?'DAILY':run.topic?topicNames[run.topic].split(' ')[0].toUpperCase():'FREE PLAY')+'  ·  '+(run.answers.length+1)+' / 7';
+  visible('form',true);visible('duelWait',false);
+  $('skip').hidden=!!party.guest&&!run.duel;
+  $('skip').disabled=false;
+  $('answer').disabled=$('send').disabled=false;
+  $('answer').placeholder='Type an answer…';
   $('prompt').textContent=current().title;
   $('answer').value=run.draft||'';
   hint();
   pauseAt=0;lastTick=null;
   endAt=performance.now()+(run.remaining??25000);
+  if(run.duel)duelStatus();
   timer();
   if(view==='play')$('answer').focus({preventScroll:true});
-  save();trekRoom.changed();
+  save();party.changed();
 }
-function hint(msg=trekRoom.online?'First match scores for all.':'Rare answers earn more.',bad=false){
+function hint(msg=run?.duel?'Lock in one answer.':party.online?'First match scores for all.':'Rare answers earn more.',bad=false){
   $('clue').textContent=msg;$('clue').className=bad?'bad':'';
 }
 function timer(){
   if(view!=='play'||pauseAt)return;
   const now=performance.now(),left=Math.max(0,endAt-now),sec=Math.ceil(left/1000);
-  if(!left&&!trekRoom.guest){settle(null,'Time’s up');return}
+  if(!left&&!party.guest){settle(null,'Time’s up');return}
   if(sec!==lastTick){
     $('seconds').textContent=sec+'s';
     $('play').classList.toggle('urgent',sec<=5);
@@ -258,12 +269,12 @@ function timer(){
 $('answer').oninput=()=>hint();
 $('form').onsubmit=e=>{
   e.preventDefault();
-  if(view!=='play'||pauseAt)return;
+  if(view!=='play'||pauseAt||$('form').hidden)return;
   const submittedAt=performance.now();
-  if(submittedAt>=endAt){if(!trekRoom.guest)settle(null,'Time’s up');return}
+  if(submittedAt>=endAt){if(!party.guest)settle(null,'Time’s up');return}
   const input=$('answer'),raw=input.value.trim();
   const {found,suggestion}=judge(current(),raw);
-  if(found){if(trekRoom.guest)trekRoom.answer(found);else settle(found,undefined,submittedAt);return}
+  if(found){if(party.guest)party.answer(found);else settle(found,undefined,submittedAt);return}
   sfx('no');
   if(suggestion){
     input.value=suggestion.name;
@@ -271,14 +282,19 @@ $('form').onsubmit=e=>{
   }else hint(raw?'Not listed. Try again!':'Type an answer first.',true);
   input.focus();input.select();
 };
-$('skip').onclick=()=>{if(view==='play'&&!pauseAt)settle(null,'Skipped')};
+$('skip').onclick=()=>{
+  if(view!=='play'||pauseAt||$('form').hidden)return;
+  if(run.duel&&party.guest)party.pass();
+  else settle(null,'Skipped');
+};
 function settle(item,reason,submittedAt=performance.now(),seat=0){
-  if(trekRoom.guest)return;
+  if(party.guest)return;
+  if(run.duel){duelLock(item,reason,submittedAt,seat);return}
   const earned=item?points[item.tier]:0;
   const left=endAt-submittedAt;
   const closeCall=!!item&&left>0&&left<=5000;
   run.answers.push({name:item?.name||reason,earned,tier:item?.tier??-1,closeCall});
-  if(item&&trekRoom.host)run.answers.at(-1).seat=seat;
+  if(item&&party.host)run.answers.at(-1).seat=seat;
   run.phase='result';delete run.remaining;delete run.draft;
   $('answer').blur();lastAction=performance.now();
   if(run.answers.length===7)record();
@@ -288,25 +304,26 @@ function settle(item,reason,submittedAt=performance.now(),seat=0){
 }
 function reveal(){
   mode('result');
+  if(run.duel){duelReveal();party.changed();return}
   const i=run.answers.length-1,r=run.answers[i],q=questions[run.deck[i]];
   const tier=r.tier<0?1:Math.min(r.tier+1,5);
   const list=q.lists[tier].filter(a=>a.name!==r.name);
   const example=list[(run.day+i)%list.length]||q.lists[3][0];
   const hintTier=example.tier;
   const exampleText=(r.tier<0?'One answer':r.tier===5?'Another pick':'A rarer pick')+' &nbsp;<b>'+esc(example.name)+'</b> &nbsp;+'+points[hintTier];
-  $('reveal').innerHTML='<div class="kicker" style="color:'+(colors[r.tier]||'#ffb292')+'">'+(trekRoom.online&&r.earned?'P'+(r.seat+1)+' · ':'')+(ranks[r.tier]||'No bananas')+'</div>'+
+  $('reveal').innerHTML='<div class="kicker" style="color:'+(colors[r.tier]||'#ffb292')+'">'+(party.online&&r.earned?'P'+(r.seat+1)+' · ':'')+(ranks[r.tier]||'No bananas')+'</div>'+
     '<h2 class="answerText'+(r.name.length>21?' long':'')+'">'+esc(r.name)+'</h2><div class="prize"><canvas width="46" height="46"></canvas>+'+r.earned+'</div>'+
     '<div class="alt">'+exampleText+'</div>'+
     menuButton('next',i===6?'SEE RESULTS '+icon('go'):'NEXT QUESTION '+icon('down'),true);
   paintBanana($('reveal').querySelector('canvas'));
-  $('next').onclick=advance;trekRoom.changed();
+  $('next').onclick=advance;party.changed();
 }
 function advance(){
-  if(view!=='result'||trekRoom.blocked)return;
-  if(trekRoom.guest){trekRoom.advance();return}
+  if(view!=='result'||party.blocked)return;
+  if(party.guest){party.advance();return}
   resetScene(total());
   if(run.answers.length===7){sfx('end');summary()}
-  else{sfx('tap');run.remaining=25000;ask()}
+  else{sfx('tap');run.remaining=25000;if(run.duel)duelRound();else ask()}
 }
 function record(){
   if(run.completed)return;
@@ -320,17 +337,18 @@ function record(){
 }
 function summary(){
   mode('summary');const score=total();
+  if(run.duel){duelSummary();party.changed();return}
   const caption=run.daily?'Daily trek #'+trekNo(run.day):run.topic?topicNames[run.topic]:'Free play';
   $('summary').innerHTML='<div class="kicker">'+(score===700?'Treasure found!':caption+' · Complete')+'</div><div class="prize"><canvas width="54" height="54"></canvas>'+score+' / 700</div>'+
-    '<p class="recap">'+zoneName(score)+' · '+score+' m down</p>'+
+    '<p class="recap">'+score+' m down</p>'+
     run.answers.map((a,i)=>'<button class="resultLine" data-answer="'+i+'"><small>'+(i+1)+'</small><em>'+esc(a.name)+'</em><b style="color:'+(colors[a.tier]||'#ffa99c')+'">+'+a.earned+'</b>'+icon('small')+'</button>').join('')+
     '<div class="row resultBtns">'+menuButton('copy','Copy score')+menuButton('again','Play again',true)+'</div>';
   paintBanana($('summary').querySelector('canvas'));
   $('summary').scrollTop=0;
   $('summary').querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>breakdown(+b.dataset.answer));
-  if(trekRoom.guest){$('again').disabled=true;$('again').textContent='Host picks next'}
-  trekRoom.changed();
-  $('again').onclick=()=>{if(!trekRoom.guest&&!trekRoom.blocked){beginReturn();if(view==='returning')trekRoom.changed()}};
+  if(party.guest){$('again').disabled=true;$('again').textContent='Host picks next'}
+  party.changed();
+  $('again').onclick=()=>{if(!party.guest&&!party.blocked){beginReturn();if(view==='returning')party.changed()}};
   $('copy').onclick=async()=>{
     const line=run.answers.map(a=>['🟩','🟢','🟦','🟪','🟧','🍌'][a.tier]||'⬛').join('');
     const text='Chimpillion · '+caption+'\n'+line+'\n'+score+'/700 bananas · '+score+' m · '+zoneName(score);

@@ -22,6 +22,8 @@
     const rgb = parseInt(palette[key], 16);
     palette[key] = (0xff000000 | ((rgb & 255) << 16) | (rgb & 65280) | (rgb >>> 16)) >>> 0;
   }
+  const redScarf={m:palette.m,r:palette.r,s:palette.s,z:palette.z,o:palette.o};
+  const aquaScarf={m:0xff473321,r:0xff76570a,s:0xffad8e08,z:0xffd6bf23,o:0xfffff484};
   let ox, oy;
   function origin(x=0,y=0) { ox=PADX+x; oy=PADY+y; }
   function box(c,x,y,w=1,h=1) {
@@ -398,7 +400,7 @@
   function chimpGrip(x,y,h,t,pose='idle') {
     return {x:x-14.5*h/64,y:y-27.5*h/64};
   }
-  function drawChimp(ctx,x,y,h,t=0,pose='idle',elapsed=0) {
+  function drawChimp(ctx,x,y,h,t=0,pose='idle',elapsed=0,seat=0) {
     if(h<=0) return;
     pixels.fill(0);
     const sin=Math.sin, round=Math.round;
@@ -441,7 +443,9 @@
     stroke('c',1,37+dx,51+dy,rx-1,ry-2);
     origin(dx,dy);
     torso();
+    if(seat===1)Object.assign(palette,aquaScarf);
     scarf(t,drop);
+    if(seat===1)Object.assign(palette,redScarf);
     origin(headX,headY);
     face(t,pose,reach);
     origin();
