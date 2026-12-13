@@ -4,6 +4,7 @@ import {icon,initIcons} from './lib/icons.js'
 import {games,covers,gameId} from './lib/catalog.js'
 import {profile,noteGame,record,save} from './lib/profile.js'
 import {initLibrary,render} from './lib/library.js'
+import {preview} from './lib/gallery.js'
 import {unlock,silence,fx} from './lib/audio.js'
 import {Room,roomCode} from './lib/room.js'
 import {runArcade} from './lib/engine.js'
@@ -16,7 +17,7 @@ const $=s=>document.querySelector(s)
 const modal=$('#modal'),sheet=$('#sheet'),stage=$('#stage')
 const safe=x=>String(x).replace(/[<>&"']/g,s=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[s]))
 const number=n=>n.toLocaleString()
-const art=id=>`<div class="modal-cover"><img class="${id==='undertow'?'shark':''}" alt="" src="${covers(id)}"></div>`
+const art=id=>`<div class="modal-cover">${preview(id)}</div>`
 const btn=(cmd,label,symbol='',cls='secondary')=>`<button data-action="${cmd}" class="btn ${cls}">${symbol?icon(symbol):''}${label}</button>`
 const textBtn=(cmd,label,cls='')=>`<button data-action="${cmd}" class="text ${cls}">${label}</button>`
 const row=(...parts)=>'<div class="row">'+parts.join('')+'</div>'
@@ -32,7 +33,7 @@ const send=m=>{
 let venue=-1,caseIndex=-1,deal=null
 const partyKey=()=>new URLSearchParams(location.hash.slice(1)).get('party')
 const partyPanel=()=>room?.party
-const rules=4
+const rules=5
 const group=()=>room instanceof GroupRoom
 const seat=()=>group()?room.me:Number(guest())
 const partySize=()=>group()?room.size:room?.connected?2:1
@@ -117,7 +118,7 @@ function openGame(id,invite=false,preserveVenue=false){
 }
 function localGuide(){
   if(selected==='recital'){
-    show(heading('Split screen')+'<p>Player 1 uses WASD, Q/E, Space and Shift. Player 2 uses the arrows, Enter and slash. Hold Shift or slash for your own map.</p><p>Use the elevator separately and compare the rooms you inspect. Meet back at the piano.</p>'+btn('local-go','Check in','Play','primary')+textBtn('back','Back'),{cover:selected})
+    show(heading('Split screen')+'<p>Player 1 uses WASD, Q/E, Space and Shift. Player 2 uses the arrows, Enter and slash. Hold Shift or slash for your own map.</p><p>Each of you can enter the hotel and ride the elevator independently. You’ll share the camera during conversations.</p>'+btn('local-go','Start the ride','Play','primary')+textBtn('back','Back'),{cover:selected})
     return
   }
   if(selected==='alibi'){
@@ -456,7 +457,11 @@ function finish(score,end){
     profile.lastCase=title
     profile.solved=[...new Set([...(profile.solved||[]),title])]
   }
-  if(m.id==='recital'&&end.win)profile.hotelReports=[...new Set([...(profile.hotelReports||[]),engine.state.file])]
+  if(m.id==='recital'&&end.win){
+    profile.hotelReports=[...new Set([...(profile.hotelReports||[]),engine.state.file])]
+    const {file,trust,verdict}=engine.state
+    profile.hotelEndings=[...new Set([...(profile.hotelEndings||[]),[file,trust,verdict].join('.')])]
+  }
   const outcome=record(m,score,end)
   fx(end.win?'win':'bell',end.win?1:.56)
   show(`<div class="kicker">${icon(end.win?'Trophy':'Star')}${safe(m.title)}</div>
@@ -464,7 +469,7 @@ function finish(score,end){
     <div class="quick"><span class="best">${icon('Trophy')} ${number(score)} points</span>
     <span>${outcome.record?'New best!':'Best '+number(outcome.best)}</span></div>
     <p class="fine">${!outcome.saved?'Browser storage unavailable. This result could not be saved.':score>=m.target?'★ Medal earned':'Medal at '+number(m.target)+' points'}</p>`+
-    (m.id==='recital'?'<p class="fine">'+(profile.hotelReports?.length||0)+' of '+games.get('recital').fileCount+' reports filed on this device</p>':'')+
+    (m.id==='recital'?'<p class="fine">'+(profile.hotelReports?.length||0)+' of '+games.get('recital').fileCount+' files closed   ·   '+(profile.hotelEndings?.length||0)+' paths explored on this device</p>':'')+
     btn('again',m.id==='alibi'?'Next case':m.id==='recital'?'Next night':'Play again','RotateCcw','primary')+btn('exit','Back to arcade','House'),{lock:true})
 }
 function pause(on,tell=true){

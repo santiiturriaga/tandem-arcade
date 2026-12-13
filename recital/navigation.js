@@ -1,4 +1,4 @@
-import {upstairsFloor,hallRoute,upper,lifts} from './hotel.js'
+import {upstairsFloor,hallRoute,upper,lifts,level,extraFloor,serviceRoute} from './hotel.js'
 import {cx,cz,desks,closets,dist} from './game.js'
 
 // The floor plan and the guide share the same solid rectangles. Build on
@@ -17,6 +17,7 @@ function floor(){
   })
 }
 export function walkable(x,z){
+  if(z< -20||z>=60)return extraFloor(x,z)
   if(z>20)return upstairsFloor(x,z)
   if(!solids)floor()
   if(Math.abs(x)>17.05||Math.abs(z)>9.07)return false
@@ -77,6 +78,10 @@ function connections(q){
   return goal
 }
 export function waypoint(p,target){
+  const here=level(p)
+  if(here<0)return p.z>-40.81&&Math.abs(p.x)>2?{x:0,z:p.z}:{x:0,z:-44.95}
+  if(level(target)!==here)target=lifts[here].approach
+  if(here>1)return serviceRoute(p,target)
   if(upper(p)){
     if(!upper(target))target=lifts[1].approach
     if(target.lift)target=target.approach

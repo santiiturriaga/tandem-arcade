@@ -1,23 +1,24 @@
-import {upper,lifts,suites,suiteAt,upperClosets,suiteSight,hotelState,roundTargets,onRounds,nightTick,useLift,beginSurvey,survey} from './hotel.js'
+import {upper,level,levelNames,required,lockers,service,threshold,outside,lifts,suites,suiteAt,upperClosets,suiteSight,hotelState,roundTargets,onRounds,nightTick,useLift,beginSurvey,survey} from './hotel.js'
 import {walkable,waypoint} from './navigation.js'
 export {walkable,waypoint}
 import {clamp,rng} from '../lib/kit.js'
-import {files} from './files.js'
+import {files,conversation,outcome,cast} from './files.js'
+import {startCorridor,stepCorridor} from './corridor.js'
 export {draw} from './hud.js'
 export const fileCount=files.length
 export const walkSpeed=4.05
 
 export const meta={
   id:'recital',title:'The Hotel',genre:'Adventure',color:'#dcb376',firstPerson:true,
-  goal:'New York City, 1938. Guests have reported strange activity at Hotel Meridian. Check in, investigate their stories and make it to sunrise.',
-  controls:'WASD to walk, drag or Q/E to turn. Space to inspect. Hold Shift for your map and notes.',
-  tip:'Take the lobby elevator to the seventh floor. Compare rooms carefully. Turn on sound at a comfortable volume.',
-  tags:'hotel new york city manhattan storm horror investigation anomalies ghost co-op piano first person 3D',target:4100
+  goal:'New York City, 1938. Guests have reported strange activity at Hotel Meridian. Find the missing room and put the disturbances to rest before dawn.',
+  controls:'WASD to walk. Drag or turn with Q/E. Space to interact. Hold Shift to sneak and check your notes.',
+  tip:'Listen to the guests. What you promise them changes your route through the hotel. Sound works best at a comfortable volume.',
+  tags:'hotel new york city manhattan storm horror investigation anomalies ghost co-op piano taxi basement lobby rooftop detective 707 first person 3D',target:4400
 }
-export const rooms=['Hotel Office','Palm Ballroom','Switchboard','Dining Room','Lobby','Lost Property',...suites.map(q=>'Room '+(701+q.suite)),'Seventh floor']
-export const labels=['Filing cabinet','Grand piano','Telephone desk','Dinner service','Guest register','Luggage rack','Front doors',...Array(6).fill('Wall switch'),'Elevator to floor 7','Elevator to lobby']
+export const rooms=['Hotel Office','Palm Ballroom','Switchboard','Dining Room','Lobby','Lost Property',...suites.map(q=>'Room '+(701+q.suite)),'Seventh floor','Boiler room','Rooftop','Lexington Avenue']
+export const labels=['Filing cabinet','Grand piano','Telephone desk','Dinner service','Guest register','Luggage rack','Front doors',...Array(6).fill('Wall switch'),'Elevator to floor 7','Elevator to lobby',...suites.map(q=>'Room '+(701+q.suite)),'Basement lift','Roof lift','Hotel entrance','Wiring chart','Breaker panel','Radio','Beacon','Room 707']
 export const cx=i=>(i%3-1)*12,cz=i=>i<3?-5:5
-export const roomAt=p=>upper(p)?(suiteAt(p)<0?12:6+suiteAt(p)):(p.z>=0?3:0)+(p.x< -6?0:p.x<6?1:2)
+export const roomAt=p=>level(p)===-1?15:level(p)>=2?level(p)+11:upper(p)?(suiteAt(p)<0?12:6+suiteAt(p)):(p.z>=0?3:0)+(p.x< -6?0:p.x<6?1:2)
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const desks=rooms.slice(0,6).map((_,i)=>({x:cx(i),z:cz(i)-2.45,room:i,index:i})).concat({x:0,z:9.6,room:4,index:6})
 export const closets=rooms.slice(0,6).map((_,i)=>({x:cx(i)+3.9,z:cz(i)+3.9,room:i,hide:true,index:i}))
@@ -26,48 +27,87 @@ export const closets=rooms.slice(0,6).map((_,i)=>({x:cx(i)+3.9,z:cz(i)+3.9,room:
 export const stations=desks.concat(rooms.slice(0,6).map((_,room)=>{
   const side=room%3===0?1:-1,z=cz(room)-2.4
   return {x:cx(room)+side*5.72,z,room,index:7+room,side,approach:{x:cx(room)+side*4.14,z}}
-}),lifts,suites)
+}),lifts.slice(0,2),suites,lifts.slice(2),[outside],service,[threshold])
 export const colors=['#9ef4d6','#ffd28d','#96cdff','#ff9a93','#d9afff','#cbef78','#ffabd8','#7be9f9']
 export const folder=s=>files[s.file]
 export const per=s=>s.solo?1:s.p.length
-export const spares=s=>4+Math.ceil((s.p.length-2)/3)-s.damage
+
 const shuffle=(arr,r)=>{for(let j=arr.length-1;j>0;j--){const i=Math.floor(r()*(j+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
-const person=i=>({x:i?.76:-.76,z:7.05,pitch:0,yaw:0,step:0,moving:false,hidden:false,map:false,hint:'',hintTime:0,hold:0,spot:-1})
-export const jobs=s=>onRounds(s)?roundTargets(s).map(n=>15+n):[[4],s.route.slice(0,2).filter(k=>!s.collected.includes(k)),[1],s.circuit||s.route.slice(2),[4],[6]][s.stage]
+const person=i=>({x:(i%2?1:-1)*(i<2?.61:.49+.46*Math.floor(i/2)),z:-38.18-.28*(i%3),
+  pitch:0,yaw:0,step:0,moving:false,hidden:false,map:false,hint:'',hintTime:0,hold:0,spot:-1})
+export function jobs(s){
+  switch(s.stage){
+    case -1:return [23]
+    case 0:return [4]
+    case 1:return s.route.slice(0,2).filter((_,i)=>!s.heard[i])
+    case 8:return s.schematic?[25]:[24,25]
+    case 6:return roundTargets(s).map(n=>15+n)
+    case 2:return [1]
+    case 3:return s.circuit||s.route.slice(2)
+    case 7:return [28]
+    case 9:return [26,27]
+    default:return []
+  }
+}
 export const role=i=>i===0?'Power':i===1?'Trace':'Relay'
 export const gathered=(p,q)=>!p.hidden&&dist(p,q)<=4
-export const objective=s=>[
-  'Check in at the lobby desk',
-  'Investigate two guest complaints',
-  'Meet at the ballroom piano',
-  s.solo?'Connect the power, then trace the call':s.circuit?'Hold all switches together':'Power the line and trace the call',
-  'File your report in the lobby',
-  'Meet at the front doors',
-  'Inspect rooms on floor 7',
-  'Find the room that changed'
-][s.stage]
+export function objective(s){
+  return ({
+    '-1':'Walk up the steps and go inside',0:'Check in with Alma',1:'Interview Irene and Victor',
+    8:'Restore the hotel lights',6:'Fix the disturbances',2:'Open the piano lock',
+    3:s.solo?'Connect power, then trace the call':'Trace the call together',
+    7:'Find the door to Room 707',9:'Reconnect the rooftop signal'
+  })[s.stage]||'Meet at the front desk'
+}
+export const goalName=(s,k)=>s.stage===1&&s.route.slice(0,2).includes(k)?cast[s.route.indexOf(k)+1].name:labels[k]
+export function targetList(s,i){
+  const p=s.p[i],floor=level(p)
+  if(floor===-1)return [23]
+  if(s.stage===-1)return [4]
+  if(floor!==required(s))return [lifts[floor].index]
+  if(s.stage===3&&s.circuit)return [s.circuit[i]]
+  if(s.stage===3)return [s.route[s.solo?(s.cable>0?3:2):2+i]]
+  if(s.stage===8){
+    if(s.solo)return [s.schematic?25:24]
+    const a=s.panels.some(v=>v?.view==='chart'),b=s.panels.some(v=>v?.view==='breaker')
+    return [a&&!b?25:b&&!a?24:i%2?25:24]
+  }
+  if(s.stage===9)return s.solo?[26,27]:[26+i%2]
+  if(s.stage===1&&s.heard.every(a=>!a)&&!s.solo)return [s.route[i%2]]
+  return jobs(s)
+}
+export function currentTask(s,i){
+  const f=level(s.p[i])
+  if(f===-1)return 'Walk up the steps and go inside'
+  if(s.stage===-1)return 'Explore the lobby. Wait for the others.'
+  if(f!==required(s))return 'Take the lift to '+levelNames[required(s)].toLowerCase()
+  if(s.stage===3){
+    const job=s.solo?Number(s.cable>0):i
+    const destination=targetList(s,i)[0]
+    return role(job)+' at '+rooms[stations[destination].room]
+  }
+  return objective(s)
+}
 export function create(seed,solo,size=2){
   const rand=rng(seed),file=Math.floor(rand()*files.length)
   const route=shuffle([0,2,3,5],rand)
-  const questions=files[file].questions.map(([q,...options])=>({q,options:shuffle(options,rand)}))
+
   const code=[2+Math.floor(rand()*3),1+Math.floor(rand()*4)]
   const count=solo?2:clamp(size|0,2,8)
   const p=Array.from({length:count},(_,i)=>person(i))
   if(count>2){
     const notes=rng(seed+127)
     p.forEach((actor,i)=>{
-      actor.x=(i%2?1:-1)*(i%4<2?.76:2.28)
-      actor.z=i<4?7.05:5.87
       if(i>=2)code.push(1+Math.floor(notes()*4))
     })
   }
-  return {...hotelState(seed,count),seed,file,solo,route,questions,code,score:0,t:0,clock:0,stage:0,view:'intro',
-    p,collected:[],old:p.map(()=>0),soundEvents:[],eventId:0,
+  return {...hotelState(seed,count),seed,file,solo,route,code,score:0,t:0,clock:0,stage:-1,view:'intro',
+    p,old:p.map(()=>0),soundEvents:[],eventId:0,
     ...(count>2?{circuit:[route[2],route[3],...[route[0],route[1],4,1,route[2],route[3]].slice(0,count-2).map(n=>7+n)]}:{}),
     dark:false,night:0,danger:0,scare:0,scareNo:0,scareSide:1,
-    shock:8+rand()*15,echo:3+rand()*4,beat:0,distress:0,damage:0,miss:0,
+    shock:13+rand()*19,echo:3+rand()*4,beat:0,distress:0,miss:0,
     ghost:{x:0,z:-4.7,step:0,moving:false,angle:0,mode:'away',timer:11+rand()*8,target:-1},
-    question:0,choices:p.map(()=>0),signed:p.map(()=>false),message:'',messageTime:0,
+    line:0,choices:p.map(()=>0),signed:p.map(()=>false),message:'',messageTime:0,
     pin:0,digit:1,playAt:0,played:0,blink:0,cable:0,copy:0,reading:-1,end:null}
 }
 function cue(s,kind,n=0,who=-1){
@@ -77,10 +117,12 @@ function cue(s,kind,n=0,who=-1){
 function tell(s,msg,seconds=3){s.message=msg;s.messageTime=seconds}
 function hint(p,msg){p.hint=msg;p.hintTime=2.6}
 function change(s,view){
-  s.view=view;s.clock=0;s.messageTime=0
+  s.view=view;s.clock=0;s.messageTime=0;s.panels.fill(null)
   for(const p of s.p){p.moving=false;p.hold=0;p.map=false}
 }
 export function visible(p,q){
+  if(level(p)!==level(q))return false
+  if(level(p)!==0&&!upper(p))return true
   if(upper(p))return suiteSight(p,q)
   if(upper(q))return false
   if(p.z*q.z<0){
@@ -94,8 +136,16 @@ export function visible(p,q){
   return true
 }
 export function nearby(p,s){
-  const r=roomAt(p)
+  const r=roomAt(p),f=level(p)
+  if(f===-1)return dist(p,outside)<1.79?outside:null
+  if(f>=2){
+    const locker=lockers[f-2]
+    if(dist(p,locker)<2.48)return locker
+    if(dist(p,lifts[f])<2.37)return lifts[f]
+    return service.find(q=>dist(p,q)<2.85)||null
+  }
   if(upper(p)){
+    if(dist(p,threshold)<2.55)return threshold
     if(dist(p,lifts[1])<2.38)return lifts[1]
     const n=suiteAt(p)
     if(n<0)return null
@@ -111,17 +161,30 @@ export function nearby(p,s){
   return null
 }
 export function assignment(s,site,i){
-  if(site.hide)return 'Hide in wardrobe'
-  if(site.lift)return upper(s.p[i])?'Ride down to the lobby':s.storm?'Ride up to floor 7':'Check elevator'
-  if(site.suite!=null)return jobs(s).includes(site.index)?'Inspect Room '+(701+site.suite):'Review room'
-  if(s.circuit&&s.stage===3&&s.circuit.includes(site.index)){
-    const owner=s.circuit.indexOf(site.index)
-    return i===owner?['Hold to power line','Hold to trace call'][owner]||'Hold relay switch':'P'+(owner+1)+' · '+role(owner)
+  if(site.hide)return 'Hide'
+  if(site.lift){
+    if(s.stage<2)return 'Check the lift'
+    const here=level(s.p[i]),dest=required(s)
+    return 'Ride to '+levelNames[here===dest?(dest===0?1:0):dest]
   }
-  if(s.circuit&&s.collected.includes(site.index))return 'Read notes with Shift'
-  if(!jobs(s).includes(site.index))return s.collected.includes(site.index)?'Read record':'Inspect'
-  if(s.stage===3)return site.index===s.route[2]?(s.solo?'Connect power':'Hold to power line'):'Hold to trace call'
-  return ['Sign the register','Hold to examine','Check the piano','','File report','Leave together'][s.stage]
+  const k=site.index
+  if(site===outside)return 'Enter Hotel Meridian'
+  if(k===4&&s.stage<=0)return s.stage<0?'Wait for your party':'Sign the register'
+  if(site.suite!=null)return jobs(s).includes(k)?'Inspect Room '+(701+site.suite):s.fixed.includes(site.suite)?'Room secured':'Check room'
+  if(!jobs(s).includes(k)&&!(s.stage===8&&k===24))return 'Inspect'
+  switch(s.stage){
+    case 1:return 'Talk to '+goalName(s,k)
+    case 2:return 'Check the piano'
+    case 3:{
+      const owner=s.circuit?.indexOf(k)
+      if(s.circuit&&owner!==i)return 'P'+(owner+1)+' · '+role(owner)
+      return k===s.route[2]?(s.solo?'Connect power':'Hold for power'):k===s.route[3]?'Hold to trace call':'Hold relay switch'
+    }
+    case 7:return 'Open Room 707'
+    case 8:return k===24?'Read wiring chart':'Operate breakers'
+    case 9:return 'Tune the signal'
+  }
+  return 'Inspect'
 }
 function move(p,u,dt){
   if(u.look){p.yaw=u.look[0];p.pitch=u.look[1]}
@@ -132,79 +195,97 @@ function move(p,u,dt){
   const d=Math.hypot(p.x-x,p.z-z)
   p.moving=d>.00001;p.step+=d*3.85
 }
-function read(s,index){
-  const old=s.collected.indexOf(index)
-  if(old<0){
-    s.collected.push(index)
-    s.score+=500
-    if(s.collected.length===2)s.stage=6
-    if(s.collected.length===3){s.stage=7;s.signs[s.changed]=s.replacement}
-  }
-  s.reading=s.collected.indexOf(index);change(s,'record');cue(s,'tape')
+function speak(s,reading){
+  change(s,'dialogue');s.reading=reading;s.line=0;cue(s,'murmur')
 }
-const center=id=>({x:cx(id),z:cz(id)})
+function voting(s){
+  change(s,'choice');s.choices.fill(0);s.signed.fill(false)
+  cue(s,'page')
+}
+function finishTalk(s){
+  const who=s.reading
+  if(who===-1){
+    s.stage=1;s.score+=200;change(s,'walk')
+    tell(s,'Hold Shift to see where the guests are staying.',4)
+  }else if(who===2){
+    s.seal=true;s.stage=9;change(s,'walk')
+    tell(s,'Take the elevator to the rooftop. The city is still listening.',5)
+  }else{
+    if(!s.heard[who]){s.heard[who]=true;s.score+=250}
+    if(s.heard.every(Boolean)){
+      s.stage=8;s.storm=true;s.dark=true;s.bolt=.69;s.rumble=.45
+      s.power=0;s.ghost.timer=18
+      change(s,'storm');cue(s,'power')
+    }else{
+      change(s,'walk');cue(s,'phone')
+      tell(s,'Get the other side of the story from '+cast[2-who].name+'.',4)
+    }
+  }
+}
 function startle(s,caught){
+  s.scareKind=s.scares[s.scareNo%s.scares.length]
   s.scare=1.65;s.scareNo++;s.scareSide=s.scareNo%2?1:-1
   s.distress=caught?1:0
-  if(caught){s.damage++;s.score=Math.max(0,s.score-180)}
-  s.ghost.mode='away';s.ghost.timer=(caught?19:12)+s.seed%7;s.ghost.moving=false
-  s.danger=0;s.shock=27+rng(s.seed+s.scareNo*413)()*35
-  for(const p of s.p){p.moving=false;p.hold=0;p.map=false}
+  s.ghost.mode='away';s.ghost.timer=21+s.seed%9;s.ghost.moving=false
+  s.danger=0;s.shock=34+rng(s.seed+s.scareNo*413)()*44
+  for(const p of s.p){p.moving=false;p.map=false}
 }
 function haunt(s,dt){
-  if(!s.dark||s.stage===5)return
-  if(s.panels.slice(0,per(s)).every(Boolean))return
+  if(!s.storm||s.stage===9||s.stage===5)return
   s.night+=dt
-  const g=s.ghost,people=s.p.slice(0,per(s)),rnd=rng(s.seed+1907*s.beat)
+  const g=s.ghost,people=s.p.slice(0,per(s))
+  const eligible=people.filter((p,i)=>!p.hidden&&!s.panels[i]&&!p.arrival)
+  if(!eligible.length&&g.mode==='away')return
   g.timer-=dt;s.shock-=dt;s.echo-=dt
   if(s.echo<=0){
-    s.beat++
-    cue(s,['whisper','bang','door'][Math.floor(rnd()*3)])
-    s.echo=7+rnd()*14
+    const rand=rng(s.seed+1907*++s.beat)
+    cue(s,['whisper','bang','scratch','foot','knock','breath'][Math.floor(rand()*6)])
+    s.echo=8+rand()*16
   }
   if(g.mode==='away'){
     s.danger=0;g.moving=false
-    if(g.timer<=0){
-      // Begin out of sight. Movement and working machinery attract attention.
-      const roomsByDistance=[0,1,2,3,4,5].sort((a,b)=>Math.min(...people.map(p=>dist(p,center(b))))-Math.min(...people.map(p=>dist(p,center(a)))))
-      const upstairs=people.filter(p=>upper(p))
-      const watchSuites=upstairs.length&&(upstairs.length===people.length||onRounds(s))
-      const at=watchSuites?{x:upstairs[0].x>0?-15:15,z:40}:center(roomsByDistance[s.circuit?0:Math.floor(rnd()*2)])
-      g.x=at.x;g.z=at.z;g.timer=10+rnd()*6;g.mode='search';g.target=-1
-      s.beat++;cue(s,'door')
+    if(g.timer<=0&&eligible.length){
+      const roll=rng(s.seed+51*s.beat+187*s.scareNo)
+      const focus=eligible[Math.floor(roll()*eligible.length)]
+      const floor=level(focus)
+      const at=floor===1?{x:focus.x>0?-15:15,z:40}:floor===2?{x:focus.x>0?-9:9,z:80}:
+        {x:focus.x>0?-12:12,z:focus.z>0?-5:5}
+      Object.assign(g,at,{timer:12+roll()*6,mode:'search',target:people.indexOf(focus)})
+      cue(s,'door')
     }
   }
   if(g.mode!=='away'){
-    let best=Infinity,id=-1
+    let closest=Infinity,id=-1
     for(let i=0;i<people.length;i++){
-      const p=people[i],d=dist(g,p)-(p.moving?3:0)-(p.hold>0?5:0)
-      if(!p.hidden&&upper(p)===upper(g)&&!s.panels[i]&&d<best){best=d;id=i}
+      const p=people[i],d=dist(g,p)+(p.map?4:p.moving?-3:0)
+      if(!p.hidden&&level(p)===level(g)&&!s.panels[i]&&!p.arrival&&d<closest){closest=d;id=i}
     }
     if(id>=0&&g.mode==='search')g.target=id
-    if(id===-1&&g.mode==='search'){
-      g.mode='pass';g.timer=3.3+rnd()*2.9;g.target=g.target<0?0:g.target
-      s.beat++;s.score+=70
-    }
-    if(id>=0&&g.mode==='pass'&&!people[g.target]?.hidden){g.mode='search';g.timer=4.8}
-    const target=people[g.target]||people[0]
-    if(upper(target)!==upper(g)){g.mode='away';g.timer=4;g.moving=false;s.danger=0;return}
+    if(id===-1&&g.mode==='search'){g.mode='pass';g.timer=3.2;cue(s,'foot')}
+    const target=people[g.target]
+    if(!target||level(target)!==level(g)){g.mode='away';g.timer=9;g.moving=false;s.danger=0;return}
     const point=waypoint(g,target)
     const d=dist(point,g),close=Math.min(...people.map(p=>dist(p,g)))
     s.danger=clamp(1-close/13,0,1)
     const pace=1-.025*Math.max(0,people.length-2)
-    const step=Math.min(d,(g.mode==='pass'?2:close<5?2.06:2.9)*dt*pace)
+    const step=Math.min(d,(g.mode==='pass'?1.3:close<5?2.1:2.95)*dt*pace)
     g.moving=d>.9||g.mode!=='pass'&&d>.1
     if(g.moving&&d>.001){
       g.angle=Math.atan2(point.x-g.x,point.z-g.z)
       g.x+=(point.x-g.x)*step/d;g.z+=(point.z-g.z)*step/d;g.step+=step*4.4
     }
-    if(id>=0&&s.night>5&&people.some((p,i)=>!p.hidden&&!s.panels[i]&&dist(p,g)<1.14&&visible(p,g)))return startle(s,true)
+    if(id>=0&&s.night>5&&eligible.some(p=>dist(p,g)<1.14&&visible(p,g)))return startle(s,true)
     if(g.timer<=0){
-      g.mode='away';g.timer=9+rnd()*10;g.moving=false
+      g.mode='away';g.timer=14+(s.seed+s.beat)%15;g.moving=false
       s.danger=0;cue(s,'door');s.beat++
     }
   }
-  if(s.shock<=0&&s.scareNo<2&&people.some((p,i)=>!p.hidden&&!s.panels[i]&&!p.arrival))startle(s,false)
+  if(s.shock<=0&&s.scareNo<4&&eligible.some(p=>p.moving&&!p.map))startle(s,false)
+}
+function openHall(s){
+  s.stage=7;change(s,'walk');s.score+=500
+  s.ghost.mode='away';s.danger=0;s.ghost.timer=25
+  cue(s,'knock');tell(s,'A seventh door. Meet at the far end of the upstairs hall.',5)
 }
 function playNotes(s){
   s.playAt=s.clock+.35;s.played=0;s.blink=0
@@ -226,48 +307,86 @@ function piano(s,u,dt){
       s.miss++;playNotes(s);return
     }
     cue(s,'success');s.pin++
-    s.score+=Math.floor(500*s.pin/s.code.length)-Math.floor(500*(s.pin-1)/s.code.length)
     if(s.pin===s.code.length){
-      s.stage=3;change(s,'walk')
-      tell(s,s.solo?'Connect the power, then trace the caller.':s.circuit?'Split up. Each player must hold Space at their marked station.':'Split up. One person powers the line. The other traces the call.',5)
-      if(!s.scareNo)s.shock=Math.min(s.shock,1.5+rng(s.seed+17)()*5)
+      openHall(s)
     }else{s.clock=0;s.digit=1;playNotes(s);s.messageTime=0}
   }
 }
-function report(s,u){
-  if(s.clock<.3)return
-  if(u.some(k=>k.bp)){change(s,'walk');return}
-  const entry=s.questions[s.question],answer=folder(s).questions[s.question][1]
+function decide(s,u){
+  if(s.clock<.32)return
+  const n=per(s)
+  for(let i=0;i<n;i++){
+    const k=u[i],d=k.x||k.y
+    if(d&&d!==s.old[i]){s.choices[i]=1-s.choices[i];s.signed[i]=false;cue(s,'tape',0,i)}
+    if(k.ap){s.signed[i]=!s.signed[i];cue(s,'switch',0,i)}
+  }
+  if(!s.signed.slice(0,n).every(Boolean))return
+  const votes=s.choices.slice(0,n).filter(Boolean).length
+  const decision=votes*2===n?s.choices[0]:Number(votes*2>n)
+  if(s.trust<0){
+    s.trust=decision;change(s,'walk')
+    cue(s,'key');tell(s,'The lift has emergency power. Take it down to the boiler room.',5)
+  }else{
+    s.verdict=decision;s.stage=5
+    s.score+=Math.max(400,1000-s.miss*50)
+    change(s,'result');cue(s,'dawn')
+  }
+}
+function tune(s,u,dt){
+  if(s.clock<.25)return
+  let matched=true
   for(let i=0;i<per(s);i++){
-    const d=u[i].x||u[i].y
-    if(d&&d!==s.old[i]){s.choices[i]=(s.choices[i]+d+3)%3;s.signed[i]=false;cue(s,'tape',0,s.circuit?i:-1)}
-    if(u[i].ap){s.signed[i]=!s.signed[i];cue(s,'tape',0,s.circuit?i:-1)}
+    const dir=u[i].x||u[i].y
+    if(dir&&s.old[i]!==dir){
+      s.tuning[i]=(s.tuning[i]+9+dir)%9
+      cue(s,s.tuning[i]===s.frequencies[i]?'switch':'tape',0,i)
+    }
+    if(s.tuning[i]!==s.frequencies[i])matched=false
   }
-  if(!s.signed[0]||(!s.solo&&!s.signed.every(Boolean)))return
-  s.signed.fill(false)
-  if(!s.solo&&s.choices.some(n=>n!==s.choices[0])){tell(s,'You picked different answers. Agree on one and sign again.');return}
-  if(entry.options[s.choices[0]]!==answer){s.miss++;cue(s,'error');tell(s,'Check your notes. That answer doesn’t fit.');return}
-  s.score+=400;s.question++;s.choices.fill(0);s.messageTime=0
-  cue(s,'success')
-  if(s.question===2){
-    s.stage=5;s.ghost.mode='away';s.ghost.moving=false;s.danger=0
-    change(s,'walk');cue(s,'dawn')
-    tell(s,'Daybreak. The street is clear. Meet at the front doors.',5)
+  s.beacon=clamp(s.beacon+dt*(matched?.65:-.3),0,1)
+  if(s.beacon===1){s.score+=600;cue(s,'beacon');voting(s)}
+}
+function breaker(s,i,k,dt){
+  const panel=s.panels[i]
+  panel.time+=dt
+  if(panel.time<.22)return
+  if(k.bp||panel.view==='chart'&&k.ap){s.panels[i]=null;return}
+  if(panel.view!=='breaker')return
+  const dir=k.x||k.y
+  if(dir&&dir!==s.old[i]){s.breakerPick=(s.breakerPick+dir+4)%4;cue(s,'tape',0,i)}
+  if(k.ap){
+    if(s.solo?!s.schematic:!s.panels.some(v=>v?.view==='chart')){
+      hint(s.p[i],s.solo?'Read the wiring chart first.':'Ask a partner to keep the chart open.');cue(s,'error',0,i);return
+    }
+    const j=s.breakerPick
+    s.breakers[j]=!s.breakers[j]
+    s.p[i].hintTime=0;cue(s,'switch')
+    if(s.breakers.every((x,n)=>x===s.wiring[n])){
+      s.power=1;s.score+=600;s.stage=6;change(s,'walk');cue(s,'spark')
+      s.ghost.mode='away';s.ghost.timer=15;s.danger=0
+      tell(s,'Lights restored. The elevator now goes to the seventh floor.',5)
+    }
   }
-  else s.clock=0
 }
 function explore(s,u,dt){
   haunt(s,dt)
   if(s.scare)return
+  const crew=s.p.slice(0,per(s))
   s.cable=Math.max(0,s.cable-dt)
   let writing=false
-  for(let i=0;i<per(s);i++){
+  for(let i=0;i<crew.length;i++){
     const p=s.p[i],key=u[i]
-    p.hintTime=Math.max(0,p.hintTime-dt);p.map=key.b
+    p.hintTime=Math.max(0,p.hintTime-dt)
+    p.map=key.b
     if(p.arrival>0){p.arrival=Math.max(0,p.arrival-dt);continue}
-    if(s.panels[i]){p.map=false;survey(s,i,key,dt,cue,tell);continue}
+    if(s.panels[i]){
+      p.map=false
+      if(s.panels[i].view==='survey')survey(s,i,key,dt,cue,tell)
+      else breaker(s,i,key,dt)
+      continue
+    }
     if(p.hidden){
-      if(key.ap){p.hidden=false;cue(s,'emerge',0,s.circuit?i:-1)}
+      if(key.ap){p.hidden=false;cue(s,'emerge',0,i)}
       continue
     }
     move(p,key,dt)
@@ -275,84 +394,94 @@ function explore(s,u,dt){
     if(!q||q.hide||q.index!==p.spot||!key.a)p.hold=0
     if(!q){if(key.ap)hint(p,'Hold Shift to see the floor plan.');continue}
     const k=q.index
+    if(q===outside){
+      if(key.ap){
+        Object.assign(p,{x:(i%2?1:-1)*(.67+.62*(i%4>1?1:0)),z:i<4?7.05:5.9,arrival:.56,moving:false})
+        cue(s,'doorway',0,i)
+        if(crew.every(a=>level(a)===0)){s.stage=0;s.entered=true}
+      }
+      continue
+    }
     if(q.lift){
       if(key.ap){
         if(s.storm&&s.stage!==5)useLift(s,i,cue)
-        else hint(p,s.stage===5?'Your cab is waiting at the main entrance.':'The clerk has the elevator key. Check both complaints.')
+        else hint(p,'The clerk has the key. Speak to both guests first.')
       }
       continue
     }
     if(q.suite!=null){
-      const n=q.suite
       if(key.ap){
-        if(jobs(s).includes(k))beginSurvey(s,i,n,cue)
-        else hint(p,s.observed[n]!=null?'Already checked. Hold Shift to review your notes.':'This room has no open complaints.')
+        if(jobs(s).includes(k))beginSurvey(s,i,q.suite,cue)
+        else hint(p,s.fixed.includes(q.suite)?'This room is quiet now.':'Nobody called from this room.')
       }
       continue
     }
     if(q.hide){
-      if(key.ap){p.hidden=true;p.moving=false;p.hold=0;cue(s,'hide',0,s.circuit?i:-1)}
+      if(key.ap){p.hidden=true;p.moving=false;p.hold=0;cue(s,'hide',0,i)}
       continue
     }
     p.spot=k
     if(!key.a&&!key.ap)continue
-    if(onRounds(s)){if(key.ap)hint(p,'Take the elevator beside the lobby desk.');continue}
-    if(!jobs(s).includes(k)){
+    if(s.stage===8&&(k===24||k===25)){
       if(key.ap){
-        if(s.collected.includes(k)){
-          if(s.circuit){hint(p,'Hold Shift to read your notes.');continue}
-          read(s,k);return
-        }
-        hint(p,k===6?'Finish the report before leaving.':'Nothing to log here yet. Hold Shift for your map.')
+        if(k===25&&s.panels.some(v=>v?.view==='breaker')){hint(p,'Panel in use. Check the chart.');continue}
+        if(k===24)s.schematic=true
+        p.moving=false;p.hintTime=0;s.panels[i]={view:k===24?'chart':'breaker',time:0}
+        cue(s,'page',0,i)
       }
       continue
     }
-    if(s.stage===0){
-      s.stage=1;s.score+=200;cue(s,'success');cue(s,'phone')
-      tell(s,'Check both marked rooms. Hold Shift to see where they are.',4)
+    if(!jobs(s).includes(k)){
+      if(key.ap)hint(p,k===6?'The storm has closed the street.':s.stage===-1?'Wait for everyone to come inside.':'Hold Shift for your notes and map.')
+      continue
+    }
+    if(!key.ap&&s.stage!==3)continue
+    if(s.stage===0){speak(s,-1);return}
+    if(s.stage===1){speak(s,s.route.indexOf(k));return}
+    if(s.stage===2||s.stage===7){
+      if(!crew.every(a=>gathered(a,q))){
+        tell(s,'Meet your party at '+(s.stage===2?'the ballroom piano.':'the door to 707.'),3)
+        continue
+      }
+      if(s.stage===2){change(s,'piano');playNotes(s)}
+      else{
+        Object.assign(s.ghost,{mode:'away',moving:false,target:-1})
+        s.danger=0
+        change(s,'corridor');startCorridor(s);cue(s,'stretch')
+      }
       return
     }
-    if(s.stage===1){
-      p.hold+=dt
-      if(p.hold>=1.28){read(s,k);return}
-    }else if(s.stage===2||s.stage===5){
-      if(!key.ap)continue
-      if(!s.solo&&!s.p.every(person=>gathered(person,q))){
-        tell(s,(s.circuit?'Gather everyone at the ':'Meet your partner at the ')+labels[k].toLowerCase()+'.',2.7)
-        if(s.circuit)continue
-        return
-      }
-      if(k===1){change(s,'piano');playNotes(s)}
-      else{change(s,'result');s.score+=Math.max(150,800-s.miss*75-s.damage*85);cue(s,'success')}
-      return
-    }else if(s.stage===3){
+    if(s.stage===3){
       if(s.circuit){
         p.hold=Number(k===s.circuit[i]&&key.a)
         if(key.ap&&p.hold)cue(s,'power',0,i)
         continue
       }
       if(k===s.route[2]){
-        p.hold=1;s.cable=s.solo?35:.52
+        p.hold=1;s.cable=s.solo?45:.55
         if(key.ap)cue(s,'power')
       }else{
         writing=true
-        if(s.cable>0){p.hintTime=0;s.copy=clamp(s.copy+dt/3.6,0,1);p.hold=s.copy}
+        if(s.cable>0){p.hintTime=0;s.copy=clamp(s.copy+dt/3.25,0,1);p.hold=s.copy}
         else if(!p.hintTime)hint(p,'Waiting for power from '+rooms[s.route[2]]+'.')
-        if(s.copy===1){read(s,k);return}
+        if(s.copy===1){openHall(s);return}
       }
-    }else if(s.stage===4&&key.ap){
-      if(s.p.slice(0,per(s)).some(upper)){tell(s,'Wait for everyone to come down to the lobby.',3);return}
-      change(s,'report');return
+    }
+    if(s.stage===9){
+      const near=(a,b)=>dist(a,b)<3.4&&!a.hidden
+      if(!s.solo&&(!service.slice(2).every(x=>crew.some(a=>near(a,x)))||!crew.every(a=>service.slice(2).some(x=>near(a,x))))){
+        tell(s,'Everyone to the roof. Stand at both the radio and the beacon.',3)
+        continue
+      }
+      change(s,'transmit');cue(s,'radio');return
     }
   }
   if(s.stage===3&&s.circuit){
-    // Resolve every switch after movement, once per tick regardless of
-    // player order. Only the operator at the recorder can advance the copy.
     s.cable=Number(s.p.every((p,i)=>i===1||p.hold>0))
     writing=s.p[1].hold>0
     if(writing&&s.cable){
-      s.copy=clamp(s.copy+dt/3.6,0,1)
-      if(s.copy===1)read(s,s.route[3])
+      s.copy=clamp(s.copy+dt/3.25,0,1)
+      if(s.copy===1){openHall(s);return}
     }
   }
   if(!writing&&s.stage===3)s.copy=Math.max(0,s.copy-.07*dt)
@@ -365,35 +494,30 @@ export function update(s,input,dt){
   nightTick(s,dt,cue)
   if(s.scare>0){
     s.scare=Math.max(0,s.scare-dt)
-    if(!s.scare){
-      if(spares(s)<=0)s.end={win:false,title:'Missing guests',detail:'The morning clerk found your camera in the hall. Hide in a wardrobe when footsteps get close.'}
-      else if(s.distress)tell(s,'Hide in a wardrobe when footsteps get close. '+spares(s)+' chance'+(spares(s)===1?'':'s')+' left.',4)
-    }
+    if(!s.scare&&s.distress)tell(s,'You’re still here. Keep moving.',2)
   }else if(s.view==='intro'){
-    if(s.clock>.5&&go){change(s,'walk');cue(s,'tape')}
+    if(s.clock>=8.2||s.clock>.45&&go){
+      s.street=0;change(s,'walk')
+      if(s.street<4.35)cue(s,'doorway')
+    }
+  }else if(s.view==='walk'){
+    s.street+=dt;explore(s,u,dt)
+  }else if(s.view==='dialogue'){
+    if(go&&s.clock>.32){
+      s.line++;s.clock=0
+      if(s.line>=conversation(s).lines.length)finishTalk(s)
+      else cue(s,'page')
+    }
   }else if(s.view==='storm'){
-    if(s.clock>7.4||s.clock>1.2&&go){
-      change(s,'walk')
-      tell(s,'The clerk left the elevator key. Check the rooms on floor 7.',4.5)
-    }
-  }else if(s.view==='walk')explore(s,u,dt)
-  else if(s.view==='record'){
-    if(s.clock>.46&&go){
-      change(s,'walk')
-      if(!s.storm&&s.stage===6){
-        s.storm=true;s.dark=true;s.bolt=.72;s.rumble=.37;s.ghost.timer=23
-        change(s,'storm');cue(s,'power')
-      }else if(s.stage===7){
-        cue(s,'phone');s.ghost.timer=Math.max(s.ghost.timer,8)
-        tell(s,'Another call from floor 7. One of the rooms has changed.',5)
-      }else if(!s.dark){
-        s.dark=true;cue(s,'power');tell(s,'The lights just went out. Hide in a wardrobe if footsteps get close.',5)
-      }
-    }
-  }else if(s.view==='piano')piano(s,u,dt)
-  else if(s.view==='report')report(s,u)
-  else if(s.view==='result'&&s.clock>.8&&go){
-    s.end={win:true,title:'Report filed',detail:folder(s).title+' · Three records saved. '+s.damage+' close call'+(s.damage===1?'':'s')+'.'}
+    if(s.clock>1.2&&go)voting(s)
+  }else if(s.view==='choice')decide(s,u)
+  else if(s.view==='piano')piano(s,u,dt)
+  else if(s.view==='corridor'){
+    if(stepCorridor(s,u,dt,cue)){s.score+=900;speak(s,2)}
+  }else if(s.view==='transmit')tune(s,u,dt)
+  else if(s.view==='result'&&s.clock>1&&go){
+    const fate=outcome(s)
+    s.end={win:true,title:fate.headline,detail:folder(s).title+' · All '+s.fixed.length+' rooms restored. '+fate.after}
   }
-  s.old=u.map(k=>k.x||k.y||0)
+  for(let i=0;i<u.length;i++)s.old[i]=u[i].x||u[i].y||0
 }

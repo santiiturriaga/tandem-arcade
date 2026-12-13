@@ -1,144 +1,56 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {create,desks,closets,folder,roomAt} from '../recital/game.js'
-import {lifts,suites,timeName,upper} from '../recital/hotel.js'
+import {create,folder} from '../recital/game.js'
+import {lifts,suites,level,service} from '../recital/hotel.js'
+import {outcome} from '../recital/files.js'
 import {keys} from './hotelKeys.js'
 
-function play(t,seed,mode){
-  const controls=keys(t,seed,mode)
-  const {s,wait,walk,tap,step,until,use}=controls
-  assert.equal(timeName(s),'8:17 PM')
-  wait(65);tap()
-  walk(desks[4]);tap()
-  assert.equal(s.stage,1)
-  const [a,b,power,copy]=s.route.map(i=>desks[i])
-  function record(one=use[0],two=use[1]){
-    until(()=>s.view==='record',()=>step(one,two))
-    wait(60);tap()
-    assert.equal(s.view,s.stage===6?'storm':'walk')
-  }
-  walk(a,s.solo?null:b)
-  until(()=>s.view==='record',()=>step(use[0]))
-  wait(60);tap()
-  assert.ok(s.dark)
-  return {...controls,record,b,power,copy}
-}
-
 for(const mode of ['solo','local','online'])for(const seed of [7,9,14,1,2,4]){
-  test('The Hotel • '+mode+' • '+folder(create(seed,true)).title,t=>{
-    const {s,walk,tap,step,wait,record,rounds,use,right,b,power,copy}=play(t,seed,mode)
-    if(s.solo)walk(b)
-    record(s.solo?use[0]:null)
-    assert.equal(s.collected.length,2)
-    rounds()
-    walk(desks[1],s.solo?null:desks[1]);tap()
-    assert.equal(s.view,'piano')
-    wait(360);tap()
-    assert.equal(s.miss,1)
-    for(let pin=0;pin<2;pin++){
-      const i=s.solo?0:pin
-      let flashes=0
-      for(let k=0;k<360;k++){
-        const lit=s.blink>0
-        step()
-        if(!lit&&s.blink>0)flashes++
-      }
-      assert.ok(flashes>=1&&flashes<=4)
-      for(let j=1;j<flashes;j++)tap(i,right[i])
-      if(!s.solo){tap(1-i);assert.equal(s.pin,pin)}
-      tap(i)
-    }
-    assert.equal(s.stage,3)
-    if(s.solo){walk(power);tap();walk(copy)}
-    else if(seed%2)walk(power,copy)
-    else walk(copy,power)
-    record()
-    assert.equal(s.collected.length,3)
-    assert.deepEqual(s.check.filter(n=>s.signs[n]!==s.observed[n]),[s.changed])
-    rounds()
-    walk(desks[4]);tap()
-    assert.equal(s.view,'report')
-    wait(40)
-    function sign(){tap();if(!s.solo)tap(1)}
-    if(!s.solo){
-      tap(1,right[1]);sign()
-      assert.equal(s.question,0)
-      assert.match(s.message,/different/)
-    }
-    function choose(n){
-      for(let i=0;i<(s.solo?1:2);i++)
-        for(let j=0;j<3&&s.choices[i]!==n;j++)tap(i,right[i])
-      sign()
-    }
-    for(let j=0;j<2;j++){
-      const correct=s.questions[j].options.indexOf(folder(s).questions[j][1])
-      if(!j){choose((correct+1)%3);assert.equal(s.miss,2);assert.equal(s.question,0)}
-      choose(correct)
-      assert.equal(s.question,j+1)
-      wait(40)
-    }
-    walk(desks[6],s.solo?null:desks[6]);tap()
-    assert.equal(s.view,'result')
-    wait(100);tap()
-    assert.equal(s.end.win,true)
-    assert.match(timeName(s),/^6:\d\d AM$/)
-    assert.ok(s.dawn>0)
-  })
+  const file=folder(create(seed,true))
+  for(const trust of [0,1]){
+    const verdict=(seed+trust)%2
+    test(['The Hotel',mode,file.title,trust?'switchboard':'piano',verdict?'private':'broadcast'].join(' • '),t=>{
+      const s=keys(t,seed,mode).finish(trust,verdict)
+      assert.equal(outcome(s).text,verdict?file.private:file.broadcast)
+    })
+  }
 }
 
-test('The Hotel • a wardrobe protects both players through a search',t=>{
-  const {s,walk,step,until,use}=play(t,9,'local')
-  walk(...s.p.map(p=>closets[roomAt(p)]))
-  step(...use);step()
-  assert.ok(s.p.every(p=>p.hidden))
-  until(()=>s.ghost.mode==='pass')
-  until(()=>s.ghost.mode==='away')
-  assert.equal(s.damage,0)
-  step(...use)
-  assert.ok(s.p.every(p=>!p.hidden))
-  assert.equal(s.soundEvents.filter(e=>e.kind==='emerge').length,2)
-})
-
-test('The Hotel • four captures end the shift',t=>{
-  const {s,until}=play(t,7,'solo')
-  until(()=>s.end,undefined,240)
-  assert.equal(s.damage,4)
-  assert.equal(s.end.win,false)
-})
-
-test('The Hotel • elevator locked before the storm and interrupted holds reset',t=>{
-  const {s,walk,tap,step,wait,use}=keys(t,14,'solo')
-  wait(62);tap()
+test('The Hotel • the elevator is locked before the interviews',t=>{
+  const {s,entrance,walk,tap}=keys(t,14,'solo')
+  entrance()
   walk(lifts[0]);tap()
-  assert.ok(!upper(s.p[0]))
-  assert.match(s.p[0].hint,/key/)
-  walk(desks[4]);tap()
-  walk(desks[s.route[0]])
-  wait(80,use[0])
-  assert.ok(s.p[0].hold>0)
-  step()
-  assert.equal(s.p[0].hold,0)
-  wait(80,use[0])
-  assert.equal(s.view,'walk')
-  assert.deepEqual(s.collected,[])
+  assert.equal(level(s.p[0]),0)
+  assert.ok(s.p[0].hint)
 })
 
-test('The Hotel • shared keyboard surveys stay independent and credit a room once',t=>{
-  const {s,walk,tap,step,wait,until,record,ride,right,notes,use}=play(t,14,'local')
-  record(null)
-  assert.equal(s.view,'storm')
+test('The Hotel • a solo detective must see the wiring chart before operating the breakers',t=>{
+  const {s,entrance,interviews,vote,ride,walk,tap,wait,notes}=keys(t,14,'solo')
+  entrance();interviews();vote(1)
+  ride(0,2)
+  walk(service[1]);tap();wait(40)
+  assert.equal(s.panels[0]?.view,'breaker')
   tap()
-  assert.equal(s.view,'storm')
-  until(()=>s.view==='walk')
-  ride(true)
-  const n=s.check[0]
+  assert.equal(s.power,0)
+  assert.ok(s.breakers.every(value=>!value))
+  assert.ok(s.p[0].hintTime>0)
+  tap(0,notes[0])
+  assert.equal(s.panels[0],null)
+  walk(service[0]);tap()
+  assert.equal(s.schematic,true)
+})
+
+test('The Hotel • shared keyboard surveys stay independent and credit a repair only once',t=>{
+  const {s,entrance,interviews,basement,identify,walk,tap,step,wait,until,right,notes,use}=keys(t,14,'local')
+  entrance();interviews();basement(0)
+  const n=s.check[0],sign=s.signs[n]
   walk(suites[n],suites[n])
   tap(1);wait(32)
   const v=s.panels[1]
   assert.equal(v.n,n)
   tap(1,right[1])
   assert.equal(v.pick,1)
-  if(v.options[v.pick]===s.signs[n])tap(1,right[1])
+  if(v.options[v.pick]===sign)tap(1,right[1])
   const score=s.score
   tap(1)
   assert.ok(v.error>0)
@@ -152,15 +64,46 @@ test('The Hotel • shared keyboard surveys stay independent and credit a room o
   tap(1,right[1])
   assert.notEqual(s.p[1].yaw,before)
   tap(1);wait(32)
-  for(const [i,panel] of s.panels.entries()){
-    const target=panel.options.indexOf(s.signs[n])
-    for(let j=0;j<target;j++)tap(i,right[i])
-  }
-  step(...use);step()
-  assert.ok(s.panels.every(v=>!v))
-  assert.equal(s.observed[n],s.signs[n])
-  assert.equal(s.score,score+220)
+  identify(0,n);identify(1,n)
+  wait(80,...use)
+  const partial=s.panels[1].repair
+  assert.ok(partial>0&&partial<1)
+  wait(32)
+  assert.ok(s.panels[1].repair<partial)
+  assert.equal(s.signs[n],sign)
+  until(()=>s.panels.every(v=>!v),()=>step(...use),3)
+  step()
+  assert.deepEqual(s.fixed,[n])
+  assert.equal(s.observed[n],sign)
+  assert.equal(s.signs[n],0)
+  assert.equal(s.score,score+280)
   tap(1)
   assert.equal(s.panels[1],null)
-  assert.match(s.p[1].hint,/checked/)
+  assert.ok(s.p[1].hint)
+  assert.equal(s.score,score+280)
+})
+
+test('The Hotel • arrival plays through unaided and cannot skip the hotel entrance',t=>{
+  const {s,until}=keys(t,7,'solo')
+  until(()=>s.view==='walk',undefined,12)
+  assert.equal(level(s.p[0]),-1)
+  assert.equal(s.stage,-1)
+})
+
+test('The Hotel • repeated scares leave the score, investigation and controls intact',t=>{
+  const {s,entrance,interviews,basement,until,rounds}=keys(t,7,'solo')
+  entrance();interviews();basement(0)
+  const score=s.score,scares=new Set()
+  for(let i=0;i<5;i++){
+    until(()=>s.scare>0,undefined,100)
+    scares.add(s.scareKind)
+    until(()=>!s.scare)
+    assert.equal(s.end,null)
+    assert.equal(s.score,score)
+    assert.equal(s.stage,6)
+    assert.equal(s.trust,0)
+  }
+  assert.equal(scares.size,5)
+  rounds()
+  assert.equal(s.stage,2)
 })

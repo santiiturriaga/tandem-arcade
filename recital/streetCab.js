@@ -1,0 +1,197 @@
+import * as T from 'three'
+import {PI,surface,sides,noise,oval,path,radial} from '../mystery/world/noirKit.js'
+import {createActor} from '../mystery/world/cast.js'
+
+const ink=0x12131a,black=0x171824,canary=0xffab12,chrome=0xc0cbce,hide=0x542929
+const half=PI/2
+export function yellowCab(k,cab,flush){
+  const {at,box,ball,rod,ring,plane,cyl,face,basic,gold,wood,unlit,phong,pipe,halo,rnd}=k
+  const paint=phong(null,65,0x96938e,{emissive:0x411c00}),steel=phong(null,96,0xc9e8fc)
+  Object.assign(paint,{envMap:gold.envMap,combine:T.AddOperation,reflectivity:.18})
+  Object.assign(steel,{envMap:gold.envMap,combine:T.AddOperation,reflectivity:.63})
+  const glass=unlit(surface(512,512,(c,w,h)=>{
+    const fade=c.createLinearGradient(0,0,0,h)
+    fade.addColorStop(0,'#566f8d4a');fade.addColorStop(.35,'#1429411b');fade.addColorStop(1,'#44638f51')
+    c.fillStyle=fade;c.fillRect(0,0,w,h)
+    for(let i=0;i<1170;i++){
+      const x=rnd()*w,y=rnd()*h,r=.48+rnd()**4*2.38
+      oval(c,x,y,r,r*1.8,'#0b172d7d',.19);oval(c,x,y+r,r*.79,r*.56,'#daedfca8')
+      oval(c,x-r*.3,y-r,r*.31,r*.31,'#ffedadc7')
+      if(i%22===0)path(c,[[x,y],[x+4,y-23],[x+3,y-45],[x+11,y-76-rnd()*30]],null,'#a8caeb42',r*.6)
+    }
+  },true),{transparent:true,depthWrite:false,side:T.DoubleSide})
+  const stripe=unlit(surface(96,48,c=>{
+    c.fillStyle='#141319';c.fillRect(0,0,96,48)
+    for(let j=0;j<4;j++){
+      c.fillStyle='#edba4e';c.fillRect(j*24,24*(j%2),24,24)
+    }
+  },true))
+  const sign=(txt,bg,fg)=>unlit(surface(512,128,(c,w,h)=>{
+    c.fillStyle=bg;c.fillRect(0,0,w,h)
+    c.fillStyle=fg;c.textAlign='center';c.font='bold 99px Georgia'
+    c.fillText(txt,w*.5,98,461)
+    c.strokeStyle=fg;c.lineWidth=3;c.strokeRect(4,4,w-8,h-8);noise(c,w,h,rnd,15)
+  }))
+  const roof=sign('T A X I','#ffdc86','#231d14'),plate=sign('N.Y.  •  38   5T93','#281f1b','#efbf63')
+  const emblem=phong(surface(512,256,(c,w,h)=>{
+    c.fillStyle='#ffb51f';c.fillRect(0,0,w,h)
+    c.textAlign='center';c.fillStyle='#201d1a'
+    c.font='bold 86px Georgia';c.fillText('FIFTH AVE.',256,91,475)
+    c.font='bold 34px Georgia';c.fillText('C A B   C O M P A N Y',256,146)
+    c.font='48px Georgia';c.fillText('•  5T93  •',256,218)
+  }))
+  const side=(x,y,z,w,h,m,repeat=1)=>plane(x,y,z,w,h,0xffffff,m,[0,z<0?PI:0,0],repeat)
+  // A separate hinged, glazed coach door closes into the rear quarter.
+  function door(s,back){
+    const x=back?.602:-.475,w=back?1.16:.958,z=s*.844
+    box(x,.746,z,w,.562,.071,canary,paint)
+    box(x,.727,s*.804,w,.554,.036,hide,wood)
+    box(x,1.002,z,w,.056,.111,ink,steel)
+    box(x,1.61,z,w,.044,.071,ink,steel)
+    box(x,.438,z,w,.055,.111,chrome,steel)
+    box(x,1.037,z,w,.018,.119,chrome,steel)
+    side(x,.966,s*.881,w,.069,stripe,w*4.7)
+    side(x,1.353,s*.853,w,.629,glass)
+    for(const dx of [-1,1])box(x+dx*(w*.5-.023),1.347,z,.047,.681,.074,canary,paint)
+    for(const dy of [.525,.902])box(x,dy,s*.782,w,.021,.026,0xbaa572,steel)
+    box(x,.78,s*.773,.254,.051,.065,0x351717,wood)
+    const grip=x+(back?-.375:.294)
+    rod([grip-.07,.855,s*.922],[grip+.07,.855,s*.922],.016,chrome,steel)
+    ball(grip+.066,.855,s*.897,.026,.026,.034,chrome,steel)
+    if(!back)side(x,.682,s*.883,.521,.262,emblem)
+  }
+  const hinge=new T.Group()
+  hinge.position.set(1.177,0,-.85);cab.add(hinge)
+  at(-1.177,0,.85,0,()=>door(-1,true))
+  flush(hinge)
+  door(-1,false);door(1,true);door(1,false)
+  box(.1,.41,0,3.61,.142,1.715,ink,steel)
+  box(.3,.513,0,2.67,.17,1.592,ink)
+  // The cloth headliner also masks the under-surface of the lacquered roof.
+  box(.27,1.59,0,2.234,.031,1.597,0x211d22)
+  // The roof's shallow crown rolls down over the rear window.
+  at(0,0,-.765,0,()=>face([[-.842,1.695],[-.608,1.753],[.829,1.762],[1.18,1.734],[1.378,1.68],[1.452,1.642],[-.856,1.642]],1.53,ink,steel,.058))
+  for(const s of sides){
+    at(0,0,s*.784-.047,0,()=>face([[1.18,.56],[1.18,1.65],[1.414,1.645],[1.84,1.14],[1.89,.57]],.10,canary,paint,.025))
+    rod([-.96,1.008,s*.819],[-.816,1.676,s*.8],.058,canary,paint)
+    rod([-.965,1.018,s*.779],[-.812,1.665,s*.757],.023,chrome,steel)
+    pipe([[-.94,1.653,s*.811],[-.68,1.716,s*.83],[.64,1.721,s*.844],[1.34,1.665,s*.827],[1.691,1.283,s*.807]],.021,chrome,steel,23)
+    box(0,.344,s*.911,2.46,.077,.212,ink,steel)
+    box(0,.373,s*1.024,2.46,.025,.023,chrome,steel)
+    for(const x of [-1.58,1.55]){
+      const z=s*.85
+      cyl(x,.399,z,.384,.218,0x0f1116,undefined,32,.384,[half,0,0])
+      cyl(x,.399,s*.966,.301,.015,0xc8bfa7,undefined,32,.301,[half,0,0])
+      cyl(x,.399,s*.98,.245,.03,ink,steel,32,.245,[half,0,0])
+      ring(x,.399,s*.998,.218,.015,chrome,steel)
+      ball(x,.399,s*1.004,.156,.156,.048,chrome,steel,16)
+      // Long flared fenders over each whitewall.
+      at(x,0,z-.134,0,()=>{
+        const curve=[]
+        for(let i=0;i<=18;i++)curve.push([.546*Math.cos(i*PI/18),.343+.546*Math.sin(i*PI/18)])
+        for(let i=18;i>=0;i--)curve.push([.449*Math.cos(i*PI/18),.343+.449*Math.sin(i*PI/18)])
+        face(curve,.268,ink,steel,.031)
+      })
+      ring(x,.346,s*1.014,.453,.017,chrome,steel,null,PI)
+    }
+    box(-1.581,.76,s*.603,1.113,.41,.103,canary,paint)
+    for(let i=0;i<13;i++)box(-1.686+i*.04,.924,s*.585,.018,.138,.029,ink,steel,[0,0,.156])
+    ball(-2.065,.782,s*.702,.187,.142,.146,canary,paint,16)
+    cyl(-2.214,.788,s*.704,.124,.049,chrome,steel,24,.124,[0,0,half])
+    cyl(-2.244,.788,s*.704,.105,.022,0xfff1cb,basic,24,.105,[0,0,half])
+    halo(-2.3,.785,s*.704,2.2,2.2,0xffdf99,.77)
+    ball(2.005,.75,s*.768,.109,.089,.107,ink,steel)
+    ball(2.079,.766,s*.768,.048,.068,.071,0xff351d,basic)
+    halo(2.116,.762,s*.784,1.18,1.18,0xff2d16,1.69)
+    pipe([[-.802,1.027,s*.824],[-.85,1.18,s*.963],[-.81,1.212,s*1.017]],.016,chrome,steel)
+    ball(-.796,1.228,s*1.031,.034,.088,.088,chrome,steel,12)
+  }
+  at(0,0,-.54,0,()=>face([[-2.2,.487],[-2.177,1.011],[-1.96,1.084],[-1.066,1.104],[-.99,1.064],[-.948,.49]],1.08,canary,paint,.061))
+  at(0,0,-.74,0,()=>face([[1.22,.483],[1.22,1.015],[1.815,1.10],[2.062,.882],[2.13,.482]],1.48,canary,paint,.062))
+  plane(1.618,1.356,0,1.51,.712,0xffffff,glass,[-.579,half,0])
+  for(const x of [-2.23,2.186]){
+    box(x,.391,0,.129,.089,1.872,chrome,steel)
+    for(const s of sides)box(x,.403,s*.57,.153,.256,.068,chrome,steel)
+  }
+  box(-2.271,.753,0,.051,.581,.806,ink)
+  for(let j=-12;j<=12;j++)box(-2.306,.766,j*.032,.023,.529,.015,chrome,steel)
+  // Covered spare and the pressed metal luggage rack.
+  cyl(2.184,.843,0,.369,.218,ink,steel,32,.369,[0,0,half])
+  cyl(2.309,.843,0,.307,.032,canary,paint,32,.307,[0,0,half])
+  ring(2.332,.843,0,.235,.014,chrome,steel,[0,half,0])
+  ring(2.332,.843,0,.301,.019,chrome,steel,[0,half,0])
+  ball(2.327,.843,0,.091,.112,.112,chrome,steel,16)
+  box(2.337,.465,0,.058,.147,.512,ink)
+  plane(2.371,.469,0,.473,.123,0xffffff,plate,[0,half,0])
+  for(const side of sides){
+    rod([1.784,1.112,side*.703],[1.429,1.632,side*.703],.023,chrome,steel)
+    rod([1.831,1.113,side*.71],[1.831,1.113,0],.024,chrome,steel)
+    pipe([[1.202,.976,.876*side],[1.44,.981,.865*side],[1.899,.941,.814*side],[2.06,.87,.675*side]],.015,chrome,steel,12)
+  }
+  box(-.318,1.845,0,.353,.095,.751,ink,steel)
+  box(-.318,1.977,0,.262,.252,.698,ink,steel)
+  for(const s of sides)plane(-.318+s*.133,1.978,0,.683,.236,0xffffff,roof,[0,s*half,0])
+  plane(-.318,1.977,-.352,.252,.205,0xffffff,roof,[0,PI,0])
+  // Pleated leather, walnut fascia, a metered fare and the split windshield.
+  for(const x of [.038,1.29]){
+    box(x,.781,0,.118,.543,1.519,hide,wood,[0,0,-.09])
+    for(let i=-10;i<=10;i++)ball(x,1.004,i*.072,.079,.077,.049,hide,undefined,10)
+    for(const s of sides)box(x+s*.063,.872,0,.025,.02,1.493,0xb99964,gold)
+    box(x-.272,.637,0,.532,.118,1.50,hide)
+  }
+  plane(-.88,1.349,0,1.634,.659,0xffffff,glass,[-.223,-half,0],1.7)
+  rod([-.969,1.029,0],[-.824,1.689,0],.023,ink,steel)
+  box(-.942,.92,0,.175,.257,1.64,0x965033,wood)
+  box(-.854,1.049,0,.067,.031,1.64,chrome,steel)
+  for(const z of [-.13,0,.13]){
+    cyl(-.837,.939,z,.058,.025,chrome,steel,18,.058,[0,0,half])
+    cyl(-.82,.939,z,.047,.018,0xe0b55e,basic,18,.047,[0,0,half])
+    for(let j=-5;j<=5;j++){
+      const a=j*.414
+      rod([-.804,.939+.035*Math.cos(a),z+.035*Math.sin(a)],[-.804,.939+.041*Math.cos(a),z+.041*Math.sin(a)],.002,ink,undefined,4)
+    }
+    rod([-.802,.939,z],[-.802,.966,z-.009+z*.131],.003,ink)
+    ball(-.799,.939,z,.005,.006,.006,ink)
+  }
+  const meter=sign('FARE   1.35','#180e07','#ffaa44')
+  box(-.792,1.126,-.181,.139,.119,.295,ink,steel)
+  plane(-.72,1.127,-.181,.266,.092,0xffffff,meter,[0,half,0])
+  box(-.736,1.568,0,.063,.101,.304,ink,steel)
+  box(-.705,1.572,0,.013,.083,.273,0x465966,steel)
+  rod([-.795,1.664,0],[-.733,1.573,0],.014,chrome,steel)
+  ring(-.634,1.03,.397,.204,.016,ink,wood,[0,half,-.34])
+  rod([-.828,.82,.397],[-.638,1.033,.397],.034,chrome,steel)
+  // Driver in silhouette, with the light just picking out his cap and cuffs.
+  ball(-.178,.993,.425,.177,.31,.248,0x222638)
+  cyl(-.168,1.193,.425,.087,.178,0x915c42)
+  ball(-.191,1.342,.425,.135,.181,.119,0xb37b50,undefined,16)
+  ball(-.147,1.398,.425,.129,.134,.131,0x28191b,undefined,16)
+  cyl(-.174,1.457,.425,.147,.036,0x614438,wood,16)
+  ball(-.192,1.47,.425,.171,.093,.156,0x292934,undefined,16)
+  ball(-.293,1.446,.425,.149,.019,.128,ink,steel,16)
+  for(const s of sides){
+    ball(-.176,1.331,.425+s*.114,.031,.051,.021,0x985435)
+    const hand=[-.643,1.123,.417+s*.167]
+    pipe([[-.196,1.078,.425+s*.164],[-.349,.902,.425+s*.23],hand],.059,0x292a36)
+    ball(...hand,.057,.057,.046,0xb77853)
+  }
+  flush(cab)
+  const partner=createActor(9)
+  partner.root.position.set(.84,-.26,.378)
+  partner.root.rotation.y=-2.86
+  cab.add(partner.root)
+  const wiper=new T.Group()
+  wiper.position.set(-.963,1.043,-.296)
+  rod([0,0,0],[0,.315,0],.009,chrome,steel)
+  box(0,.338,0,.017,.278,.018,0x15161d)
+  flush(wiper);cab.add(wiper)
+  return (t,inside,reduced)=>{
+    partner.root.visible=inside
+    if(inside){
+      partner.animate(t,0,false,false)
+      partner.root.rotation.y=-2.94+.49*Math.min(1,t*.69)
+      wiper.rotation.set(.29+.94*Math.cos(t*4.72),0,-.224,'ZXY')
+    }
+    hinge.rotation.y=inside||reduced?0:-.93*Math.max(0,Math.min(1,(4.367-t)*3.14))
+  }
+}

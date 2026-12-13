@@ -397,7 +397,7 @@ function props(k,root,scene){
   const shadow=model(()=>k.shade(0,0,1,1,.015))
   const note=model(()=>k.plane(0,0,0,2.45,1.61,0xffffff,k.message,null,1,1,8,6))
   const palms=model(()=>k.plane(0,0,0,4.418,2.24,0xffffff,k.palms))
-  return suitePositions.map(([x,z,s])=>{
+  return suitePositions.map(([x,z,s],index)=>{
     const group=new T.Group()
     group.position.set(x,0,z);group.rotation.y=s===1?0:PI
     scene.add(group)
@@ -411,23 +411,41 @@ function props(k,root,scene){
     seatShadow.scale.set(2.31,1,1.992)
     const figure=place(woman,0,0,-3.23),message=place(note,4.584,2.186,-3.947)
     const prints=place(palms,0,1.964,-3.848)
+    for(const obj of [message,prints])obj.children[0].material=obj.children[0].material.clone()
+    const drapes=[]
+    for(const side of sides){
+      const g=new T.PlaneGeometry(2.4,3.19,42,3),p=g.attributes.position
+      for(let j=0;j<p.count;j++)p.setZ(j,.078*cos(p.getX(j)*19.1))
+      g.computeVertexNormals()
+      const fold=new T.Mesh(g,new T.MeshPhongMaterial({color:drape[index],side:T.DoubleSide}))
+      fold.position.set(side*2,1.98,-3.42)
+      group.add(fold);drapes.push(fold)
+    }
     const minute=place(hands,-4.342,2.172,-3.686),hour=place(hands,-4.342,2.172,-3.639)
     hour.scale.y=.676
     seat.rotation.order='YXZ'
-    return (t,code)=>{
+    return (t,code,fixed,amount)=>{
       const floating=code===1,upside=code===4,reverse=code===3
-      bagShadow.scale.set(floating?1.541:2.017,1,floating?.767:1.138)
-      seatShadow.visible=!upside
-      bag.position.y=floating?1.338+.178*sin(2.22*t):0
-      bag.rotation.set(floating?.117*sin(t):0,floating?.417*sin(.96*t):-.123,floating?.21*cos(1.357*t):0)
-      seat.position.y=upside?3.618+.102*cos(1.81*t):0
-      seat.rotation.set(0,.369,upside?PI:0)
-      figure.visible=code===2
+      const repair=amount*amount*(3-2*amount),lift=floating?1-repair:0,turn=upside?1-repair:0
+      bagShadow.scale.set(2.017-.476*lift,1,1.138-.371*lift)
+      seatShadow.visible=turn<.5
+      bag.position.y=lift*(1.338+.178*sin(2.22*t))
+      bag.rotation.set(lift*.117*sin(t),lift*(.417*sin(.96*t)+.123)-.123,lift*.21*cos(1.357*t))
+      seat.position.y=turn*(3.618+.102*cos(1.81*t))
+      seat.rotation.set(0,.369,turn*PI)
+      const closed=fixed===2?1:code===2?repair:0
+      drapes.forEach((d,j)=>{
+        d.visible=closed>.001;d.scale.x=Math.max(.01,closed)
+        d.position.x=(j?1:-1)*(2.36-1.19*closed)
+      })
+      figure.visible=code===2&&repair<.93
       figure.rotation.z=.019*sin(t*1.2)
-      minute.rotation.z=reverse?3.811*t:-1.958-t*.00175
-      hour.rotation.z=reverse?1.684+t*.3176:1.684-t*.000146
+      const settle=(a,b)=>a+Math.atan2(sin(b-a),cos(b-a))*repair
+      minute.rotation.z=reverse?settle(3.811*t,-1.958-t*.00175):-1.958-t*.00175
+      hour.rotation.z=reverse?settle(1.684+t*.3176,1.684-t*.000146):1.684-t*.000146
       message.visible=code===5
       prints.visible=code===6
+      message.children[0].material.opacity=prints.children[0].material.opacity=1-repair
     }
   })
 }
@@ -489,7 +507,7 @@ export function* prepareSuites(scene){
   scene.background=new T.Color(0x25384c)
   const night=new T.Color(0x081522),day=new T.Color(0x382c30),warm=new T.Color(0xffead6),cold=new T.Color(0x87b7e5)
   const sun=new T.Color(0xffdbaf)
-  function update(t,dark=0,flicker=0,performance=false,dawn=0,signs=[],bolt){
+  function update(t,dark=0,flicker=0,performance=false,dawn=0,signs=[],bolt,state){
     const live=(1-.938*dark)*(1-.945*flicker)
     const beat=t%16.7
     const strike=bolt??(beat>12.42&&beat<13.12?13.12-beat:0)
@@ -508,7 +526,11 @@ export function* prepareSuites(scene){
     k.rain.map.offset.set(-t*.157%1,t*1.003%1)
     k.rain.opacity=Math.max(0,.679-.354*dark-.48*dawn)
     k.drops.opacity=.794-.39*dawn
-    for(let i=0;i<6;i++)effects[i](t,signs?.[i]||0)
+    for(let i=0;i<6;i++){
+      let amount=0
+      if(state)for(const p of state.panels)if(p?.n===i)amount=Math.max(amount,p.repair||0)
+      effects[i](t,signs?.[i]||0,state?.observed[i],amount)
+    }
   }
   update(0)
   return {update}
