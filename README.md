@@ -45,7 +45,7 @@ The interiors, actors and instruments are rendered in real time from the meshes 
 
 [Take the cab to Hotel Meridian](https://santiiturriaga.github.io/tandem-arcade/#game=hotel). It’s 1938 in Manhattan. Your partner and you are private investigators. The hotel keeps getting calls from a room that doesn’t exist.
 
-[Start the playable walkthrough](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/). Use Space for the next stop, P for the previous stop, WASD to walk and a mouse drag or arrows to look. G toggles the FPS counter. Choose **? → Save offline copy** for a single silent HTML file. Rebuild it separately with `npm run build:walk`.
+[Start the playable walkthrough](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/). Use Space for the next stop, P for the previous stop, WASD to walk and a mouse drag or arrows to look. G toggles the FPS counter. [Board the elevator](https://santiiturriaga.github.io/tandem-arcade/temp/hotel/#lift) to see the city and the storm. Press T to jump to the storm or R to replay. The preview stays at the window after the blackout and never starts a puzzle. Choose **? → Save offline copy** for a single silent HTML file. Rebuild it separately with `npm run build:walk`.
 
 [Explore the hotel without scares](https://santiiturriaga.github.io/tandem-arcade/tour.html). Pick one of nine photographs to walk through the public rooms, look around the lift or replay the arrival. The tour is silent and runs separately from your saved game. Use F for the flashlight and Esc to return to the photos.
 

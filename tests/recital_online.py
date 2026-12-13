@@ -200,14 +200,24 @@ async def visit(pages):
     await guest.keyboard.press('Space')
     await wait(pages, "s.view==='walk' && !s.storm && s.stage===10 && s.p[1].hintTime>0 && s.p[1].z<20")
     await travel(pages, host=13)
+    times = await host.evaluate("async () => (await import('./recital/carRide.js')).rideTimes")
     await host.keyboard.press('Space')
-    await wait(pages, "s.view==='lift' && s.clock>.6 && !s.storm")
+    await wait(pages, f"s.view==='lift' && s.clock>={times['open']} && s.clock<{times['enter']} && !s.storm")
     await capture(pages, 'lift')
-    await wait(pages, "s.view==='lift' && s.storm && s.power && s.clock>9", timeout=30000)
+    boarding = (times['enter'] + times['enterEnd']) / 2
+    await wait(pages, f"s.view==='lift' && s.clock>={boarding} && s.clock<{times['enterEnd']} && s.power")
+    await capture(pages, 'boarding')
+    await wait(pages, f"s.view==='lift' && s.clock>={times['start']} && s.clock<{times['storm']} && !s.storm && s.power",
+               timeout=30000)
+    await wait(pages, f"s.view==='lift' && s.storm && s.power && s.clock>={times['storm']} && s.clock<{times['outage']}",
+               timeout=30000)
     await wait(pages, "s.soundEvents.some(e=>e.kind==='thunder')")
     await audio(pages)
     await capture(pages, 'storm')
-    await wait(pages, "s.view==='lift' && !s.power && s.lift.phase==='tool' && s.lift.age>2", timeout=40000)
+    await wait(pages, f"s.view==='lift' && !s.power && s.dark && s.lift.phase==='ride' && "
+               f"s.clock>={times['outage']} && s.clock<{times['tool']}", timeout=40000)
+    await wait(pages, f"s.view==='lift' && !s.power && s.lift.phase==='tool' && s.clock>={times['tool']} && s.lift.age>2",
+               timeout=40000)
     await capture(pages, 'tool')
     await guest.keyboard.press('Space')
     await wait(pages, "s.lift.phase==='bolts' && s.lift.age>1 && !s.lift.progress && !s.lift.bolts")

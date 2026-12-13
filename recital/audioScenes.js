@@ -1,6 +1,7 @@
 import {clamp} from '../lib/kit.js'
 
 import {level} from './hotel.js'
+import {rideTimes} from './carRide.js'
 import {createScore} from './audioScore.js'
 
 const rooms=['lobby','suites','boiler','roof','suites','suites','suites','suites','suites','archive','crypt','pool','kitchen']
@@ -202,41 +203,80 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
     for(const [f,a] of [[212,.046],[511,.034],[873,.022],[1520,.016]])
       tone(bus,t,f,f*.996,.98,a*vol,s,.002)
   }
-  function ride(t,hit){
-    if(hit(.5)){
-      knock(local,t,-.17,.56)
-      breath(local,t,91,261,2.18,.14,.38,.41,1,1.14)
+  function doors(t,duration,opening){
+    knock(local,t,.08,.37)
+    for(const dir of [-1,1]){
+      const rail=pan(local,0)
+      rail.pan.setValueAtTime(opening?dir*.04:dir*.72,t)
+      rail.pan.linearRampToValueAtTime(opening?dir*.72:dir*.04,t+duration)
+      breath(rail,t,370,169,duration,.127,0,.17,.88,duration-.17)
+      breath(rail,t,1840,551,duration,.051,0,.25,1.4,duration-.25)
+      tone(rail,t,174+dir*3,125,duration,.014,0,.14,bass,duration-.22)
     }
-    for(const [i,at] of [4.76,9.18,13.59,17.86].entries())if(hit(at)){
+  }
+  function ride(t,hit,solo){
+    const r=rideTimes
+    if(hit(r.open))doors(t,r.openEnd-r.open,true)
+    if(hit(r.openEnd)){
+      knock(local,t,-.61,.33)
+      knock(local,t+.038,.61,.28)
+    }
+    // Heel, then sole. The last two contacts resonate on the hollow cab floor.
+    for(let i=0;i<6;i++){
+      const at=r.enter+(r.enterEnd-r.enter)*(i+.58)/6
+      for(const dir of solo?[0]:[-1,1])if(hit(at+(dir===1?.17:0))){
+        const s=dir*.32+(i%2?.09:-.09),k=dir===1?.68:1
+        tone(local,t,132+dir*8,72,.214,.034*k,s)
+        breath(local,t,1070,284,.18,.114*k,s,.007)
+        breath(local,t+.054,1530,613,.21,.069*k,s,.017)
+        if(i>=4)tone(local,t+.016,244,218,.43,.013*k,s,.006,bass)
+      }
+    }
+    if(hit(r.close))doors(t,r.shut-r.close,false)
+    if(hit(r.shut)){
+      slam(local,t,.32,0)
+      metal(local,t+.066,.11,.22)
+    }
+    if(hit(r.start)){
+      knock(local,t,-.37,.51)
+      tone(local,t+.06,82,261,2.42,.023,.25,.49,bass,1.97)
+      breath(local,t+.09,131,676,2.63,.104,-.29,.72,1,1.82)
+    }
+    // Guide rollers passing joints in the shaft.
+    for(const [i,delay] of [2.74,5.67,8.58,11.49,14.4].entries())if(hit(r.start+delay)){
       const s=i%2?-.56:.56
-      knock(local,t,s,.34)
+      knock(local,t,s,.29)
       breath(local,t+.022,433,92,.47,.122,s,.038,.84,.19)
     }
-    if(hit(9.5)){
-      breath(local,t,139,51,5.83,.29,-.36,2.58,.88,4.71)
-      breath(local,t+1.72,329,118,3.98,.18,.4,1.66,.75,3.09)
+    if(hit(r.storm)){
+      const len=r.bolt-r.storm
+      breath(local,t,172,452,len,.148,-.46,len*.63,.72,len-.39)
+      breath(local,t,641,1670,len,.071,.48,len*.81,1,len-.32)
     }
-    if(hit(16.97)){
-      breath(local,t,930,177,.91,.18,.37,.032,.8,.27)
-      breath(local,t+.12,150,65,1.72,.32,-.17,.14,1,.76)
+    if(hit(r.distant)){
+      breath(local,t,229,67,4.52,.29,.46,.37,.79,1.63)
+      breath(local,t+.42,134,52,3.73,.24,-.34,.51,.72,1.49)
+      tone(local,t+.19,67,43,3.41,.032,.07,.46,bass,1.32)
     }
-    if(hit(18)){
-      arc(local,t,-.47,.82)
-      slam(local,t,.74,0)
-      metal(local,t+.061,.41,.89)
-      tone(local,t,78,58,.98,.106,0,.005)
-      metal(local,t+.29,-.51,.39)
+    if(hit(r.bolt)){
+      arc(local,t,-.39,.48)
+      breath(local,t,5130,821,.15,.139,.34,.003)
     }
-    if(hit(18.9)){
-      knock(local,t,.36,.51)
-      breath(local,t+.04,2500,130,.19,.156,.36)
+    if(hit(r.outage)){
+      // A close crack and two softer returns. Drop the drive pitch under
+      // the crack and leave the remaining low rumble outside the car.
+      breath(local,t,2360,154,.47,.252,.13,.007,.74,.056)
+      breath(local,t+.029,467,82,.91,.33,-.19,.016,.73,.17)
+      for(const [delay,s] of [[.16,-.57],[.39,.49]])
+        breath(local,t+delay,191,49,1.78,.213,s,.068,.82,.42)
+      tone(local,t,277,37,.46,.042,-.22,.009,resin,.15)
+      tone(local,t,139,28,.62,.061,.14,.013,bass,.19)
+      metal(local,t+.081,.37,.32)
+      slam(local,t+.23,.26,-.08)
     }
-    if(hit(15.6))breath(local,t,184,47,3.08,.31,-.24,.088,1.07,1.55)
-    if(hit(17.8)){
-      // The generator hum loses pitch as the car coasts to a halt.
-      tone(local,t,315,35,1.94,.062,-.23,.09,resin,.46)
-      tone(local,t+.02,156,24,2.32,.096,.27,.067,bass,.39)
-      breath(local,t+.14,1330,116,1.34,.12,-.13,.07,.83,.63)
+    if(hit(r.emergency)){
+      knock(local,t,.36,.37)
+      breath(local,t+.04,2500,130,.19,.108,.36)
     }
   }
   function possession(t,hit,scene){
@@ -359,7 +399,7 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
     const now=visitor?.clock??s.clock
     const hit=at=>clock<at&&now>=at&&now-at<.29
     if(intro)arrival(t,hit,s.solo)
-    if(lift)ride(t,hit)
+    if(lift)ride(t,hit,s.solo)
     if(visitor)possession(t,hit,visitor)
     clock=now
     const sway=.55*Math.sin(.73*t)+.45*Math.sin(1.87*t)
@@ -373,11 +413,12 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
       hiss=now<27?.068+speed*.042:.015
       target(local.gain,clamp((30.05-now)/1.25,0,1),.091)
     }else if(lift){
-      const moving=clamp((now-.5)/1.27,0,1)
-      pitch=45+moving*24+.81*sway
-      level=now<18?.019+.046*moving:now<19?0:.008
-      color=now<18?183:91
-      hiss=now<18?.122:now<20?.012:.034
+      const r=rideTimes,moving=clamp((now-r.start)/2.07,0,1)
+      const build=clamp((now-r.storm)/(r.bolt-r.storm),0,1)
+      pitch=now<r.outage?45+moving*24+.81*sway:41
+      level=now<r.outage?.012+.048*moving:now<r.emergency?0:.007
+      color=now<r.outage?156+moving*51+build*176:91
+      hiss=now<r.outage?.049+.052*moving+.071*build:now<r.emergency?.008:.034
     }else if(visitor){
       const {phase,light,flash,progress}=visitor
       const weight=phase==='arrival'?clamp((now-1.15)/1.7,0,1):phase==='release'?clamp(1-now,0,1):1
@@ -417,8 +458,9 @@ export function createScenes({ctx,world,direct,menace,play,noise,gain,pan,filter
     target(bed.gain,quiet?.11:s.view==='dialogue'?.46:s.view==='result'?0:1,quiet?.032:.16)
     target(lens.gain,!quiet&&s.p[me]?.focus&&(visitor||s.view==='walk')?(me%2?.013:.004):0)
     target(engine.pan,position,.07)
-    target(motor.gain,level,lift&&now>=18?.015:.091)
-    target(air.gain,hiss,.19)
+    const cut=lift&&now>=rideTimes.outage&&now<rideTimes.emergency
+    target(motor.gain,level,cut?.015:.091)
+    target(air.gain,hiss,cut?.027:.19)
     target(draft.frequency,color,.22)
     for(const [rotor,ratio] of rotors)target(rotor.frequency,pitch*ratio,.082)
     if(!quiet&&t>=next&&!intro&&!lift&&!visitor&&s.view!=='result')atmosphere(t,zone,power,!s.dark)

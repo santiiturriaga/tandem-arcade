@@ -35,7 +35,7 @@ const send=m=>{
 let venue=-1,caseIndex=-1,deal=null
 const partyKey=()=>new URLSearchParams(location.hash.slice(1)).get('party')
 const partyPanel=()=>room?.party
-const rules=9
+const rules=10
 const group=()=>room instanceof GroupRoom
 const seat=()=>group()?room.me:Number(guest())
 const partySize=()=>group()?room.size:room?.connected?2:1

@@ -35,9 +35,11 @@ with sync_playwright() as pw:
         page.locator('#enter').click()
         page.wait_for_function("!document.getElementById('live').hidden || document.getElementById('notice').textContent.includes('WebGL')")
         assert page.locator('#live').is_visible(), (slug,errors)
-        if capture:
+        if capture and (slug=='lift' or '--lift-only' not in sys.argv):
             if slug=='avenue':
                 page.evaluate("tourState().clock=6.2")
+            if slug=='lift':
+                page.evaluate("tourState().clock=14.25")
             page.wait_for_timeout(210)
             css=page.add_style_tag(content='#live>*:not(canvas){visibility:hidden!important}')
             photo=Image.open(BytesIO(page.screenshot()))

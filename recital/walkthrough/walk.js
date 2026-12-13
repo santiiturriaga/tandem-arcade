@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {previewLift} from '../rideMotion.js'
+import {rideTimes} from '../carRide.js'
 import {createScene} from '../../scenes/recital.js'
 import {frameBudget} from '../../lib/frameBudget.js'
 import {stops,arrive,stroll,doorAt,openDoor} from './stops.js'
@@ -53,7 +55,8 @@ function switchTo(n){
   el('area').textContent=stop.area
   el('tip').textContent=touch&&index===0?'Drag to look around. Use the arrows to walk.':stop.tip
   el('pad').hidden=el('lights').hidden=el('torch').hidden=!walk
-  el('reset').textContent=stop.view==='intro'?'Replay':'Reset'
+  el('storm').hidden=stop.view!=='lift'
+  el('reset').textContent=walk?'Reset':'Replay'
   el('door').hidden=true
   light()
   focus()
@@ -85,8 +88,11 @@ function loop(now){
       return
     }
   }else{
-    // Only the daylight part of the ride. The normal lift simulation is never run.
-    if(state.view==='lift')state.clock=reduced?2:Math.min(6.4,state.clock+dt)
+    if(state.view==='lift'){
+      const wasDark=state.dark
+      previewLift(state,dt)
+      if(!wasDark&&state.dark)el('tip').textContent='End of the ride. Replay it or move on to the next scene.'
+    }
     turn(dt*1.55*(held('KeyE')+held('ArrowRight')-held('KeyQ')-held('ArrowLeft')),dt*(held('ArrowUp')-held('ArrowDown')))
     stroll(state,held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW'),dt)
     const door=!!doorAt(state)
@@ -124,6 +130,14 @@ function change(n){
 el('next').onclick=()=>change(index+1)
 el('previous').onclick=()=>change(index-1)
 el('reset').onclick=()=>change(index)
+el('storm').onclick=()=>{
+  state.clock=rideTimes.distant-.8
+  previewLift(state,0)
+  state.p[0].yaw=state.p[0].pitch=0
+  el('tip').textContent=stops[index].tip
+  clearInput()
+  focus()
+}
 el('lights').onclick=()=>{state.power=1-state.power;state.dark=!state.power;light();focus()}
 el('torch').onclick=()=>{state.p[0].lamp=!state.p[0].lamp;light();focus()}
 el('door').onclick=()=>{openDoor(state);focus()}
@@ -148,7 +162,7 @@ window.onkeydown=e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||!state||dialog.open)return
   const code=e.code
   if(code==='Enter'&&e.target.tagName==='BUTTON')return
-  const command={Space:'next',KeyN:'next',KeyP:'previous',KeyR:'reset',KeyF:'torch',KeyL:'lights',KeyG:'stats',Slash:'info',Enter:'door'}[code]
+  const command={Space:'next',KeyN:'next',KeyP:'previous',KeyR:'reset',KeyT:'storm',KeyF:'torch',KeyL:'lights',KeyG:'stats',Slash:'info',Enter:'door'}[code]
   if(command){
     e.preventDefault()
     if(!e.repeat&&!el(command).hidden)el(command).click()

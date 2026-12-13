@@ -141,13 +141,52 @@ function walker(k,m,coat,umbrella){
   k.shade(0,0,1.397,.779,.009)
 }
 
-export function boulevard(k,house){
+function taxiDetails(k){
   const letters=k.unlit(surface(192,80,(c,w,h)=>{
     c.fillStyle='#ffce54';c.fillRect(0,0,w,h)
     c.fillStyle='#171a22';c.font='bold 72px Georgia';c.textAlign='center';c.fillText('TAXI',96,66,181)
   }),{fog:false})
   const glare=k.unlit(surface(96,96,c=>radial(c,48,48,48,[[0,'#ffedccc8'],[.21,'#ffdd9d74'],[1,'#ffbb6500']])),
     {fog:false,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+  return {letters,glare}
+}
+
+// The cross street passes under the lift. A cab pulls away from the kerb
+// as the car starts climbing. Both views of the hotel share the same models.
+export function liftTraffic(k,blocks){
+  const {letters,glare}=taxiDetails(k)
+  const body=k.unlit(null,{fog:false,side:T.DoubleSide})
+  const street=new T.Group(),cab=new T.Group()
+  function collect(parent){
+    const start=blocks.children.length
+    k.finish()
+    parent.add(...blocks.children.slice(start))
+  }
+  for(const [x,z,coat,yaw,rain] of [
+    [-12.86,-6.55,0x342238,.21,false],[-12.96,-8.72,0x66273d,.65,true],
+    [-14.34,1.16,0x2a3148,-.91,false],[-14.02,1.79,0x743a29,1.04,false],
+    [-10.61,1.22,0x732831,1.46,true],[-6.27,-6.88,0x4c5c43,-1.4,false]
+  ])k.at(x,.001,z,yaw,()=>walker(k,body,coat,rain))
+  k.at(-6.82,-.231,-4.89,PI,()=>motor(k,body,1,0x452328,letters,glare))
+  collect(street)
+  motor(k,body,0,0xd99422,letters,glare)
+  collect(cab)
+  cab.scale.setScalar(.937)
+  street.add(cab)
+  blocks.add(street)
+  return (t,storm,sinceOutage)=>{
+    const sec=Math.max(0,t-9.52)
+    const journey=sec<2?.9*sec*sec:3.6*(sec-1)
+    cab.position.set(-14.12+journey,-.23,-.92-Math.min(.67,.097*journey))
+    cab.visible=journey<15
+    const light=1-.67*storm
+    body.color.setScalar(light)
+    glare.visible=letters.visible=sinceOutage<.14
+  }
+}
+
+export function boulevard(k,house){
+  const {letters,glare}=taxiDetails(k)
   const bodies=k.unlit(null,{fog:false,side:T.DoubleSide})
   const coats=k.unlit(null,{fog:false,side:T.DoubleSide})
   const light={value:1}
