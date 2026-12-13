@@ -179,6 +179,8 @@ $('free').onclick=()=>start(false);
 function mode(v){
   view=v;
   $('game').className=v;
+  $('game').classList.toggle('perfect',!!run&&run.answers.length===7&&total()===700);
+  visible('controls',v!=='returning');
   visible('home',v==='home');
   const active=v==='play'||v==='result';
   for(const id of ['stage','hud','gauge','zone'])visible(id,active);
@@ -198,6 +200,9 @@ function stamp(){
   $('free').innerHTML=icon('infinite')+(store.practice&&!store.practice.completed?'Resume':'Free play');
 }
 function home(){
+  if(store.waitingPractice&&store.practice?.completed){
+    store.practice=store.waitingPractice;delete store.waitingPractice;save();
+  }
   pauseAt=0;run=null;mode('home');stamp();resetScene(0);trekRoom.changed();
 }
 function start(daily,fresh=false,topic=''){
@@ -205,6 +210,7 @@ function start(daily,fresh=false,topic=''){
   syncSave();
   const day=dayNumber(),slot=runSlot(daily,topic);
   run=store[slot];
+  if(slot==='practice'&&fresh&&run&&!run.completed&&!store.waitingPractice)store.waitingPractice=run;
   if(fresh||!run||(daily&&run.day!==day)||(!daily&&run.completed)||run.deck.some(id=>!questions[id])){
     store[slot]=run={day,daily,topic,deck:daily?dailyDeck(day):practiceDeck(topic),answers:[],phase:'play',remaining:25000};
   }
@@ -253,10 +259,11 @@ $('answer').oninput=()=>hint();
 $('form').onsubmit=e=>{
   e.preventDefault();
   if(view!=='play'||pauseAt)return;
-  if(performance.now()>=endAt){if(!trekRoom.guest)settle(null,'Time’s up');return}
+  const submittedAt=performance.now();
+  if(submittedAt>=endAt){if(!trekRoom.guest)settle(null,'Time’s up');return}
   const input=$('answer'),raw=input.value.trim();
   const {found,suggestion}=judge(current(),raw);
-  if(found){if(trekRoom.guest)trekRoom.answer(found);else settle(found);return}
+  if(found){if(trekRoom.guest)trekRoom.answer(found);else settle(found,undefined,submittedAt);return}
   sfx('no');
   if(suggestion){
     input.value=suggestion.name;
@@ -265,16 +272,19 @@ $('form').onsubmit=e=>{
   input.focus();input.select();
 };
 $('skip').onclick=()=>{if(view==='play'&&!pauseAt)settle(null,'Skipped')};
-function settle(item,reason,seat=0){
+function settle(item,reason,submittedAt=performance.now(),seat=0){
   if(trekRoom.guest)return;
   const earned=item?points[item.tier]:0;
-  run.answers.push({name:item?.name||reason,earned,tier:item?.tier??-1});
+  const left=endAt-submittedAt;
+  const closeCall=!!item&&left>0&&left<=5000;
+  run.answers.push({name:item?.name||reason,earned,tier:item?.tier??-1,closeCall});
   if(item&&trekRoom.host)run.answers.at(-1).seat=seat;
   run.phase='result';delete run.remaining;delete run.draft;
   $('answer').blur();lastAction=performance.now();
   if(run.answers.length===7)record();
   save();reveal();animateReward(earned);
-  if(item)sfx('drop',item.tier);else sfx('miss');
+  if(item){sfx('drop',item.tier);if(closeCall)sfx('phew')}
+  else sfx('miss');
 }
 function reveal(){
   mode('result');
@@ -311,16 +321,16 @@ function record(){
 function summary(){
   mode('summary');const score=total();
   const caption=run.daily?'Daily trek #'+trekNo(run.day):run.topic?topicNames[run.topic]:'Free play';
-  $('summary').innerHTML='<div class="kicker">'+caption+' · Complete</div><div class="prize"><canvas width="54" height="54"></canvas>'+score+' / 700</div>'+
+  $('summary').innerHTML='<div class="kicker">'+(score===700?'Treasure found!':caption+' · Complete')+'</div><div class="prize"><canvas width="54" height="54"></canvas>'+score+' / 700</div>'+
     '<p class="recap">'+zoneName(score)+' · '+score+' m down</p>'+
     run.answers.map((a,i)=>'<button class="resultLine" data-answer="'+i+'"><small>'+(i+1)+'</small><em>'+esc(a.name)+'</em><b style="color:'+(colors[a.tier]||'#ffa99c')+'">+'+a.earned+'</b>'+icon('small')+'</button>').join('')+
-    '<div class="row resultBtns">'+menuButton('copy','Copy score')+menuButton('again',icon('infinite')+(run.topic?' Play again':' Free play'),true)+'</div>';
+    '<div class="row resultBtns">'+menuButton('copy','Copy score')+menuButton('again','Play again',true)+'</div>';
   paintBanana($('summary').querySelector('canvas'));
   $('summary').scrollTop=0;
   $('summary').querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>breakdown(+b.dataset.answer));
   if(trekRoom.guest){$('again').disabled=true;$('again').textContent='Host picks next'}
   trekRoom.changed();
-  $('again').onclick=()=>start(false,!run.daily,run.topic);
+  $('again').onclick=()=>{if(!trekRoom.guest&&!trekRoom.blocked){beginReturn();if(view==='returning')trekRoom.changed()}};
   $('copy').onclick=async()=>{
     const line=run.answers.map(a=>['🟩','🟢','🟦','🟪','🟧','🍌'][a.tier]||'⬛').join('');
     const text='Chimpillion · '+caption+'\n'+line+'\n'+score+'/700 bananas · '+score+' m · '+zoneName(score);
@@ -335,6 +345,7 @@ function breakdown(i){
       list.map(a=>a.name).sort((a,b)=>a.localeCompare(b)).map(s=>s===r.name?'<strong>'+esc(s)+'</strong>':esc(s)).join(', ')+'</p></details>').join(''));
 }
 document.addEventListener('keydown',e=>{
+  if(view==='returning')return;
   if(e.repeat&&e.key==='Enter'){e.preventDefault();return}
   if(e.repeat||e.isComposing||$('modal').open)return;
   if(e.key==='Escape'){e.preventDefault();menu();return}

@@ -21,7 +21,7 @@
   function R(a,b){return a+(b-a)*rnd()}
   function pick(a){return a[floor(rnd()*a.length)]}
   const PI2=PI*2;
-  let W,H,S,WW,MOB,B,T,data,water,lights;
+  let W,H,S,WW,MOB,B,T,data,water,lights,skyPlate,clouds,foliage,blossoms,trail;
   function plane(h) {
     T=ceil(h)+2;
     B=new ImageData(W,T);
@@ -203,10 +203,16 @@
         data[y*W+x]=mix(c,sky[5],round(light*42)/42);
       }
     }
+    skyPlate=bake(); clouds=[];
     const cp=pal('fffbd2 fff1c3 c3f1dc');
     for(const [x,y,r] of [[.23,.174,.142],[.7,.15,.078],[.81,.253,.125],[.29,.296,.082],[.115,.353,.13],[.55,.36,.079],[.91,.38,.15],[.44,.41,.13]]){
-      cloud(x*W,y*H,min(W*r,H*.33),cp);
+      const w=W,rad=min(W*r,H*.33),pad=ceil(rad*1.72+4),up=ceil(H*.12+4);
+      W=pad*2;plane(up*2);
+      cloud(pad,up,rad,cp);
+      clouds.push({img:bake(),x:w*x,y:y*H-up,pad,speed:(.53+1.16*y)*S});
+      W=w;
     }
+    plane(H+ceil(H*.5));
     const pe=pal('7bced0 83d7d0 90ddd0 9fe4cc 83d7c4 97e4c0 aee9bc cdf4bf');
     const pf=pal('4cb2b7 5bbfba 6cc8bb 7ad4bf 54bba6 63c9a2 8edba4 b5f09d');
     const pg=pal('288c9d 309ba5 42ada9 59c2ae 1b8d84 28aa7d 58c574 94df65');
@@ -221,7 +227,7 @@
     function mist(a,b,c,alpha){
       for(let y=floor(a*H);y<b*H;y++){
         let k=smooth((y/H-a)/(b-a));
-        for(let i=y*W;i<(y+1)*W;i++)data[i]=mix(data[i],c,k*alpha);
+        for(let i=y*W;i<(y+1)*W;i++)if(data[i])data[i]=mix(data[i],c,k*alpha);
       }
     }
     mist(.39,.82,color('ddffcb'),.82);
@@ -341,6 +347,7 @@
     spray(x,y,r*1.05,p,k,d,7);
     for(let i=0;i<3;i++){
       const dx=d*r*(i*.34-.13),dy=r*R(-.6,-.12);
+      if(i===1)blossoms.push({x:x+dx,y:y+dy,d});
       line(x,y,x+dx,y+dy,p[k]);
       flower(x+dx,y+dy,r*(i===1?.36:.235),kind);
     }
@@ -397,11 +404,12 @@
     dot(u+.51*r,v-.63*r,p[5]);dot(u-.29*r,v-.48*r,p[5]);dot(u,v-.41*r,p[5]);
     lights.push([u,v,r,depth>.62]);
   }
-  const nearSpeed=2.66;
+  const nearSpeed=3.35;
   function middle(speed) {
     seed=90813;
     plane(H+speed*704);
-    const ground=H*.928;
+    const ground=H*.979;
+    const gapAt=x=>H*.078*smooth(1-abs(x/W-.5)*4.3);
     const fog=pal('145645 155458 267779 175978 12375c 1c5383 283869 292755 422d6b 352558 272550');
     for(let y=round(ground);y<T;y++) {
       let z=(y-ground)/speed;
@@ -503,21 +511,23 @@
         crown(z,y,r,p,5);
       }
     }
+    for(let x=0;x<W;x++)
+      for(let j=round(ground);j<round(ground+gapAt(x));j++)data[j*W+x]=0;
     for(let x=-10;x<=W+10;x+=R(8,18)*S) {
       const p=leafPalette(ground,speed,pick([0,1]));
-      const v=ground+sin(x*.081)*4-pow(abs(x/W-.5)*2,2)*H*.13;
+      const v=ground+gapAt(x)+sin(x*.081)*4-pow(abs(x/W-.5)*2,2)*H*.18;
       let r=R(12,25)*S;
       box(x-r*.49,v,r*1.3,ground-v+12,p[2]);
       crown(x,v,r,p,6);
     }
     if(MOB){
       for(let x=-6;x<W+10;x+=R(6,14)*S){
-        let v=H*.96+sin(x*.067)*3;
+        let v=H*.96+gapAt(x)+sin(x*.067)*3;
         crown(x,v,R(13,22)*S,jade,5);
       }
     }
     for(let x=-6;x<W+10;x+=R(6,17)*S){
-      let v=H*.991+sin(x*.067)*6;
+      let v=H*.991+gapAt(x)+sin(x*.067)*6;
       crown(x,v,R(11,22)*S,jade,4);
     }
     return bake();
@@ -674,9 +684,32 @@
       spray(x+d*r*.59,b+6,36*fs,leaf,4,d);
     }
   }
+  // Cache leaf fans separately. Anchoring each fan at its own stem keeps the
+  // breeze local to the tips and leaves the bark and waterfall undisturbed.
+  function fan(x,y,r,draw){
+    const left=max(0,floor(x-r)),top=max(0,floor(y-r));
+    const width=min(W,ceil(x+r))-left,height=min(T,ceil(y+r))-top;
+    if(width<1||height<1){draw();return}
+    const src=data;
+    data=leafBuffer;
+    draw();
+    const tile=document.createElement('canvas');
+    tile.width=width;tile.height=height;
+    const ctx=tile.getContext('2d'),img=ctx.createImageData(width,height),buf=new Uint32Array(img.data.buffer);
+    for(let j=0;j<height;j++){
+      const start=(top+j)*W+left;
+      buf.set(data.subarray(start,start+width),j*width);
+      data.fill(0,start,start+width);
+    }
+    ctx.putImageData(img,0,0);
+    foliage.push({tile,x,y,left,top});
+    data=src;
+  }
+  let leafBuffer;
   function makeRim(){
-    seed=7654;lights=[];
+    seed=7654;lights=[];foliage=[];blossoms=[];trail=null;
     plane(H+nearSpeed*704);
+    leafBuffer=new Uint32Array(data.length);
     const r=max(8,min(WW*.23,W*(MOB?.055:.057))),fs=S*(MOB?.75:1);
     for(let d of [1,-1]) {
       const edge=d<0?W-1:0;
@@ -706,8 +739,10 @@
         const f=R(-.1,1.18),u=edge+reach*d*f;
         let v=canopyY*.36*max(0,1-f*1.36)**2+R(-14,0)*fs;
         let z=R(9,24)*fs;
-        crown(u,v,z,rnd()>.45?pine:jade,pick([5,6,7]));
-        if(rnd()<.36)spray(u,v+z*.3,z,R(0,1)<.5?pine:jade,5,d,6);
+        fan(u,v,z*2.2,()=>{
+          crown(u,v,z,rnd()>.45?pine:jade,pick([5,6,7]));
+          if(rnd()<.36)spray(u,v+z*.3,z,R(0,1)<.5?pine:jade,5,d,6);
+        });
       }
       let xx=edge+reach*d*(d>0?.69:.58);
       tendril(xx,3,H*(d>0?.22:.176),pine,4,2);
@@ -729,16 +764,20 @@
         const dy=-min(z,H*.3)*R(.21,.52);
         const tip=edge+z*d,ty=j+dy;
         const p=leafPalette(j,nearSpeed,pick([0,1])),depth=(j-H*.45)/(nearSpeed*680);
-        bough(u,j,tip-u,dy,min(v*.68,z*.24),abs(dy)*.19);
+        const radius0=min(v*.68,z*.24);
+        bough(u,j,tip-u,dy,radius0,abs(dy)*.19);
+        if(!count&&d===1)trail={u,j,tip,dy,radius0};
         const cap=R(12,21)*fs;
         for(let k=0;k<3;k++) {
           let wx=tip-d*cap*R(0,1.2),wy=ty+R(0,.51)*cap;
           tendril(wx,wy,R(.39,.87)*z,p,4,1,true);
           crown(wx,wy,cap*R(.39,.81),p,pick([5,6]));
         }
-        fern(tip-d*cap*.53,ty,d*cap*1.32,cap*R(-.3,.61),cap*.31,p,5);
-        spray(tip-d*cap*.44,ty,cap*1.3,p,5,d);
-        if(depth<.49)cluster(tip-d*cap,ty,cap,p,5,d,d===1?0:1);
+        fan(tip-d*cap*.44,ty,cap*2.1,()=>{
+          fern(tip-d*cap*.53,ty,d*cap*1.32,cap*R(-.3,.61),cap*.31,p,5);
+          spray(tip-d*cap*.44,ty,cap*1.3,p,5,d);
+        });
+        if(depth<.49)fan(tip-d*cap,ty,cap*2,()=>cluster(tip-d*cap,ty,cap,p,5,d,d===1?0:1));
         else for(let i=0;i<4;i++)mushroom(tip-d*i*cap*.44,ty,cap*R(.24,.58),d,depth);
         if(count>0&&rnd()<.65){
           const a=center(j-z*1.65);
@@ -748,8 +787,10 @@
       for(let y=H*(d===1?.76:.65);y<T;y+=R(48,112)*S){
         const u=center(y)+d*radius(y)*.47;
         let z=R(18,36)*fs,p=leafPalette(y,nearSpeed,1);
-        spray(u,y,z,p,4,d);
-        if(rnd()<.5)fern(u,y,d*z*R(.96,1.66),-z*R(-.3,.93),z*.4,p,5);
+        fan(u,y,z*2.1,()=>{
+          spray(u,y,z,p,4,d);
+          if(rnd()<.5)fern(u,y,d*z*R(.96,1.66),-z*R(-.3,.93),z*.4,p,5);
+        });
       }
       for(let i=0;i<6;i++){
         let f=i/6,u=edge+d*f*W*.25,v=H*(.905+.135*f)+R(-8,6)*fs;
@@ -760,10 +801,13 @@
       for(let i=0;i<4;i++){
         const u=edge+d*W*(.018+i*.05),v=root+R(-8,12)*fs;
         const z=R(32,51)*fs;
-        fern(u,v,d*z*1.44,-z*.63,z*.52,i===0?pine:jade,5);
-        spray(u,v,z,shade,i===1?5:4,d);
+        fan(u,v,z*1.9,()=>{
+          fern(u,v,d*z*1.44,-z*.63,z*.52,i===0?pine:jade,5);
+          spray(u,v,z,shade,i===1?5:4,d);
+        });
       }
-      cluster(edge+d*.109*W,H*(d===1?.879:.925),23*fs,jade,5,d,d===1?1:0);
+      const bloomX=edge+d*.109*W,bloomY=H*(d===1?.879:.925);
+      fan(bloomX,bloomY,48*fs,()=>cluster(bloomX,bloomY,23*fs,jade,5,d,d===1?1:0));
       spray(edge+d*.02*W,H*.989,45*fs,shade,4,d);
       fern(edge+d*.11*W,H*1.024,d*62*fs,-27*fs,11*fs,jade,5);
       const saved=seed;
@@ -774,7 +818,7 @@
       blade(heel,H,-d*8*fs,-37*fs,7*d*fs,7*fs,shade,5);
       seed=saved;
     }
-    floorPool(r,fs);
+    floorPool(r,fs);leafBuffer=null;
     return bake();
   }
   let cache;
@@ -794,7 +838,7 @@
     MOB=W/H<.96;
     S=clamp(min(W/418,H/259),.68,1.27);
     WW=min(W*.24,H*.49);
-    const speed=clamp(H/246,.83,1.46);
+    const speed=clamp(H/202,1.05,1.8);
     const valley=makeValley(),mid=middle(speed),rim=makeRim();
     cache={valley,mid,rim,speed,blue:glowSprite('#0dfadd'),purple:glowSprite('#af54ff')};
   }
@@ -804,7 +848,12 @@
     depth=clamp(depth,0,700);
     let by=round(min(depth*.38,H*.49)),my=round(depth*speed),fy=round(depth*nearSpeed);
     ctx.save();ctx.imageSmoothingEnabled=false;
-    if(my<h){
+    if(my<h*1.08){
+      ctx.drawImage(skyPlate,0,by,w,h,0,0,w,h);
+      for(const c of clouds){
+        const x=round((c.x+c.pad+t*c.speed)%(w+c.pad*2)-c.pad*2);
+        ctx.drawImage(c.img,x,round(c.y)-by);
+      }
       ctx.drawImage(valley,0,by,w,h,0,0,w,h);
       ctx.fillStyle='#e0fff7';ctx.globalAlpha=.58;
       for(let a of water){
@@ -823,7 +872,32 @@
       ctx.globalAlpha=1;
     }
     ctx.drawImage(mid,0,my,w,h,0,0,w,h);
+    const sway=(1-smooth(depth/205))*S*(1.22*sin(t*.77)+.46*sin(1.21*t));
+    ctx.transform(1,0,-sway/h,1,sway,0);
     ctx.drawImage(rim,0,fy,w,h,0,0,w,h);
+    for(const a of foliage){
+      if(a.top+a.tile.height<fy-4||a.top>fy+h+4)continue;
+      const phase=t*1.17+.027*a.x+.014*a.y;
+      const gust=.033*sin(phase)+.011*sin(phase*1.83+.32);
+      ctx.save();
+      ctx.translate(round(a.x),round(a.y)-fy);
+      ctx.rotate(gust);
+      ctx.drawImage(a.tile,a.left-round(a.x),a.top-round(a.y));
+      ctx.restore();
+    }
+    if(trail&&fy<trail.j+12){
+      const {u,j,tip,dy,radius0}=trail;
+      const step=t*.65,progress=.49-.26*cos(step+.08*sin(6*step));
+      const bx=round(lerp(u,tip,progress)),by=round(j+dy*progress+abs(dy)*.76*progress*(1-progress)-radius0*(1-progress*.91)-fy-2);
+      const dir=sin(step)>0?1:-1;
+      ctx.save();ctx.translate(bx,by);ctx.scale(dir,1);
+      ctx.fillStyle='#211a30';ctx.fillRect(-3,-2,6,4);ctx.fillRect(2,-1,2,3);
+      ctx.fillRect(-2,-3,4,1);ctx.fillRect(-2,2,1,1);ctx.fillRect(1,2,1,1);
+      ctx.fillStyle='#ff4831';ctx.fillRect(-2,-2,4,3);
+      ctx.fillStyle='#ffecb9';ctx.fillRect(-1,-2,1,1);ctx.fillRect(3,0,1,1);
+      ctx.fillStyle='#49162b';ctx.fillRect(0,-1,1,1);ctx.fillRect(-2,0,1,1);
+      ctx.restore();
+    }
     if(depth>210){
       ctx.globalCompositeOperation='lighter';
       for(let [x,y,r,isPurple] of lights){
@@ -836,4 +910,5 @@
     ctx.restore();
   }
   window.drawForest=drawForest;
+  window.flowersAt=depth=>blossoms.map(a=>({x:a.x/W,y:(a.y-round(depth*nearSpeed))/H,d:a.d})).filter(a=>a.y>-.02&&a.y<1.1);
 })();

@@ -248,8 +248,9 @@
       '..hhvvv..'
     ],worry && x>30);
   }
-  function face(t,pose) {
-    const tense=pose==='miss', wow=pose==='drop', happy=pose==='cheer';
+  function face(t,pose,bite) {
+    const panic=pose==='nervous',relief=pose==='phew';
+    const tense=pose==='miss'||panic, wow=pose==='drop', happy=pose==='cheer';
     const blink=t%4.9>4.75 || (t+1.1)%7.3>7.19;
     ear(7,19,false);
     ear(42,17,true);
@@ -333,14 +334,45 @@
     oval('q',32,30,12,6);
     oval('p',31,26,7,2);
     oval('q',32,26,5,2);
-    eye(24,22,blink||happy,tense||wow);
-    eye(38,21,blink||happy,tense||wow);
+    if(relief){
+      for(const [x,y] of [[24,22],[38,21]]){
+        stroke('v',1,x-3,y-1,x-1,y+1,x+1,y+1,x+3,y-1);
+        stroke('i',0,x-3,y,x-1,y+2,x+1,y+2,x+3,y);
+      }
+    }else if(panic){
+      for(const [x,y] of [[24,22],[38,21]]){
+        oval('v',x,y,5,5);oval('w',x,y,4,4);
+        const px=x+Math.round(Math.sin(t*18));
+        oval('i',px,y+1,2,3);box('u',px-1,y-1,2);
+      }
+    }else{
+      eye(24,22,blink||happy,tense||wow);
+      eye(38,21,blink||happy,tense||wow);
+    }
     oval('a',20,28,3,1); box('n',19,28,2);
     oval('a',43,27,3,1); box('n',43,27,2);
     if(happy) { box('n',21,29,2); box('n',41,28,2); }
     box('e',29,26,2,2); box('v',29,26,2); box('v',30,27);
     box('e',33,26,2,2); box('v',33,26,2); box('v',33,27);
-    if(tense) {
+    if(panic){
+      if(bite>.62){
+        oval('v',33,33,5,3);oval('i',33,33,4,2);box('w',30,31,6);
+        box('n',31,34,4);
+      }else{
+        tile(25,30,['..kkkkkkkkkk..','.kwwhwwhwwhwk.','kwwwlwwlwwlwwk','kllllllllllllk','.kkkkkkkkkkkk.']);
+      }
+      const slide=Math.floor((t*5)%7);
+      tile(45,10+slide,['..k..','.kTk.','kTwTk','kTTDk','.kDk.','..k..']);
+      for(const s of [-1,1]){
+        const v=s<0?9:52;
+        stroke('k',0,v,11,v+s*2,8,v+s*3,10,v+s*5,7);
+        stroke('Y',0,v,10,v+s*2,7,v+s*3,9,v+s*5,6);
+      }
+    }else if(relief){
+      oval('v',35,32,3,2);oval('i',36,32,2,1);
+      stroke('e',0,26,31,28,33,32,33);
+      tile(43,15,['..w.','.wwT','.wTT','TTTD','.DD.']);
+    }else if(tense) {
       stroke('e',1,27,34,30,31,34,31,37,34);
       stroke('k',0,26,34,30,31,34,31,38,34);
       box('k',30,31,5);
@@ -366,17 +398,23 @@
   function chimpGrip(x,y,h,t,pose='idle') {
     return {x:x-14.5*h/64,y:y-27.5*h/64};
   }
-  function drawChimp(ctx,x,y,h,t=0,pose='idle') {
+  function drawChimp(ctx,x,y,h,t=0,pose='idle',elapsed=0) {
     if(h<=0) return;
     pixels.fill(0);
     const sin=Math.sin, round=Math.round;
     const cheer=pose==='cheer', miss=pose==='miss', drop=pose==='drop';
+    const panic=pose==='nervous',relief=pose==='phew',rise=pose==='rise';
     const sway=sin(2.3*t), wave=sin(4.6*t+.7), kick=sin(3.9*t+.4);
-    const bounce=cheer ? round(-2-2*sin(t*10)) : miss?2:drop?-2:round(wave*.7);
-    const dx=round((miss?1:3)*sway), dy=bounce;
+    // Three progressively quicker nibbles. The left hand never releases its grip.
+    const bites=[.84,2.54,3.96,4.72];
+    const bite=panic?Math.max(...bites.map(at=>Math.max(0,1-Math.abs(at-elapsed)*2.8))):0;
+    const reach=1-(1-bite)**3;
+    const jitter=panic?round(sin(elapsed*47)*1.4):0;
+    const bounce=cheer ? round(-2-2*sin(t*10)) : miss?2:drop?-2:rise?2:relief?round(2*Math.min(1,elapsed*2)):panic?round(sin(elapsed*23)):round(wave*.7);
+    const dx=panic?jitter:round((miss?1:3)*sway), dy=bounce;
     const headX=2+round(dx*.67), headY=round(dy*.65)+(miss?1:0);
-    const hx=54+round(dx*.7)+(cheer?1:miss?-2:0);
-    const hy=Math.max(18,(cheer?23:drop?24:miss?45:36)+dy+round(kick*(cheer?2:1)));
+    const hx=panic?round(60+1.8*jitter*(1-reach)-12*reach):54+round(dx*.7)+(cheer?1:miss?-2:0);
+    const hy=panic?round(43+sin(elapsed*43)*1.6*(1-reach)+3*reach):Math.max(18,(cheer?23:drop?24:miss||relief||rise?43:36)+dy+round(kick*(cheer?2:1)));
     const lx=12+dx+round(4*sin(t*2.3-.9));
     const ly=(drop?46:cheer?50:miss?55:53)+dy+round((miss?1:3)*kick);
     const rx=44+dx+round(4*sin(t*2.3-.9));
@@ -405,13 +443,34 @@
     torso();
     scarf(t,drop);
     origin(headX,headY);
-    face(t,pose);
+    face(t,pose,reach);
     origin();
     tile(lx-7,ly-7,sole);
     tile(rx-5,ry-6,sole,true);
-    tile(hx-2,hy-18,banana);
+    if(panic){
+      // The edible tip is on the left, at the mouth. Each bite shortens it.
+      const eaten=bites.filter(at=>elapsed>at+.04).length;
+      const edge=hx-12;
+      const top=hy-14+eaten;
+      stroke('k',3,edge+1,top+1,edge+3,top+6,hx-3,hy-1,hx+5,hy+1);
+      stroke('G',2,edge+1,top+1,edge+3,top+6,hx-3,hy-1,hx+5,hy+1);
+      stroke('F',1,edge+2,top+1,edge+4,top+6,hx-2,hy-1);
+      tile(edge-2,top-3,eaten?['.kk..kk','khwkkhk','kwhhhhk','khhqqqk','kqppppk']:['..kkk..','.kwhhk.','kwhhhhk','khhqqqk','kqppppk']);
+      tile(edge-5,top+3,['...kkk...','..kYYGk..','.kGYkkGk.','kGGk..kk.','kkk......']);
+      for(const at of bites){
+        const f=(elapsed-at)/.32;
+        if(f>0&&f<1)for(let i=0;i<3;i++)box(i?'F':'Y',round(33+f*(i*6-7)),round(33+15*f*f+i*2),2);
+      }
+    }else tile(hx-2,hy-18,banana);
     tile(hx-5,hy-4,palm);
-    glint(hx+6,hy-13,Math.floor(t*14)%(cheer?11:42));
+    if(!panic)glint(hx+6,hy-13,Math.floor(t*14)%(cheer?11:42));
+    if(relief){
+      const puff=Math.min(1,elapsed*1.6);
+      for(let i=0;i<3&&puff<1;i++){
+        const px=round(43+puff*17+i*3),py=round(32-i*3-5*puff);
+        oval('T',px,py,1+round(2*sin(puff*Math.PI)));oval('w',px,py,round(2*sin(puff*Math.PI)));
+      }
+    }
     if(cheer) glint(hx+12,hy-1,Math.floor(t*16+2)%13);
     const s=h/64;
     paint(ctx,x-(34+PADX)*s,y-(32+PADY)*s,W*s,H*s,0,0,W,H);

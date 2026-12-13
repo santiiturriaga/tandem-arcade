@@ -40,6 +40,20 @@
     switch (name) {
       case 'tap': wood(0, 365); break;
       case 'tick': wood(0, 575, .09); break;
+      case 'phew':
+        voice('sine',.02,.41,.10,870,[.12,1200],[.76,515],[1,428]);
+        voice('triangle',.09,.33,.035,1090,[.68,519],[1,410]);
+        break;
+      case 'return':
+        voice('triangle',0,.19,.12,289,[.56,105],[1,141]);
+        voice('sine',.12,.67,.14,135,[.47,552],[.87,1115],[1,781]);
+        pluck(.62,76,.17,.09);pluck(.72,81,.22,.08);
+        break;
+      case 'treasure':
+        wood(0,196);wood(.081,247);
+        [60,64,67,72,76,79,84].forEach((k,i)=>pluck(.11+i*.076,k,.36,.13));
+        pluck(.65,72,.62,.10);
+        break;
       case 'on': pluck(0, 64, .13); pluck(.084, 72, .21); break;
       case 'no':
         wood(0, 304, .15);

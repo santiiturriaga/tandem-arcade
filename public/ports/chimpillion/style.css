@@ -201,5 +201,25 @@ body.compact #game.play #track{margin:.2em 0}
 .topicRow span{flex:1;text-align:left}
 .topicRow small{color:#ffe063;font-size:.91em}
 .topicRow svg{width:.73em;color:#afe999}
+#game.perfect #zone{display:none}
+#game.perfect .kicker{color:var(--amber)}
+#game.returning{pointer-events:none}
+@media(max-aspect-ratio:1/1),(max-width:850px) and (min-height:601px){
+  #game.perfect #summary{top:45%;max-height:65%}
+  #game.perfect #stage{top:52%}
+  #game.perfect #reveal{max-height:55vh}
+}
 @media(max-width:395px){.topicRow{font-size:.84em;min-height:2.92em}}
 @media(max-height:830px){.menuItems{gap:.6em}.menuItems .btn{min-height:2.2em}}
+@media(max-height:615px){
+ #summary{padding:.7em 1em}
+ #summary .resultLine{padding:.28em .15em}
+ #summary .resultBtns{margin-top:.6em}
+}
+@media(max-height:450px) and (orientation:landscape){
+ #summary{max-height:82%;top:55%}
+ #summary .resultLine{padding:.19em .15em}
+ #summary .prize{font-size:1.28em;margin-top:.05em}
+ #summary .recap{margin-bottom:.3em}
+}
+

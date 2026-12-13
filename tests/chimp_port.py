@@ -86,6 +86,7 @@ with sync_playwright() as p:
     host.locator('#back').click()
     expect(guest.locator('#answer')).to_be_enabled()
     expect(guest.locator('#answer')).to_have_value('unsubmitted-draft')
+    host.evaluate('endAt=performance.now()+4800;trekRoom.sync()')
     # Both guests send valid entries for the same turn. The host accepts one.
     page.evaluate("""() => {
       for(let i=1;i<=2;i++){
@@ -96,7 +97,7 @@ with sync_playwright() as p:
     }""")
     for peer in peers:
         expect(peer.locator('#next')).to_be_visible()
-        assert peer.evaluate('run.answers.length===1&&total()===10')
+        assert peer.evaluate('run.answers.length===1&&total()===10&&run.answers[0].closeCall')
     guest.locator('#next').click()
     host.locator('#skip').click()
     expect(extra.locator('.answerText')).to_have_text('Skipped')
@@ -116,6 +117,12 @@ with sync_playwright() as p:
         expect(peer.locator('.resultLine')).to_have_count(7)
         assert peer.evaluate('total()===410')
     assert page.evaluate("""!JSON.stringify(packets).includes('unsubmitted-draft')""")
+    assert page.evaluate("localStorage.getItem('chimpillion.save.1')") == saved
+    expect(guest.locator('#again')).to_be_disabled()
+    host.locator('#again').click()
+    for peer in peers:
+        peer.wait_for_function("view==='play' && total()===0 && !run.daily && depth===0")
+        assert peer.evaluate('run.deck') == host.evaluate('run.deck')
     assert page.evaluate("localStorage.getItem('chimpillion.save.1')") == saved
     assert not errors, errors
     print(size, 'peers passed pause, answer race, skip, timeout, result and save isolation checks')

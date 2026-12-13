@@ -25,7 +25,7 @@ const trekRoom=(()=>{
       state.answers=run.answers.map((a,i)=>{
         if(a.tier<0)return [a.name==='Skipped'?-1:-2];
         const entries=questions[run.deck[i]].lists[a.tier];
-        return [a.tier,entries.findIndex(x=>x.name===a.name),a.seat];
+        return [a.tier,entries.findIndex(x=>x.name===a.name),a.seat,!!a.closeCall];
       });
       if(view==='play')state.remaining=Math.max(0,endAt-(pauseAt||performance.now()));
     }
@@ -48,11 +48,11 @@ const trekRoom=(()=>{
        !Array.isArray(s.answers)||s.answers.length>7)return;
     const n=s.answers.length;
     if(s.view==='play'&&(n===7||!Number.isFinite(s.remaining)||s.remaining<0||s.remaining>25000))return;
-    if(s.view==='result'&&!n||s.view==='summary'&&n!==7)return;
+    if(s.view==='result'&&!n||(s.view==='summary'||s.view==='returning')&&n!==7)return;
     const answers=[];
     for(const tuple of s.answers){
       if(!Array.isArray(tuple))return;
-      const [tier,index,seat]=tuple;
+      const [tier,index,seat,closeCall]=tuple;
       if(tier===-1||tier===-2){
         answers.push({name:tier===-1?'Skipped':'Time’s up',earned:0,tier:-1});
         continue;
@@ -60,14 +60,14 @@ const trekRoom=(()=>{
       if(![tier,index,seat].every(Number.isInteger)||seat<0||seat>=size)return;
       const item=questions[s.deck[answers.length]].lists[tier]?.[index];
       if(!item)return;
-      answers.push({name:item.name,earned:points[tier],tier,seat});
+      answers.push({name:item.name,earned:points[tier],tier,seat,closeCall:closeCall===true});
     }
     return {deck:s.deck,day:s.day,daily:s.daily,topic:s.topic,answers,remaining:s.remaining};
   }
 
   function receive(s){
     if(s.kind!=='state'||!Number.isSafeInteger(s.serial)||s.serial<=serial||
-       !Number.isSafeInteger(s.turn)||s.turn<turn||!['home','play','result','summary'].includes(s.view))return;
+       !Number.isSafeInteger(s.turn)||s.turn<turn||!['home','play','result','summary','returning'].includes(s.view))return;
     const next=s.view==='home'?null:restore(s);
     if(s.view!=='home'&&!next)return;
     const redraw=turn!==s.turn||view!==s.view;
@@ -84,7 +84,13 @@ const trekRoom=(()=>{
         const a=run.answers.at(-1);
         lastAction=performance.now();
         reveal();animateReward(a.earned);
-        if(a.earned)sfx('drop',a.tier);else sfx('miss');
+        if(a.earned){sfx('drop',a.tier);if(a.closeCall)sfx('phew')}else sfx('miss');
+      }else if(s.view==='returning'){
+        // The host sends the next deck when the ascent finishes.
+        resetScene(total());
+        mode('summary');
+        if(reduced()){mode('returning');resetScene(0)}
+        else beginReturn();
       }else{resetScene(total());summary();sfx('end')}
     }
     if(view==='play'){
@@ -107,7 +113,7 @@ const trekRoom=(()=>{
     const {tier,index}=data;
     if(!Number.isInteger(tier)||!Number.isInteger(index))return;
     const item=current().lists[tier]?.[index];
-    if(item)settle(item,null,from);
+    if(item)settle(item,null,performance.now(),from);
   }
 
   function onMessage(e){

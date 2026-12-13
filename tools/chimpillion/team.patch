@@ -1,6 +1,6 @@
 --- a/ui.js
 +++ b/ui.js
-@@ -26,10 +26,12 @@
+@@ -25,10 +25,12 @@
  const favicon=document.createElement('link');
  favicon.rel='icon';favicon.href=$('fruit').toDataURL();document.head.appendChild(favicon);
  const keyName='chimpillion.save.1';
@@ -14,7 +14,7 @@
  store.stats||=emptyStats();
  // Opening the same run in another tab passes ownership of its clock to that tab.
  function syncSave(){
-@@ -86,15 +88,17 @@
+@@ -85,15 +87,17 @@
  const total=()=>run.answers.reduce((s,r)=>s+r.earned,0);
  function current(){return questions[run.deck[run.answers.length]]}
  function suspend(){
@@ -34,7 +34,7 @@
  }
  function cacheClock(){
    if(view==='play'){run.remaining=Math.max(0,endAt-(pauseAt||performance.now()));run.draft=$('answer').value;save()}
-@@ -104,6 +108,7 @@
+@@ -103,6 +107,7 @@
    $('heading').textContent=title;
    $('contents').innerHTML=html;
    if(!$('modal').open)$('modal').showModal();
@@ -42,7 +42,7 @@
    $('modal').scrollTop=0;
    $('close').focus({preventScroll:true});
  }
-@@ -118,6 +123,7 @@
+@@ -117,6 +122,7 @@
  const menuButton=(id,label,gold=false)=>'<button id="'+id+'" class="btn wide '+(gold?'gold':'')+'">'+label+'</button>';
  function guide(){
    openDialog('How to play',
@@ -50,7 +50,7 @@
      '<p>Answer <strong>7 prompts</strong> in <strong>25 seconds each</strong>. Type a name and press Enter or tap the arrow. Your first accepted answer counts.</p>'+
      '<p>Rare picks earn more bananas. <strong>One banana takes you 1 m down.</strong> Reach 700 m to find the forest floor.</p>'+
      '<div class="tiers">'+ranks.map((name,i)=>'<div class="row"><b style="color:'+colors[i]+'">'+name+'</b><span>'+points[i]+'</span></div>').join('')+'</div>'+
-@@ -150,18 +156,18 @@
+@@ -149,18 +155,18 @@
  }
  function menu(){
    const play=view==='play'||view==='result';
@@ -76,7 +76,7 @@
    $('less').onclick=()=>{store.reduced=!reduced();save();menu()};
    if($('full'))$('full').onclick=async()=>{
      try{await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen());closeDialog()}catch{$('full').textContent='Fullscreen unavailable'}
-@@ -181,15 +187,21 @@
+@@ -182,8 +188,13 @@
    if(active)updateSteps();
  }
  function stamp(){
@@ -91,7 +91,10 @@
    $('action').textContent=daily?.completed?'VIEW RESULTS':daily?'RESUME TREK':'START DESCENT';
    $('free').innerHTML=icon('infinite')+(store.practice&&!store.practice.completed?'Resume':'Free play');
  }
- function home(){
+@@ -191,9 +202,10 @@
+   if(store.waitingPractice&&store.practice?.completed){
+     store.practice=store.waitingPractice;delete store.waitingPractice;save();
+   }
 -  pauseAt=0;run=null;mode('home');stamp();resetScene(0);
 +  pauseAt=0;run=null;mode('home');stamp();resetScene(0);trekRoom.changed();
  }
@@ -100,7 +103,7 @@
    syncSave();
    const day=dayNumber(),slot=runSlot(daily,topic);
    run=store[slot];
-@@ -220,15 +232,15 @@
+@@ -225,15 +237,15 @@
    endAt=performance.now()+(run.remaining??25000);
    timer();
    if(view==='play')$('answer').focus({preventScroll:true});
@@ -120,33 +123,35 @@
    if(sec!==lastTick){
      $('seconds').textContent=sec+'s';
      $('play').classList.toggle('urgent',sec<=5);
-@@ -241,10 +253,10 @@
- $('form').onsubmit=e=>{
+@@ -247,10 +259,10 @@
    e.preventDefault();
    if(view!=='play'||pauseAt)return;
--  if(performance.now()>=endAt){settle(null,'Time’s up');return}
-+  if(performance.now()>=endAt){if(!trekRoom.guest)settle(null,'Time’s up');return}
+   const submittedAt=performance.now();
+-  if(submittedAt>=endAt){settle(null,'Time’s up');return}
++  if(submittedAt>=endAt){if(!trekRoom.guest)settle(null,'Time’s up');return}
    const input=$('answer'),raw=input.value.trim();
    const {found,suggestion}=judge(current(),raw);
--  if(found){settle(found);return}
-+  if(found){if(trekRoom.guest)trekRoom.answer(found);else settle(found);return}
+-  if(found){settle(found,undefined,submittedAt);return}
++  if(found){if(trekRoom.guest)trekRoom.answer(found);else settle(found,undefined,submittedAt);return}
    sfx('no');
    if(suggestion){
      input.value=suggestion.name;
-@@ -253,9 +265,11 @@
+@@ -259,11 +271,13 @@
    input.focus();input.select();
  };
  $('skip').onclick=()=>{if(view==='play'&&!pauseAt)settle(null,'Skipped')};
--function settle(item,reason){
-+function settle(item,reason,seat=0){
+-function settle(item,reason,submittedAt=performance.now()){
++function settle(item,reason,submittedAt=performance.now(),seat=0){
 +  if(trekRoom.guest)return;
    const earned=item?points[item.tier]:0;
-   run.answers.push({name:item?.name||reason,earned,tier:item?.tier??-1});
+   const left=endAt-submittedAt;
+   const closeCall=!!item&&left>0&&left<=5000;
+   run.answers.push({name:item?.name||reason,earned,tier:item?.tier??-1,closeCall});
 +  if(item&&trekRoom.host)run.answers.at(-1).seat=seat;
    run.phase='result';delete run.remaining;delete run.draft;
    $('answer').blur();lastAction=performance.now();
    if(run.answers.length===7)record();
-@@ -270,15 +284,16 @@
+@@ -279,15 +293,16 @@
    const example=list[(run.day+i)%list.length]||q.lists[3][0];
    const hintTier=example.tier;
    const exampleText=(r.tier<0?'One answer':r.tier===5?'Another pick':'A rarer pick')+' &nbsp;<b>'+esc(example.name)+'</b> &nbsp;+'+points[hintTier];
@@ -166,12 +171,14 @@
    resetScene(total());
    if(run.answers.length===7){sfx('end');summary()}
    else{sfx('tap');run.remaining=25000;ask()}
-@@ -303,6 +318,8 @@
+@@ -312,7 +327,9 @@
    paintBanana($('summary').querySelector('canvas'));
    $('summary').scrollTop=0;
    $('summary').querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>breakdown(+b.dataset.answer));
+-  $('again').onclick=beginReturn;
 +  if(trekRoom.guest){$('again').disabled=true;$('again').textContent='Host picks next'}
 +  trekRoom.changed();
-   $('again').onclick=()=>start(false,!run.daily,run.topic);
++  $('again').onclick=()=>{if(!trekRoom.guest&&!trekRoom.blocked){beginReturn();if(view==='returning')trekRoom.changed()}};
    $('copy').onclick=async()=>{
      const line=run.answers.map(a=>['🟩','🟢','🟦','🟪','🟧','🍌'][a.tier]||'⬛').join('');
+     const text='Chimpillion · '+caption+'\n'+line+'\n'+score+'/700 bananas · '+score+' m · '+zoneName(score);
