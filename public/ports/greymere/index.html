@@ -475,7 +475,7 @@ importObject.env.store_set=(i,p,n)=>{
 register_plugins(plugins);
 (async()=>{
  try{
- const response=await fetch("./game-66de00b05c7cfc631b74.wasm",{integrity:"sha256-Zt4AsFx8/GMbdJubYPcB3NiFl6hobISERytSdvUyCuE="})
+ const response=await fetch("./game-580c2d50520a100b8414.wasm",{integrity:"sha256-WAwtUFIKEAuEFGRF3ekeHAE3tyY0MNmPWV27l0Omd7c="})
  if(!response.ok)throw Error("Missing game file ("+response.status+")");
  const module=await WebAssembly.compile(await response.arrayBuffer());
  const missing=WebAssembly.Module.imports(module).filter(i=>!importObject[i.module]?.[i.name]);
