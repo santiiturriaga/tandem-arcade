@@ -22,12 +22,18 @@ with sync_playwright() as pw:
         p.locator('[data-action=solo]').click()
         p.locator('#stage').wait_for()
         p.wait_for_timeout(500)
-        if g!='deepcut':
+        if p.locator('#bonus iframe').count():
+            p.locator('#pause').click()
+            p.locator('[data-action=exit]').click()
+            continue
+        if not p.locator('#game').is_visible():
+            p.locator('#bonus canvas').wait_for()
+        else:
             p.keyboard.down('d')
             p.keyboard.down('Space')
             p.keyboard.press('Shift')
         sample=p.evaluate("""async()=>{let a=[];await new Promise(done=>{let loop=()=>{a.push(performance.now());if(a.at(-1)-a[0]<1550)requestAnimationFrame(loop);else done()};requestAnimationFrame(loop)});
-        let d=a.slice(1).map((v,i)=>v-a[i]).sort((a,b)=>a-b);return [Math.round((a.length-1)*1000/(a.at(-1)-a[0])),d[Math.floor(.95*d.length)],document.querySelector('#game').width]}""")
+        let d=a.slice(1).map((v,i)=>v-a[i]).sort((a,b)=>a-b);return [Math.round((a.length-1)*1000/(a.at(-1)-a[0])),d[Math.floor(.95*d.length)],document.querySelector('#bonus canvas,#game:not([hidden])').width]}""")
         p.keyboard.up('d');p.keyboard.up('Space')
         data[g]=dict(fps=sample[0],p95_ms=round(sample[1],2),canvas_width=sample[2])
         print(g,data[g],flush=True)

@@ -40,21 +40,29 @@ test('The Hotel • a solo detective must see the wiring chart before operating 
   assert.equal(s.schematic,true)
 })
 
-test('The Hotel • shared keyboard surveys stay independent and credit a repair only once',t=>{
-  const {s,entrance,interviews,basement,identify,walk,tap,step,wait,until,right,notes,use}=keys(t,14,'local')
+test('The Hotel • the lamp cannot read the chart and the camera cannot switch breakers',t=>{
+  const {s,entrance,interviews,vote,ride,walk,step,use}=keys(t,14,'local')
+  entrance();interviews();vote(0)
+  ride(0,2)
+  walk(service[0],service[1])
+  step(...use)
+  assert.deepEqual(s.panels,[null,null])
+  assert.equal(s.schematic,false)
+  assert.equal(s.power,0)
+  assert.ok(s.p.every(p=>p.hintTime>0))
+})
+
+test('The Hotel • shared keyboard surveys need sustained light and credit a repair only once',t=>{
+  const {s,entrance,interviews,basement,selectSign,walk,tap,step,wait,until,right,notes,use}=keys(t,14,'local')
   entrance();interviews();basement(0)
   const n=s.check[0],sign=s.signs[n]
   walk(suites[n],suites[n])
   tap(1);wait(32)
-  const v=s.panels[1]
-  assert.equal(v.n,n)
-  tap(1,right[1])
-  assert.equal(v.pick,1)
-  if(v.options[v.pick]===sign)tap(1,right[1])
+  selectSign(1,n)
   const score=s.score
   tap(1)
-  assert.ok(v.error>0)
-  assert.equal(s.miss,1)
+  assert.equal(s.panels[1].identified,false)
+  assert.equal(s.miss,0)
   assert.equal(s.observed[n],null)
   assert.equal(s.score,score)
   tap(1,notes[1])
@@ -64,14 +72,28 @@ test('The Hotel • shared keyboard surveys stay independent and credit a repair
   tap(1,right[1])
   assert.notEqual(s.p[1].yaw,before)
   tap(1);wait(32)
-  identify(0,n);identify(1,n)
-  wait(80,...use)
-  const partial=s.panels[1].repair
+  const v=s.panels[1]
+  selectSign(1,n)
+  wait(12,use[0]);step(...use)
+  assert.equal(v.identified,false)
+  assert.equal(s.miss,0)
+  wait(60,use[0]);step(use[0],right[1]);step(use[0])
+  assert.notEqual(v.options[v.pick],sign)
+  step(...use)
+  assert.ok(v.error>0)
+  assert.equal(s.miss,1)
+  assert.equal(s.observed[n],null)
+  step()
+  selectSign(1,n)
+  wait(60,use[0]);step(...use)
+  assert.ok(v.identified)
+  wait(80,use[0])
+  const partial=v.repair
   assert.ok(partial>0&&partial<1)
-  wait(32)
-  assert.ok(s.panels[1].repair<partial)
+  wait(32,undefined,use[1])
+  assert.ok(v.repair<partial)
   assert.equal(s.signs[n],sign)
-  until(()=>s.panels.every(v=>!v),()=>step(...use),3)
+  until(()=>s.panels.every(v=>!v),()=>step(use[0]),3)
   step()
   assert.deepEqual(s.fixed,[n])
   assert.equal(s.observed[n],sign)
@@ -84,8 +106,11 @@ test('The Hotel • shared keyboard surveys stay independent and credit a repair
 })
 
 test('The Hotel • arrival plays through unaided and cannot skip the hotel entrance',t=>{
-  const {s,until}=keys(t,7,'solo')
-  until(()=>s.view==='walk',undefined,12)
+  const {s,wait,tap,until}=keys(t,7,'solo')
+  tap()
+  wait(16.4*120-3) // Two ticks went to the early tap. Stop one tick short.
+  assert.equal(s.view,'intro')
+  until(()=>s.view==='walk',undefined,.05)
   assert.equal(level(s.p[0]),-1)
   assert.equal(s.stage,-1)
 })

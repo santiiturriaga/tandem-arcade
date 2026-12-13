@@ -11,15 +11,23 @@ with sync_playwright() as pw:
     p=browser.new_page(viewport={'width':1440,'height':900})
     p.set_default_timeout(7000)
     p.on('pageerror',lambda e: errors.append(str(e)))
+    if base.startswith('http://127.0.0.1'):
+        p.route_web_socket(base.replace('http','ws',1)+'**',lambda ws:None)
     p.goto(base,wait_until='networkidle')
     p.locator('nav [data-tab=all]').click()
     ids=p.locator('.card-name [data-game]').evaluate_all('els=>els.map(x=>x.dataset.game)')
     print('Library', len(ids),'games',flush=True)
     print('GPU',p.evaluate("()=>{const gl=document.createElement('canvas').getContext('webgl');return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}"),flush=True)
-    assert len(ids)==len(set(ids))==34
+    solo={'sunward','fractle','tidefall','joyshift','blina'}
+    embedded=solo|{'chimpillion','drivesim','greymere','alpine'}
+    assert len(ids)==len(set(ids))==49 and embedded<=set(ids) and 'deepcut' not in ids
+    for name,expected in [('Solo only',solo),('Multiplayer',set(ids)-solo)]:
+        p.locator(f'[data-genre="{name}"]').click()
+        assert set(p.locator('.card-name [data-game]').evaluate_all('els=>els.map(x=>x.dataset.game)'))==expected
+    assert '1–2 players' in p.locator('.card:has([data-game="greymere"]) .info').inner_text()
     p.locator('[data-genre="3D"]').click()
     spatial=p.locator('.card-name [data-game]').evaluate_all('els=>els.map(x=>x.dataset.game)')
-    assert 'alibi' in spatial
+    assert 'alibi' in spatial and set(spatial)&embedded=={'drivesim','alpine','fractle','tidefall','joyshift'}
     p.locator('[data-genre="All"]').click()
     p.locator('[data-fav="undertow"]').first.click()
     p.reload(wait_until='networkidle')
@@ -34,7 +42,7 @@ with sync_playwright() as pw:
     stats={}
     testids=sys.argv[2:] or ids
     for n,g in enumerate(testids):
-        if g=='deepcut':continue
+        if g in embedded|{'chess','reversi','draughts','words','four','cards','fleet'}:continue
         p.locator('[data-game="'+g+'"]:visible').first.click()
         p.locator('[data-action=solo]').click()
         p.locator('#game').wait_for()
@@ -68,6 +76,20 @@ with sync_playwright() as pw:
     p.reload(wait_until='networkidle')
     p.locator('[data-tab=progress]').click()
     assert p.locator('.record').count()>=len(stats)
+    # A retired trivia favorite should follow its replacement. Do not award a
+    # medal or show a score on a game that only reports launches.
+    p.evaluate("""()=>{
+        const key='tandem.profile.v1',profile=JSON.parse(localStorage.getItem(key))
+        profile.favorites.push('deepcut')
+        profile.games.sunward={plays:1,duos:0,last:Date.now(),wins:0,best:0,cleared:false}
+        localStorage.setItem(key,JSON.stringify(profile))
+    }""")
+    p.reload(wait_until='networkidle')
+    p.locator('nav [data-tab=favorites]').click()
+    assert p.locator('#grid [data-game=chimpillion]').count()==1
+    p.locator('nav [data-tab=progress]').click()
+    assert p.locator('.record[data-game=sunward] small').all_inner_texts()==['Plays']
+    assert not errors,errors
     print('PASS local keyboard, preferences, game search, library, random pick, pause and saved progress',flush=True)
     (out/'rate.json').write_text(json.dumps(stats))
     browser.close()

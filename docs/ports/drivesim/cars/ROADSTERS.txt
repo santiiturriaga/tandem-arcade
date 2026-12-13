@@ -1,0 +1,23 @@
+DriveSim | S54 roadsters
+=========================
+
+z3m.glb   BMW Z3 M Roadster, E36/7, 2001
+z4m.glb   BMW Z4 M Roadster, E85, 2006
+
+Original DriveSim geometry, materials and rigging, authored in
+tools/cars/roadsters.mjs. The garage WebPs render the in-game cars.
+No downloaded model, scan, photograph or texture is embedded.
+
+These open-top interpretations approximate the European production cars.
+Performance settings use mechanical horsepower. The driving simulation,
+cockpit instruments and vehicle details are approximations.
+
+BMW design and technical references
+https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-z3-m-roadster.html
+https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-z4-m-roadster-e85.html
+https://www.press.bmwgroup.com/japan/article/attachment/T0013030JA/29952#page=58
+
+To regenerate from the project root after installing the game and car tools
+
+    node tools/cars/roadsters.mjs
+    python tools/cars/thumbnails.py z3m z4m

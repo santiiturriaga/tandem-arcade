@@ -1,6 +1,8 @@
 import {clamp,rect,line,label,circle} from '../lib/kit.js'
-import {conversation,outcome} from './files.js'
+import {cast,conversation,outcome} from './files.js'
 import {colors,per} from './game.js'
+import {arrivalDuration} from './streetLayout.js'
+import {timeName} from './hotel.js'
 
 const paper='#fff4df',gold='#f8cd89',jade='#94f2d5',ink='#061116'
 const fade=t=>clamp(t,0,1)
@@ -37,14 +39,14 @@ function wings(c,x,y,gap,span){
     lozenge(c,edge+dir*(span+8),y,5,gold)
   }
 }
-function next(c,action){
+function next(c,action,view){
   c.save()
   c.font='600 18px Outfit,sans-serif'
-  const x=1206-c.measureText(action).width
-  rect(c,x-91,647,78,32,'#071117ca',4)
+  const x=1206-c.measureText(action).width,w=view.local?152:78
+  rect(c,x-w-13,647,w,32,'#071117ca',4)
   c.strokeStyle='#ebcf9eb0';c.lineWidth=1
-  c.strokeRect(x-91,647,78,32)
-  caps(c,'Space',x-51,664,14,gold,'center',1.5)
+  c.strokeRect(x-w-13,647,w,32)
+  caps(c,view.local?'Space or Enter':'Space',x-w/2-13,664,14,gold,'center',1.5)
   label(c,action,x,663,18,paper,'left',600)
   c.restore()
 }
@@ -67,17 +69,22 @@ function wrap(c,t,size,w){
   rows.push(row)
   return rows
 }
-function arrival(c,s){
+function arrival(c,s,view){
   const t=s.clock
   c.save()
-  if(t<4){
-    c.globalAlpha*=fade(t*5)*fade((4-t)*5)
-    wash(c,543)
-    wings(c,640,550,91,66)
-    caps(c,'Cab driver',640,551)
-    serif(c,'“Alma sent for you, detectives. Never heard her scared before.”',640,604,30)
-  }else{
-    c.globalAlpha*=fade((t-4)*1.6)*fade((8.2-t)*1.9)
+  if(t<2.6){
+    c.globalAlpha*=fade((t-.25)*3)*fade((2.6-t)*3)
+    wash(c,654)
+    caps(c,'Manhattan   •   1938',70,614,16,gold,'left')
+    serif(c,'Lexington Avenue',68,659,36,paper,'left')
+  }else if(t<6.55){
+    c.globalAlpha*=fade((t-2.6)*5)*fade((6.55-t)*4)
+    wash(c,583)
+    wings(c,640,574,91,66)
+    caps(c,'Cab driver',640,575)
+    serif(c,'“Alma sent for you. Never heard her scared before.”',640,623,30)
+  }else if(t>13.5){
+    c.globalAlpha*=fade((t-13.5)*2.3)*fade((arrivalDuration-t)*2.3)
     const g=c.createRadialGradient(270,535,30,270,535,475)
     g.addColorStop(0,'#050a0ff0');g.addColorStop(.48,'#050a0fba');g.addColorStop(1,'#050a0f00')
     rect(c,0,60,750,660,g)
@@ -88,17 +95,20 @@ function arrival(c,s){
     foil.addColorStop(0,'#ffebbe');foil.addColorStop(.37,'#fff9ea');foil.addColorStop(1,'#eac083')
     serif(c,'HOTEL',280,522,100,foil)
     c.restore()
-    caps(c,'Manhattan    •    1938',277,596,17,paper,'center',4)
+    caps(c,'Hotel Meridian   •   '+timeName(s).replace(':','.'),277,596,16,paper,'center',3)
   }
   c.restore()
-  if(t>.45&&t<8){
+  if(t>.45&&t<arrivalDuration-.35){
+    c.save()
+    c.globalAlpha*=fade((t-.45)*4)*fade((arrivalDuration-.35-t)*4)
     const g=c.createRadialGradient(1142,663,30,1142,663,150)
     g.addColorStop(0,'#030912c0');g.addColorStop(1,'#03091200')
     rect(c,992,513,288,207,g)
-    next(c,'Skip')
+    next(c,'Skip',view)
+    c.restore()
   }
 }
-function dialogue(c,s){
+function dialogue(c,s,view){
   const {name,role,lines}=conversation(s)
   const rows=wrap(c,lines[s.line],29,1040)
   const top=579-(rows.length-1)*19-56
@@ -111,16 +121,16 @@ function dialogue(c,s){
     lozenge(c,1154-(lines.length-1-i)*23,top,i===s.line?10:6,i<=s.line?gold:'#918579')
   }
   rows.forEach((r,i)=>serif(c,r,120,top+56+i*38,29,paper,'left'))
-  next(c,s.line+1===lines.length?'Finish':'Next')
+  next(c,s.line+1===lines.length?'Finish':'Next',view)
 }
-function storm(c,s){
+function storm(c,s,view){
   c.globalAlpha*=fade(s.clock*2.5)
   wash(c,460)
   wings(c,640,476,191,94)
   caps(c,'Lexington Avenue   •   10.12 PM',640,478)
   serif(c,'The river has crossed the avenue.',640,538,48)
   label(c,'The police have closed the street. You’re stranded at the hotel until dawn.',640,601,23,paper,'center',400)
-  if(s.clock>1.2)next(c,'Take the spare key')
+  if(s.clock>1.2)next(c,'Take the spare key',view)
 }
 function controls(c,s,view,voting){
   let hint
@@ -200,7 +210,7 @@ function transmit(c,s,view){
   rect(c,364,624,552*fill,5,jade)
   controls(c,s,view,false)
 }
-function result(c,s){
+function result(c,s,view){
   const {headline,text,after}=outcome(s)
   c.globalAlpha*=fade(s.clock*1.6)
   wash(c,370)
@@ -210,10 +220,47 @@ function result(c,s){
   const rows=wrap(c,text,27,968)
   rows.forEach((r,i)=>serif(c,r,640,541+(i-(rows.length-1)/2)*36,27))
   serif(c,after,640,621,23,gold,'center','italic')
-  if(s.clock>1)next(c,'Check out')
+  if(s.clock>1)next(c,'Check out',view)
 }
 
-const shots={intro:arrival,dialogue,storm,choice,transmit,result}
+function possession(c,s,view){
+  const v=s.possession,name=cast[s.trust+1].name.split(' ')[0]
+  if(v.phase!=='hold'){
+    const arrival=v.phase==='arrival'
+    c.globalAlpha*=arrival?fade((v.clock-2.3)*3)*fade((4.5-v.clock)*4):fade((v.clock-.74)*2)*fade((2.8-v.clock)*3)
+    wash(c,625)
+    serif(c,arrival?'Something has taken hold of '+name+'.':name+' is free.',640,633,34)
+    return
+  }
+  const ready=v.light>=.8,aimed=v.aim===1,camera=s.p[view.me]?.tool===1
+  const color=ready?jade:gold
+  // Leave the eyes visible as the lamp passes across the face.
+  for(let k=0;k<3;k++){
+    const x=490+150*k
+    if(k!==v.aim){lozenge(c,x,225,5,'#fff4df80');continue}
+    c.save()
+    c.shadowColor='#040910';c.shadowBlur=5
+    for(const d of [-1,1])for(const h of [-1,1]){
+      line(c,x+d*57,225+h*34,x+d*42,225+h*34,color,2)
+      line(c,x+d*57,225+h*34,x+d*57,225+h*21,color,2)
+    }
+    c.restore()
+  }
+  wash(c,555)
+  const lampOnly=!s.solo&&!view.local&&!camera
+  const title=ready?(lampOnly?'Hold the light steady.':view.local?'P2, take the photograph.':'Take the photograph.'):
+    v.early||aimed&&camera&&!view.local?'Wait for the light to steady.':aimed?'Keep the light steady.':
+    camera&&!view.local?'Wait for the lamp to reach the eyes.':'Aim the UV lamp at the eyes.'
+  serif(c,title,640,567,33)
+  rect(c,481,608,318,4,'#775e41')
+  rect(c,481,608,318*fade(v.light/.8),4,color)
+  const hint=s.solo?'A / D   Aim       Space   Photograph':
+    view.local?'P1   A / D to aim, hold Space for UV          P2   Enter to photograph':
+    camera?(ready?'Press Space to photograph the eyes':'Camera   ·   Wait for the UV lamp, then press Space'):
+    ready?'Keep holding Space until the camera flashes':'Lamp   ·   A / D to aim, hold Space for UV'
+  label(c,hint,640,660,20,color,'center',600)
+}
+const shots={intro:arrival,dialogue,storm,choice,transmit,result,possession}
 export function cinema(c,s,view){
   c.save()
   shots[s.view](c,s,view)

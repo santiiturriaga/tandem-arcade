@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {PI,surface,sides,noise,oval,path,radial} from '../mystery/world/noirKit.js'
-import {createActor} from '../mystery/world/cast.js'
+import {investigators} from './curbCast.js'
 
 const ink=0x12131a,black=0x171824,canary=0xffab12,chrome=0xc0cbce,hide=0x542929
 const half=PI/2
-export function yellowCab(k,cab,flush){
+export function yellowCab(k,cab,flush,scene){
   const {at,box,ball,rod,ring,plane,cyl,face,basic,gold,wood,unlit,phong,pipe,halo,rnd}=k
   const paint=phong(null,65,0x96938e,{emissive:0x411c00}),steel=phong(null,96,0xc9e8fc)
   Object.assign(paint,{envMap:gold.envMap,combine:T.AddOperation,reflectivity:.18})
@@ -13,7 +13,7 @@ export function yellowCab(k,cab,flush){
     const fade=c.createLinearGradient(0,0,0,h)
     fade.addColorStop(0,'#566f8d4a');fade.addColorStop(.35,'#1429411b');fade.addColorStop(1,'#44638f51')
     c.fillStyle=fade;c.fillRect(0,0,w,h)
-    for(let i=0;i<1170;i++){
+    for(let i=0;i<492;i++){
       const x=rnd()*w,y=rnd()*h,r=.48+rnd()**4*2.38
       oval(c,x,y,r,r*1.8,'#0b172d7d',.19);oval(c,x,y+r,r*.79,r*.56,'#daedfca8')
       oval(c,x-r*.3,y-r,r*.31,r*.31,'#ffedadc7')
@@ -45,6 +45,9 @@ export function yellowCab(k,cab,flush){
   function door(s,back){
     const x=back?.602:-.475,w=back?1.16:.958,z=s*.844
     box(x,.746,z,w,.562,.071,canary,paint)
+    for(const d of sides)box(x+d*(w*.5-.005),.725,s*.881,.008,.498,.008,0x57331f)
+    box(x,.516,s*.883,w,.014,.012,0x924f1d)
+    box(x,.539,s*.883,w,.008,.012,0xffdc72)
     box(x,.727,s*.804,w,.554,.036,hide,wood)
     box(x,1.002,z,w,.056,.111,ink,steel)
     box(x,1.61,z,w,.044,.071,ink,steel)
@@ -55,6 +58,10 @@ export function yellowCab(k,cab,flush){
     for(const dx of [-1,1])box(x+dx*(w*.5-.023),1.347,z,.047,.681,.074,canary,paint)
     for(const dy of [.525,.902])box(x,dy,s*.782,w,.021,.026,0xbaa572,steel)
     box(x,.78,s*.773,.254,.051,.065,0x351717,wood)
+    // Nickel interior pull with two standoffs and a pleated door card.
+    for(let i=-5;i<=5;i++)box(x+i*w*.083,.664,s*.784,.01,.209,.017,0x713622,wood)
+    for(const d of [-.3,-.105])ball(x+d,.837,s*.762,.031,.031,.041,chrome,steel)
+    rod([x-.30,.837,s*.731],[x-.105,.837,s*.731],.013,chrome,steel)
     const grip=x+(back?-.375:.294)
     rod([grip-.07,.855,s*.922],[grip+.07,.855,s*.922],.016,chrome,steel)
     ball(grip+.066,.855,s*.897,.026,.026,.034,chrome,steel)
@@ -114,6 +121,13 @@ export function yellowCab(k,cab,flush){
     for(const s of sides)box(x,.403,s*.57,.153,.256,.068,chrome,steel)
   }
   box(-2.271,.753,0,.051,.581,.806,ink)
+  box(-2.329,.753,0,.028,.586,.026,chrome,steel)
+  for(const y of [.471,1.037])box(-2.314,y,0,.044,.026,.838,chrome,steel)
+  for(const s of sides)box(-2.314,.752,s*.407,.044,.589,.029,chrome,steel)
+  ball(-2.333,.978,0,.021,.063,.055,0x722728,paint,12)
+  ball(-2.35,.983,0,.012,.039,.033,0xffd678,gold)
+  rod([-2.179,1.054,0],[-2.222,1.149,0],.014,chrome,steel)
+  for(const s of sides)rod([-2.222,1.149,0],[-2.14,1.163,s*.105],.022,chrome,steel,8,.006)
   for(let j=-12;j<=12;j++)box(-2.306,.766,j*.032,.023,.529,.015,chrome,steel)
   // Covered spare and the pressed metal luggage rack.
   cyl(2.184,.843,0,.369,.218,ink,steel,32,.369,[0,0,half])
@@ -169,29 +183,42 @@ export function yellowCab(k,cab,flush){
   cyl(-.174,1.457,.425,.147,.036,0x614438,wood,16)
   ball(-.192,1.47,.425,.171,.093,.156,0x292934,undefined,16)
   ball(-.293,1.446,.425,.149,.019,.128,ink,steel,16)
+  ball(-.311,1.327,.425,.036,.038,.027,0xb37b50,undefined,12)
+  ball(-.304,1.282,.425,.017,.014,.062,0x4b261d)
   for(const s of sides){
+    ball(-.297,1.368,.425+s*.062,.012,.009,.016,ink)
+    ball(-.292,1.389,.425+s*.061,.012,.009,.027,0x37211e)
     ball(-.176,1.331,.425+s*.114,.031,.051,.021,0x985435)
     const hand=[-.643,1.123,.417+s*.167]
     pipe([[-.196,1.078,.425+s*.164],[-.349,.902,.425+s*.23],hand],.059,0x292a36)
     ball(...hand,.057,.057,.046,0xb77853)
   }
   flush(cab)
-  const partner=createActor(9)
-  partner.root.position.set(.84,-.26,.378)
-  partner.root.rotation.y=-2.86
-  cab.add(partner.root)
+  // Radial bolts and hub faces give the whitewalls a readable roll.
+  const hubs=[]
+  for(const x of [-1.58,1.55]){
+    const pair=new T.Group()
+    for(const s of sides)for(let j=0;j<6;j++){
+      const a=j*PI/3
+      ball(.113*Math.cos(a),.113*Math.sin(a),1.037*s,.012,.012,.014,ink,steel,6)
+      box(.185*Math.cos(a),.185*Math.sin(a),.999*s,.042,.015,.01,chrome,steel,[0,0,a])
+    }
+    flush(pair)
+    pair.position.set(x,.399,0)
+    cab.add(pair);hubs.push(pair)
+  }
+  const cast=investigators(scene,cab,hinge)
   const wiper=new T.Group()
   wiper.position.set(-.963,1.043,-.296)
   rod([0,0,0],[0,.315,0],.009,chrome,steel)
   box(0,.338,0,.017,.278,.018,0x15161d)
   flush(wiper);cab.add(wiper)
-  return (t,inside,reduced)=>{
-    partner.root.visible=inside
-    if(inside){
-      partner.animate(t,0,false,false)
-      partner.root.rotation.y=-2.94+.49*Math.min(1,t*.69)
-      wiper.rotation.set(.29+.94*Math.cos(t*4.72),0,-.224,'ZXY')
-    }
-    hinge.rotation.y=inside||reduced?0:-.93*Math.max(0,Math.min(1,(4.367-t)*3.14))
+  const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)}
+  return (t,cinematic,reduced)=>{
+    wiper.rotation.set(.29+.94*Math.cos(t*4.72),0,-.224,'ZXY')
+    for(const hub of hubs)hub.rotation.z=-cab.position.x/.384
+    const open=ease((t-6.55)/.7)-ease((t-10.45)/.65)
+    hinge.rotation.y=-1.426*open
+    cast(t,cinematic)
   }
 }

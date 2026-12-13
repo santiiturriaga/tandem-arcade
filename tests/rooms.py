@@ -40,11 +40,11 @@ with sync_playwright() as pw:
             button(first,'invite')
             button(other,'accept')
             for p in (a,b):wait(p,'#stage')
-            if game=='deepcut':
+            if game=='chimpillion':
                 a.wait_for_timeout(2200)
                 for j,p in enumerate((a,b)):
                     p.screenshot(path=out/f'online-{game}-{j}.png')
-                    print('Trivia',p.locator('#bonus').inner_text()[:200])
+                    print('Trivia',p.frame_locator('#bonus iframe').locator('body').inner_text()[:200])
             else:
                 a.keyboard.down('d')
                 b.keyboard.down('a')
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
                 b.locator('#pause').click()
                 for p in (a,b):wait(p,'#sheet [data-action=resume]')
                 if i==0:
-                    for j,p in enumerate((a,b)):p.locator('#game').screenshot(path=out/f'online-{game}-{j}.png')
+                    for j,p in enumerate((a,b)):p.locator('#screen').screenshot(path=out/f'online-{game}-{j}.png')
                 button(a,'resume')
                 a.wait_for_timeout(200)
             a.locator('#pause').click()

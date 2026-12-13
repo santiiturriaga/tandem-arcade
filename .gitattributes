@@ -6,3 +6,8 @@
 *.woff2 binary
 docs/files/*.js -text
 docs/files/*.css -text
+# The hosted export and the local export are byte-identical snapshots.
+public/ports/** -text
+docs/ports/** -text
+tools/chimpillion/** -text
+*.mp3 binary

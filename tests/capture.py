@@ -1,16 +1,15 @@
 """Render genuine in-game frames with repeatable two-player control sequences.
 
-Run from repo root. Supply a game ID to recapture just one, or no args for all.
-Deep Cut uses the running production build at PREVIEW_URL.
+Run from repo root. Supply a game ID to recapture just one, or no args for all native 2D games.
 """
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import os, sys, base64
+import sys, base64
 base=Path(__file__).resolve().parents[1]
 out=base/'public'/'shots'
 out.mkdir(exist_ok=True,parents=True)
 games=sorted(x.stem for x in (base/'games').glob('*.js'))
-selected=sys.argv[1:] or [g for g in games if not (base/'scenes'/(g+'.js')).exists()]+['deepcut']
+selected=sys.argv[1:] or [g for g in games if not (base/'scenes'/(g+'.js')).exists()]
 def serve(route):
     path=route.request.url.split('127.0.0.1:4001/')[-1]
     if path=='':
@@ -31,15 +30,6 @@ with sync_playwright() as pw:
     for game in selected:
         if game=='alibi':
             raise SystemExit('Use tests/first_person.py --capture against the Vite server.')
-        if game=='deepcut':
-            p.goto(os.environ.get('PREVIEW_URL','http://127.0.0.1:4381/'),wait_until='networkidle')
-            p.locator('nav [data-tab=all]').click()
-            p.locator('[data-game="deepcut"]:visible').first.click()
-            p.locator('[data-action=solo]').click()
-            p.wait_for_selector('#bonus canvas')
-            p.wait_for_timeout(1100)
-            p.screenshot(path=out/'deepcut.jpg',quality=91)
-            continue
         assert game in games
         frame=p.evaluate("""async id=>{
           const g=await import('/games/'+id+'.js')

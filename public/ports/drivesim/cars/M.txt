@@ -1,0 +1,34 @@
+BMW M VEHICLE ART CREDITS
+
+The four adapted works below are distributed under Creative Commons
+Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+m2.glb | BMW M2
+Manuel Contento, https://sketchfab.com/manuelcontento
+https://sketchfab.com/3d-models/bmw-m2-394feedd0a0742c595917c7b0f6edcad
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-070/394feedd0a0742c595917c7b0f6edcad.glb
+
+e46.glb | BMW M3 E46
+Márcio Meireles (MMC Works), https://sketchfab.com/marciomeireles
+https://sketchfab.com/3d-models/bmw-m3-e46-f1b00ff37d504629b10031da32bc7497
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-119/f1b00ff37d504629b10031da32bc7497.glb
+
+e92.glb | E92 Barnfind
+Tushar Singh, https://sketchfab.com/Tushar.Singh
+https://sketchfab.com/3d-models/e92-barnfind-550c4113c2a34b0693e9ee6e7773d840
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-147/550c4113c2a34b0693e9ee6e7773d840.glb
+This is the artist's fictional racing prototype, not a factory trim.
+
+f80.glb | BMW M3 Sedan topaz blue car
+stefrolland, https://sketchfab.com/stefrolland
+https://sketchfab.com/3d-models/bmw-m3-sedan-topaz-blue-car-981462d1149b48628fc3d8d993a3f959
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-122/981462d1149b48628fc3d8d993a3f959.glb
+
+DriveSim adaptations include rescaling, texture and mesh compression,
+wheel and caliper separation, corrected stance, new materials, lamps,
+cockpit fittings, gauges, exhaust effects and recolorable liveries.
+Garage images are local renders of the adapted assets.
+
+m1.glb | Original DriveSim geometry constructed in tools/cars/m1.mjs.
+Vehicle names and badges belong to their respective owners.

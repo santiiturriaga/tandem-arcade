@@ -1,6 +1,5 @@
 const items=['Poster','Clock','Portrait']
 const ink='#ffe1a0',white='#fff6df',mint='#a0f1d1',red='#ffa48b'
-const colors=[mint,ink,'#96cdff','#ff9a93','#d9afff','#cbef78','#ffabd8','#7be9f9']
 export const stride=24
 export const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
 // A change persists on the next circuit. Compare adjacent passes, including
@@ -33,7 +32,7 @@ export function stepCorridor(s,inputs,dt,cue){
     if(old<13&&l.d>=13)cue(s,l.pass?'whisper':'breath')
     if(l.d===stride){
       phase('look')
-      l.picks.fill(1);l.held.fill(0)
+      l.picks.fill(1);l.held.fill(0);l.locked=-1;l.operator=-1
       if(!l.pass)cue(s,'camera')
     }
   }else if(l.phase==='look'){
@@ -44,13 +43,18 @@ export function stepCorridor(s,inputs,dt,cue){
     let choice=-1
     for(let i=0;i<l.picks.length;i++){
       const key=inputs[i]||{},x=key.x||0
-      if(x&&x!==l.held[i]){
+      if((s.solo||!s.p[i].tool)&&x&&x!==l.held[i]){
+        l.locked=-1;l.operator=i
         l.picks[i]=(l.picks[i]+x+3)%3
         cue(s,'tape',0,i)
       }
       if(key.b&&!l.photo[i])cue(s,'camera',0,i)
       l.held[i]=x;l.photo[i]=!!key.b
-      if(key.ap&&!key.b&&(choice<0||l.picks[i]===l.answer))choice=i
+      if(!key.ap||key.b)continue
+      if(s.solo)choice=i
+      else if(!s.p[i].tool){
+        l.locked=l.picks[i];l.operator=i;cue(s,'lamp')
+      }else if(l.locked>=0){l.picks[i]=l.locked;choice=i;cue(s,'shutter')}
     }
     if(choice>=0){
       l.photo.fill(false)
@@ -88,30 +92,31 @@ export function drawCorridor(c,s,view){
   function cap(t,x,y,color=ink,align='center'){
     c.letterSpacing='2px';text(t.toUpperCase(),x,y,16,color,'bold 16px Consolas, monospace',align);c.letterSpacing='0px'
   }
-  if(previous){
-    c.fillStyle='#8e735627';c.fillRect(0,0,1280,720)
-    c.strokeStyle=ink;c.lineWidth=3
-    for(const x of [-1,1])for(const y of [-1,1]){
-      c.beginPath();c.moveTo(640+595*x,360+226*y);c.lineTo(640+595*x,360+266*y);c.lineTo(640+555*x,360+266*y);c.stroke()
-    }
-  }
-  cap('ROOM 707   /   '+(!l.pass?'First sighting':'Pass 0'+l.pass),40,42,ink,'left')
   const solved=Math.max(0,l.pass-1)+Number(!!l.pass&&!walk&&!study&&!l.wrong)
-  cap('Changes   '+solved+' / 3',1100,42,mint,'right')
+  cap('Room 707   /   '+solved+' of 3 changes',40,42,ink,'left')
   if(study&&l.pass){
-    cap(previous?'Photograph   /   Last pass':'What changed since the last pass?',640,42,previous?ink:white)
-    for(let i=0;i<3;i++){
-      const x=640+(i-1)*390,selected=view.local?l.picks.includes(i):l.picks[view.me||0]===i
-      const players=[]
-      l.picks.forEach((p,j)=>{if(p===i)players.push(j)})
-      c.fillStyle=selected?'#241e16e8':'#081316cb';c.fillRect(x-107,540,214,49)
-      c.strokeStyle=selected?ink:'#9879548c';c.lineWidth=selected?2:1;c.strokeRect(x-107,540,214,49)
-      text(items[i],x,565,26,selected?ink:white,'25px Georgia, serif')
-      if(!s.solo)players.forEach((p,j)=>text('P'+(p+1),x+(j-(players.length-1)/2)*33,610,16,colors[p]))
+    const lit=l.locked>=0,operator=l.operator>=0?l.operator:0
+    const camera=s.p[view.me]?.tool===1
+    const compare=view.local?'Hold Shift or / to compare':'Hold Shift to compare'
+    if(previous){
+      cap('Previous photograph',640,42,ink)
+      text('Release '+(view.local?'Shift or /':'Shift')+' to see the hall again',640,663,20,white)
+    }else{
+      const question=lit?'P'+(operator+1)+' lit the '+items[l.locked].toLowerCase()+'.':'What changed since the last pass?'
+      text(question,640,546,28,lit?mint:white,'28px Georgia,serif')
+      for(let i=0;i<3;i++){
+        const x=640+(i-1)*390,selected=(lit?l.locked:l.picks[operator])===i
+        const col=lit?mint:ink
+        c.fillStyle=selected?'#241e16e8':'#081316cb';c.fillRect(x-107,578,214,46)
+        c.strokeStyle=selected?col:'#9879548c';c.lineWidth=selected?2:1;c.strokeRect(x-107,578,214,46)
+        text(items[i],x,601,25,selected?col:white,'25px Georgia,serif')
+      }
+      const prompt=s.solo?'A / D   Choose      Space   Photograph':
+        view.local?lit?'P2   Press Enter to photograph the lit object':'P1   A / D to choose, press Space to light':
+        camera?lit?'Press Space to photograph the lit object':'Wait for a lamp to mark the change':
+        lit?'Object lit. A partner can now take the photo.':'A / D   Choose      Space   Light the object'
+      text(prompt+'         '+compare,640,669,19)
     }
-    if(l.misses||l.time>9)text('Hold '+(view.local?'Shift or /':'Shift')+' to compare. Release to see the hall again.',640,640,18,ink)
-    text(view.local?'A / D  or  ← / →   Choose       Shift  or  /   Photo       Space  or  Enter   Confirm':
-      'A / D   Choose          Hold Shift   Last pass          Space   Confirm',640,682,20)
   }else{
     const note=win?'The door opens.':l.wrong?items[l.picks[l.who]]+' stayed the same. Look again.':
       !walk&&l.pass?items[l.answer]+' changed.':!l.pass?'Remember the poster, the clock and the portrait.':

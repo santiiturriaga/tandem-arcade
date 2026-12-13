@@ -82,12 +82,16 @@ export function keys(t,seed,mode,size=2){
     until(()=>!s.scare&&s.p.every(p=>!p.arrival))
   }
   function entrance(){
-    assert.equal(timeName(s),'8:17 PM')
+    assert.equal(timeName(s),'5:17 PM')
     assert.equal(s.stage,-1)
     assert.equal(s.view,'intro')
     assert.equal(new Set(s.p.slice(0,count).map(p=>p.x+','+p.z)).size,count)
+    assert.deepEqual(s.p.map(p=>p.tool),s.p.map((_,i)=>i%2))
     wait(65);tap(last)
-    walk(...all(outside))
+    assert.equal(s.view,'walk')
+    // Every spawn has a straight route from the taxi to the entrance.
+    until(()=>s.p.slice(0,count).every(p=>nearby(p,s)===outside),()=>step(...forward),5)
+    step()
     if(last){
       step(...use.slice(0,last));step()
       assert.equal(level(s.p[last]),-1)
@@ -147,18 +151,18 @@ export function keys(t,seed,mode,size=2){
     assert.equal(s.trust,trust)
     assert.equal(s.stage,8)
     ride(0,2)
-    walk(service[0],last?service[1]:null)
-    const seat=last?1:0
+    const reader=last?1:0
     if(last){
-      tap(seat);wait(40)
-      assert.equal(s.panels[seat]?.view,'breaker')
-      tap(seat)
+      walk(service[1],service[0])
+      tap();wait(40)
+      assert.equal(s.panels[0]?.view,'breaker')
+      tap()
       assert.ok(s.breakers.every(value=>!value))
-      assert.ok(s.p[seat].hintTime>0)
-    }
-    tap()
+      assert.ok(s.p[0].hintTime>0)
+    }else walk(service[0])
+    tap(reader)
     assert.ok(s.schematic)
-    assert.equal(s.panels[0]?.view,'chart')
+    assert.equal(s.panels[reader]?.view,'chart')
     if(!last){
       wait(36);tap(0,notes[0]);walk(service[1])
       tap();wait(40)
@@ -166,8 +170,8 @@ export function keys(t,seed,mode,size=2){
     }
     for(let j=0;j<4&&s.stage===8;j++){
       assert.equal(s.breakerPick,j)
-      if(s.wiring[j])tap(seat)
-      if(s.stage===8)tap(seat,right[seat])
+      if(s.wiring[j])tap()
+      if(s.stage===8)tap(0,right[0])
     }
     assert.deepEqual(s.breakers,s.wiring)
     assert.equal(s.power,1)
@@ -175,7 +179,7 @@ export function keys(t,seed,mode,size=2){
     assert.ok(s.panels.every(v=>!v))
     ride(2,1)
   }
-  function identify(i,n){
+  function selectSign(i,n){
     const v=s.panels[i]
     assert.equal(v?.n,n)
     assert.equal(new Set(v.options).size,4)
@@ -183,9 +187,6 @@ export function keys(t,seed,mode,size=2){
     assert.notEqual(target,-1)
     for(let j=0;j<4&&v.pick!==target;j++)tap(i,right[i])
     assert.equal(v.pick,target)
-    tap(i)
-    assert.ok(v.identified)
-    assert.ok(!s.fixed.includes(n))
   }
   function rounds(){
     const order=roundTargets(s).sort((a,b)=>suites[b].x-suites[a].x)
@@ -193,19 +194,25 @@ export function keys(t,seed,mode,size=2){
     assert.equal(order.length,Math.min(6,2+Math.ceil(count/2)))
     assert.equal(new Set(order.map(n=>beforeRepairs[n])).size,order.length)
     assert.ok(order.every(n=>beforeRepairs[n]>0))
-    while(order.length){
-      const batch=order.splice(0,count)
-      walk(...batch.map(n=>suites[n]))
-      step(...use.slice(0,batch.length));wait(32)
-      for(const [i,n] of batch.entries())identify(i,n)
+    for(const n of order){
+      const camera=last?1:0
+      walk(suites[n],last?suites[n]:null)
+      step(...use.slice(0,2));wait(32)
+      selectSign(camera,n)
       const before=s.score
-      until(()=>batch.every(n=>s.fixed.includes(n)),()=>step(...use.slice(0,batch.length)),5)
-      step()
-      assert.equal(s.score,before+batch.length*280)
-      for(const n of batch){
-        assert.equal(s.observed[n],beforeRepairs[n])
-        assert.equal(s.signs[n],0)
+      if(s.solo)tap()
+      else{
+        wait(60,use[0])
+        assert.equal(s.panels[camera].identified,false)
+        step(use[0],use[camera])
       }
+      assert.equal(s.panels[camera].identified,true)
+      assert.ok(!s.fixed.includes(n))
+      until(()=>s.fixed.includes(n),()=>step(use[0]),5)
+      step()
+      assert.equal(s.score,before+280)
+      assert.equal(s.observed[n],beforeRepairs[n])
+      assert.equal(s.signs[n],0)
     }
     assert.equal(s.stage,s.trust===0?2:3)
     assert.ok(s.panels.every(v=>!v))
@@ -220,13 +227,24 @@ export function keys(t,seed,mode,size=2){
     walk(...all(desks[1]));tap(last)
     assert.equal(s.view,'piano')
     const score=s.score
-    // The opening sequence has at least two notes. A one-note guess replays it.
-    const misses=s.miss
-    wait(360);tap()
-    assert.equal(s.miss,misses+1)
-    assert.equal(s.pin,0)
     for(let pin=0;pin<s.code.length;pin++){
       const i=s.solo?0:pin
+      if(last){
+        wait(48);tap(i)
+        const same=s.p.findIndex((p,j)=>j!==i&&p.tool===s.p[i].tool)
+        if(same>=0)tap(same)
+        wait(90)
+        assert.equal(s.played,0)
+        const partner=s.p.findLastIndex(p=>p.tool!==s.p[i].tool)
+        tap(partner)
+      }
+      // The opening sequence has at least two notes. A one-note guess replays it.
+      if(pin===0){
+        const misses=s.miss
+        wait(360);tap()
+        assert.equal(s.miss,misses+1)
+        assert.equal(s.pin,0)
+      }
       let flashes=0
       for(let k=0;k<360;k++){
         const lit=s.blink>0
@@ -246,15 +264,50 @@ export function keys(t,seed,mode,size=2){
     if(s.solo){
       walk(power);tap();walk(copy)
     }else{
-      const posts=s.circuit?s.circuit.map(n=>stations[n]):seed%2?[power,copy]:[copy,power]
+      const posts=s.circuit?s.circuit.map(n=>stations[n]):[power,copy]
       assert.equal(new Set(posts).size,count)
+      if(count===2){
+        walk(copy,power);wait(90,...use)
+        assert.equal(s.copy,0)
+        assert.equal(s.cable,0)
+        step()
+      }
       walk(...posts)
       wait(90,...use.slice(0,last))
       assert.equal(s.copy,0)
       step()
     }
-    until(()=>s.stage===7,()=>step(...use),15)
+    until(()=>s.view==='possession',()=>step(...use),15)
     step()
+  }
+  function possession(){
+    assert.equal(s.view,'possession')
+    const scene=s.possession
+    assert.equal(scene.phase,'arrival')
+    until(()=>scene.phase==='hold',step,6)
+    const center=scene.aim===0?'KeyD':'KeyA'
+    if(last){
+      const aim=scene.aim
+      tap(1,aim===0?right[1]:local?'ArrowLeft':'KeyA')
+      assert.equal(scene.aim,aim)
+      wait(90,use[0])
+      assert.equal(scene.light,0)
+    }
+    tap(0,center)
+    assert.equal(scene.aim,1)
+    if(last){
+      tap(1)
+      assert.equal(scene.phase,'hold')
+      until(()=>scene.light>=.8,()=>step(use[0]),4)
+      assert.equal(scene.phase,'hold')
+      step(use[0],use[1])
+    }else{
+      until(()=>scene.light>=.8,step,4)
+      tap()
+    }
+    assert.equal(scene.phase,'release')
+    until(()=>s.view==='walk',step,4)
+    assert.equal(scene.progress,1)
   }
   function hallway(){
     assert.equal(s.stage,7)
@@ -274,9 +327,13 @@ export function keys(t,seed,mode,size=2){
       const change=loop.now^loop.before
       const answer=[1,2,4].indexOf(change)
       assert.notEqual(answer,-1)
-      for(let k=0;k<3&&loop.picks[last]!==answer;k++)tap(last,right[last])
-      tap(last)
-      assert.equal(loop.who,last)
+      for(let k=0;k<3&&loop.picks[0]!==answer;k++)tap(0,right[0])
+      tap()
+      if(last){
+        assert.equal(loop.phase,'look')
+        tap(1)
+      }
+      assert.equal(loop.who,last?1:0)
       assert.equal(loop.wrong,false)
     }
     until(()=>s.view==='dialogue')
@@ -319,8 +376,8 @@ export function keys(t,seed,mode,size=2){
     entrance();interviews();basement(trust);rounds()
     if(trust===0)piano()
     else circuit()
-    hallway();roof(verdict)
+    possession();hallway();roof(verdict)
     return s
   }
-  return {s,all,use,right,notes,step,until,wait,tap,walk,ride,entrance,interviews,vote,basement,identify,rounds,finish}
+  return {s,all,use,right,notes,step,until,wait,tap,walk,ride,entrance,interviews,vote,basement,selectSign,rounds,finish}
 }

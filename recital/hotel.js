@@ -1,5 +1,5 @@
 import {suitePositions,suiteObstacles} from './suiteLayout.js'
-import {rng} from '../lib/kit.js'
+import {rng,clamp} from '../lib/kit.js'
 import {obstacles} from './serviceLayout.js'
 
 export const anomalies=['Nothing unusual','Floating suitcase','Shadow at the window','Clock running backwards','Upside-down chair','Writing on the wall','Handprints on the glass']
@@ -74,7 +74,7 @@ export function hotelState(seed,size){
   for(const n of check)signs[n]=kinds.pop()
   return {check,signs,observed:Array(6).fill(null),fixed:[],panels:Array(size).fill(null),
     storm:false,stormTime:0,bolt:0,nextBolt:4+pick()*8,rumble:0,dawn:0,
-    minutes:20*60+17,incident:0,stormSeed:seed^0x3809aa,
+    minutes:17*60+17,incident:0,stormSeed:seed^0x3809aa,
     power:1,breakers:[false,false,false,false],breakerPick:0,
     wiring:shuffle([true,false,true,pick()>.5]),schematic:false,
     frequencies:Array.from({length:size},()=>1+Math.floor(pick()*7)),
@@ -90,7 +90,7 @@ export const timeName=s=>{
 }
 // No real-time deadline. The next act is earned by doing the work.
 export function nightTick(s,dt,cue){
-  const chapter=s.stage<0?1217:s.stage===0?1223:s.stage===1?1230+s.heard.filter(Boolean).length*27:
+  const chapter=s.stage<0?1037:s.stage===0?1043:s.stage===1?1060+s.heard.filter(Boolean).length*55:
     s.stage===8?1332:s.stage===6?1400+s.fixed.length*9:s.stage===2||s.stage===3?1516:
     s.stage===7?1580:s.stage===9?1738:1808
   s.minutes=Math.max(chapter,Math.min(chapter+8,s.minutes+dt*.16))
@@ -129,14 +129,24 @@ export function survey(s,i,key,dt,cue,tell){
   if(v.time<.21)return
   if(key.bp){s.panels[i]=null;return}
   const dir=key.x||key.y
+  const lamp=!s.solo&&!s.p[i].tool
+  if(lamp){
+    v.beam=clamp((v.beam||0)+dt*(key.a?2.5:-.98),0,1)
+    s.p[i].focus=key.a
+    return
+  }
+  const light=s.solo||s.panels.some((a,j)=>a?.n===n&&!s.p[j].tool&&a.beam>=.85)
   if(!v.identified){
     if(dir&&dir!==s.old[i]){v.pick=(v.pick+dir+4)%4;v.error=0;cue(s,'tape',0,i)}
     if(!key.ap)return
+    if(!light){v.wait=1;cue(s,'tape',0,i);return}
+    s.p[i].flash=1;cue(s,'shutter')
     if(v.options[v.pick]!==s.signs[n]){s.miss++;v.error=1.8;cue(s,'error',0,i);return}
     v.identified=true;v.error=0;cue(s,'switch',0,i)
     return
   }
-  v.repair=Math.min(1,Math.max(0,v.repair+dt*(key.a?.82:-.34)))
+  const steady=s.solo?key.a:s.panels.some((a,j)=>a?.n===n&&!s.p[j].tool&&s.p[j].focus)
+  v.repair=Math.min(1,Math.max(0,v.repair+dt*(steady?.82:-.34)))
   if(v.repair<1)return
   s.panels.forEach((a,j)=>{if(a?.view==='survey'&&a.n===n)s.panels[j]=null})
   cue(s,'success');s.score+=280

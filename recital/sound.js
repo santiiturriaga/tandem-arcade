@@ -465,7 +465,7 @@ export function createSound(ctx,master){
     if(dark&&!wasDark&&!skip&&place==='lobby')runDown(t)
     if(!dark&&wasDark)nextBar=bar=0
     if(musicOn&&now+.105>=nextBar)measure(Math.max(t,nextBar))
-    if(t>=weatherAt)storm(t)
+    if(t>=weatherAt&&(s.storm||dark))storm(t)
     const ghost=g&&location(s,g)===zone?bearing(p,g.x,g.z):null
     if(playing&&!remaining){
       for(const [i,actor] of [...s.p,g].entries()){
@@ -500,7 +500,8 @@ export function createSound(ctx,master){
       const window=clamp(Math.max(Math.abs(p.x)-13,Math.abs(localZ)-5)/5,0,1)
       const wind=.95+.14*Math.sin(now*.78)+.1*Math.sin(now*1.42)
       const shelter=zone==='boiler'?.006:zone==='corridor'?.023:cab?.123:outside?.178:.063+.078*window
-      const rainVol=shelter*wind*(s.storm?1.22:1)*(1-.78*(s.dawn||0))*(hidden?.48:1)*(remaining?.14:1)
+      const intensity=s.storm?1.22:dark?1:cab?.69:.48
+      const rainVol=shelter*wind*intensity*(1-.78*(s.dawn||0))*(hidden?.48:1)*(remaining?.14:zone==='possession'?.32:1)
       const lean=outside||cab?0:.32*window*(Math.abs(p.x)>13?Math.sign(p.x)*Math.cos(p.yaw):Math.sign(localZ)*Math.sin(p.yaw))
       target(rainL.gain,rainVol*(1-lean),.18)
       target(rainR.gain,rainVol*(1+lean),.18)
@@ -513,7 +514,7 @@ export function createSound(ctx,master){
       target(horn.frequency,hidden?630:3400/(1+.052*source.d))
       target(menace.gain,dark&&!s.dawn&&playing&&!remaining&&!focus?.51+danger*.46:0,.19)
       target(wet.gain,hidden?.21:outside||cab?.14:zone==='corridor'?.72:zone==='boiler'?.58:.46)
-      scenes.update(s,zone,t,target,focus||remaining||hidden)
+      scenes.update(s,zone,t,target,focus||remaining||hidden,me)
       if(ghost){
         target(bootPan.pan,ghost.side*.93,.025)
         target(boots.frequency,(hidden?920:6500)/(1+.1*ghost.d)*(ghost.behind?.71:1),.031)

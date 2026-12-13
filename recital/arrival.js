@@ -1,8 +1,10 @@
 import * as T from 'three'
-import {atelier,PI,sides,surface,radial} from '../mystery/world/noirKit.js'
+import {atelier,PI,sides,surface,radial,oval} from '../mystery/world/noirKit.js'
 import {skyline,pavement,downpour} from './streetWeather.js'
 import {meridian} from './streetHotel.js'
 import {yellowCab} from './streetCab.js'
+import {arrivalDuration} from './streetLayout.js'
+import {traffic} from './curbTraffic.js'
 
 const {sin,cos,max,min}=Math
 const ease=t=>{t=max(0,min(1,t));return t*t*(3-2*t)}
@@ -16,6 +18,20 @@ function avenue(k){
     for(let j=0;j<12;j++){
       c.fillStyle='#231c2385';c.fillRect(j*44,128+rnd()*101,25,160)
     }
+    for(let j=0;j<4;j++){
+      const x=42+j*129
+      c.fillStyle='#46312b';c.fillRect(x,0,3,66)
+      oval(c,x,66,18,8,'#4d2b25')
+      oval(c,x,71,15,4,'#fffad9')
+      radial(c,x,79,56,[[0,'#ffefb788'],[1,'#ffe1a800']])
+    }
+    for(const x of [115,185,347,426]){
+      oval(c,x,121+(x%3)*7,10,14,'#423035')
+      oval(c,x,166+(x%3)*7,21,35,'#443035')
+      oval(c,x-1,114+(x%3)*7,19,4,'#362935')
+    }
+    c.fillStyle='#261c29';c.fillRect(0,178,w,6);c.fillRect(0,221,w,35)
+    c.fillStyle='#efb966';c.fillRect(0,185,w,3)
     for(let i=0;i<=6;i++){
       c.fillStyle='#191a20';c.fillRect(i*84,0,7,h)
     }
@@ -33,6 +49,15 @@ function avenue(k){
     box(x,ht,-21.939,7.706,.287,.482,0x514857,marble)
     plane(x,1.606,-21.94,6.676,2.646,0xb9c9d5,shop,[0,PI,0])
     plane(x,3.436,-22.01,7.036,.828,0xffffff,signs[(9+i)%5],[0,PI,0])
+    box(x,3.912,-22.116,7.394,.102,.518,0x82735e,marble)
+    box(x,.183,-22.089,7.32,.378,.322,iron)
+    if(i%2===0){
+      for(let j=-12;j<=12;j++){
+        const cloth=j%2?0xe4d2a2:i%4?0x63323b:0x245056
+        box(x+j*.278,2.875,-22.482,.279,.055,1.064,cloth,undefined,[-.322,0,0])
+        box(x+j*.278,2.625,-22.987,.279,.183,.041,cloth)
+      }
+    }
     for(let j=0;j<3;j++){
       box(x-3.622+j*3.621,1.971,-22.039,.264,4.125,.345,0x3f404b)
       for(let y=5.036;y<ht-.5;y+=2.66){
@@ -93,18 +118,18 @@ function avenue(k){
 }
 
 export function buildArrival(scene){
-  scene.fog=new T.FogExp2(0x233649,.033)
-  scene.background=new T.Color(0x0b192c)
+  scene.fog=new T.FogExp2(0xadacaa,.029)
+  scene.background=new T.Color(0x7394ac)
   const cab=new T.Group(),batch=new T.Group()
   cab.name='5T93 • Fifth Avenue Cab Co.'
   scene.add(cab)
   const k=atelier(batch,1938)
   const flush=group=>{k.finish();group.add(...batch.children)}
   const faces=Array.from({length:6},(_,i)=>surface(128,128,(c,w,h)=>{
-    c.fillStyle='#0a131d';c.fillRect(0,0,w,h)
+    c.fillStyle='#213442';c.fillRect(0,0,w,h)
     if(i===3)return
     const sky=c.createLinearGradient(0,0,0,128)
-    sky.addColorStop(0,'#a1c5e0');sky.addColorStop(.39,'#34516c');sky.addColorStop(.62,'#0c1622')
+    sky.addColorStop(0,'#c9d8e1');sky.addColorStop(.39,'#7897ab');sky.addColorStop(.62,'#1d2c36')
     c.fillStyle=sky;c.fillRect(0,0,w,h)
     c.filter='blur(3px)';c.fillStyle='#ffbe6c'
     for(let y=24;y<72;y+=18)for(let x=9;x<120;x+=17)if(k.rnd()>.5)c.fillRect(x,y,8,14)
@@ -113,8 +138,9 @@ export function buildArrival(scene){
   const env=new T.CubeTexture(faces)
   env.colorSpace=T.SRGBColorSpace;env.needsUpdate=true
   Object.assign(k.gold,{envMap:env,combine:T.AddOperation,reflectivity:.31})
-  const ride=yellowCab(k,cab,flush)
-  const clouds=skyline(k)
+  const ride=yellowCab(k,cab,flush,scene)
+  const flow=traffic(k,scene,flush)
+  skyline(k)
   pavement(k,cab);avenue(k);meridian(k)
   for(const s of sides){
     k.pool(s*2.7,1.59,-41.45,3.88,0xff9d44,1.43)
@@ -122,9 +148,9 @@ export function buildArrival(scene){
   }
   flush(scene)
   const rain=downpour(scene,k,cab)
-  const moon=new T.HemisphereLight(0xb4d5ff,0x938095,.927)
-  const rim=new T.DirectionalLight(0xafcdfa,.887)
-  rim.position.set(1,3,-1.5);scene.add(moon,rim)
+  const sky=new T.HemisphereLight(0xd5ebff,0xb79689,1.92)
+  const rim=new T.DirectionalLight(0xffdc9d,2.27)
+  rim.position.set(7,4,2.4);scene.add(sky,rim)
   const door=new T.PointLight(0xffcf88,6.76,8,1.78)
   door.position.set(.16,3.478,-43.236);scene.add(door)
   const curb=new T.PointLight(0xffcb75,11,11,1.54)
@@ -133,33 +159,63 @@ export function buildArrival(scene){
   inside.position.set(.417,1.513,-.275);cab.add(inside)
   let phase=0,last='intro',resume=0
   function update(t,mode,reduced=false){
-    if(mode==='walk'&&last==='intro')resume=max(4.65,phase)
+    if(mode==='walk'&&last==='intro')resume=max(11.45,phase)
     last=mode
     const time=phase=mode==='intro'?t:resume+t
-    const depart=max(0,time-4.65),brake=max(0,3.8-time)
-    const x=-.829+brake*brake*.78-2.486*depart*depart
-    cab.position.set(x,-.125,-35.128+min(1.76,.088*brake*brake+.146*depart*depart))
-    cab.rotation.y=.08*ease(depart/1.4)*(1-ease((depart-2.6)/.86))-.094*ease(brake/2.3)
-    cab.visible=x> -39
-    inside.intensity=time<4?.48:.038
-    if(cab.visible)ride(time,time<4,reduced)
-    rain(time,reduced)
-    const flash=reduced?0:Math.max(0,1-Math.abs((time+7.1)%13.2-13)*5)
-    moon.intensity=.927+flash*.552
-    clouds.color.setScalar(.62+.48*flash)
+    const leave=max(0,time-11.45),brake=max(0,6.2-time)
+    // Cruise at a constant speed until the exterior reverse angle. Match
+    // the derivative at the cut so the last four metres read as braking.
+    const approach=brake>1.6?5.04*(brake-.8):1.575*brake*brake
+    const away=1.968*leave*leave
+    const lane=ease((approach-.13)/10.75),merge=ease(away/13.6)
+    const x=-.565+approach-away
+    cab.position.set(x,-.125,-35.63+3.67*lane+2.8*merge)
+    const steer=(p,d,w)=>-Math.atan(6*d*p*(1-p)/w)
+    const yaw=steer(min(1,max(0,(approach-.13)/10.75)),3.67,10.75)-steer(min(1,away/13.6),2.8,13.6)
+    const rock=reduced?0:.016*sin(min(1,max(0,(time-5.91)/.56))*PI*2)
+    cab.rotation.set(0,yaw,rock,'YXZ')
+    cab.visible=x> -38
+    inside.intensity=time<11.1?.71:.11
+    ride(time,mode==='intro',reduced)
+    rain(time,reduced);flow(time)
   }
   function film(cam,t,reduced=false){
-    if(t<4){
-      const turn=ease((t-.674)/2.475),roll=reduced?0:.006*(1-turn)*sin(17.6*t)
-      cam.position.set(1.113-.316*turn,1.316+roll,-.173-.169*turn).applyQuaternion(cab.quaternion).add(cab.position)
-      cam.rotation.set(-.012+.274*turn,2.034-1.963*turn+cab.rotation.y,roll*.52,'YXZ')
-      cam.fov=66-7*turn
+    const shot=(x,y,z,a,b,c,fov)=>{
+      cam.position.set(x,y,z);cam.lookAt(a,b,c);cam.fov=fov
+    }
+    const {x,z}=cab.position
+    if(t<2.6){
+      // Start out in the rain. The cab comes through the elevated tracks
+      // and grows into frame as the camera descends to headlamp height.
+      const u=t/2.6
+      shot(10.5-3.19*u,3.27-2.36*u,-36.12-2.14*u,
+        x-1.05,1.89-.89*u,z+.87,38+2*u)
+    }else if(t<4.6){
+      const turn=ease((t-2.64)/1.94),roll=reduced?0:.006*sin(t*17.6)
+      cam.position.set(.49-.225*turn,1.231+roll,-.202-.11*turn).applyQuaternion(cab.quaternion).add(cab.position)
+      cam.rotation.set(-.04+.132*turn,1.697-1.00*turn+cab.rotation.y,roll*.53,'YXZ')
+      cam.fov=69-4*turn
+    }else if(t<7.22){
+      const u=(t-4.6)/2.62
+      shot(-5.65+3.12*u,.57+.51*u,-38.44-1.82*u,
+        x-.16+.64*u,1.07-.21*u,z-.37,36+2*u)
+    }else if(t<11.42){
+      // Hold the rear doorway in profile for both footfalls and the latch.
+      const u=(t-7.22)/4.2
+      const dolly=ease((t-7.51)/1.96)
+      shot(-1.46+1.53*dolly+.16*u,1.02+.31*u,-39.68-1.84*dolly,
+        -.19-.25*dolly,.78+.16*u,-36.85-.53*u,41-4*dolly)
+    }else if(t<13.5){
+      const u=(t-11.42)/2.08,p=ease(u)
+      shot(2.68-1.06*u,1.29+.27*u,-40.78-.19*u,
+        -.095-4.37*p,1.03+.27*u,-36.94+.86*u,52+2*u)
     }else{
-      const drive=ease((t-4.48)/2.127),sweep=ease((t-6.004)/1.996)
-      const x=(1.967-drive*.956)*(1-sweep),y=1.449+.161*sweep,z=-38-.721*(1-sweep)
-      cam.position.set(x,y,z)
-      cam.rotation.set(-.03*(1-drive)+.094*drive+.056*sweep+.104*sin(PI*sweep),(2.461-.713*drive)*(1-sweep),0,'YXZ')
-      cam.fov=57+9*sweep
+      // Match directly into the walking camera at the foot of the runner.
+      const u=ease((t-13.5)/(arrivalDuration-13.5))
+      const bob=reduced?0:sin(PI*u)*.024*sin(17*u)
+      cam.position.set(-.84+.24*u,1.61+bob,-38.70-1.75*u)
+      cam.rotation.set(.477-.257*u+.082*sin(PI*u),-.102*(1-u),0,'YXZ')
+      cam.fov=61+5*u
     }
   }
   update(0,'intro')

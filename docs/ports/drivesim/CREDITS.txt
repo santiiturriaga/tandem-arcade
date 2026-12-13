@@ -1,0 +1,32 @@
+DRIVESIM
+
+The expressways, mountain pass and coastal roads are original interpretations of
+Tokyo, Yokohama, Hakone, Shonan, Big Sur and Amalfi. Coastal towns are fictional.
+See scenery/CREDITS.txt for texture sources. The circuit layouts use mapped data.
+See circuits/credits.html for track sources, licenses and downloads.
+
+See cars/CREDITS.txt for the vehicle credits and the index of additional models.
+See audio/CREDITS.txt for engine recordings, authors, licenses and modifications.
+This project has no affiliation with any car manufacturer, game or map mod.
+
+The following Poly Haven resources are available under CC0.
+https://polyhaven.com/license
+
+Asphalt 02 — color, roughness, normal
+https://polyhaven.com/a/asphalt_02
+Concrete Wall 007 — wall and ceiling color
+https://polyhaven.com/a/concrete_wall_007
+Qwantani Sunset (Pure Sky) — sunset
+https://polyhaven.com/a/qwantani_sunset_puresky
+Evening Road 01 (Pure Sky) — day
+https://polyhaven.com/a/evening_road_01_puresky
+Kloppenheim 07 (Pure Sky) — night
+https://polyhaven.com/a/kloppenheim_07_puresky
+Kloofendal Overcast (Pure Sky) — cloud cover
+https://polyhaven.com/a/kloofendal_overcast_puresky
+
+Sky photographs were resized and compressed to WebP. The game adjusts their
+exposure, sun, atmospheric scattering, color and cloud cover in real time.
+
+Fonts are Barlow and Barlow Condensed. Software, icon and font notices are
+in THIRD-PARTY.txt.

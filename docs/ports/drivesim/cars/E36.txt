@@ -1,0 +1,19 @@
+DriveSim | BMW M3 E36 interpretation
+e36.glb, fitted trim and garage/e36.webp
+
+Based on "BMW M3 E46" by Márcio Meireles (MMC Works).
+https://sketchfab.com/marciomeireles
+https://sketchfab.com/3d-models/bmw-m3-e46-f1b00ff37d504629b10031da32bc7497
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-119/f1b00ff37d504629b10031da32bc7497.glb
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+DriveSim rescaled the source, reworked the materials, separated the wheels
+and compressed the meshes. The E36 adaptation changes the wheelbase, stance,
+roof, glass, fenders, hood and trunk. The game adds bespoke front and rear
+fascias, lamps, trim, exhausts and cockpit fittings. The garage thumbnail is
+a local render of the adaptation.
+
+This is an artistic approximation. Parts of the E46 cabin, side panels and
+wheels remain recognizable. Vehicle names and marks belong to their owners.
+No endorsement by the original artist or vehicle manufacturer is implied.
