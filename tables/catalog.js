@@ -1,0 +1,32 @@
+export const tables=[
+  ['chess','Chess','Giza Plateau, Egypt','#ffc577',
+    'Lead riders and foot guards across the sands of Giza. Checkmate the other king.',
+    'Select a piece, then a lit square. You can also drag a piece to move it.',
+    'White opens. Pawns promote to queens automatically.','strategy horses pyramids'],
+  ['four','Four in a Row','Volcano rim','#ff8067',
+    'Drop a disc into the rack above a lava lake. Connect four before your opponent does.',
+    'Pick any open column. The disc falls to the lowest empty space.',
+    'A line can run across, up or diagonally.','connect four volcano'],
+  ['words','Word Hunt','Café terrace, Paris','#fcd88a',
+    'Find the longest words in a tray of letters. You get five turns each and one point per letter.',
+    'Trace or tap neighboring letters, including diagonals. Use at least three, then submit.',
+    'Tap the last letter to undo it. Hint lights the start of a possible word.','spelling coffee france'],
+  ['cards','Cabin Cards','Above the clouds','#91e8ff',
+    'Find more pairs than your opponent before the flight lands.',
+    'Turn over two cards with the same number to claim a pair and play again.',
+    'Remember the cards your opponent flips. There are ten pairs in the deck.','memory matching plane'],
+  ['fleet','Fleet Search','North Atlantic','#6ce0ea',
+    'Find five hidden ships before your opponent finds yours. Watch the horizon as the storm rolls in.',
+    'Choose a square to search. Switch to My fleet to see where the other player has looked.',
+    'Ships occupy two to four squares and never share an edge.','battleship ocean raft ships'],
+  ['reversi','Reversi','Niagara Falls','#78e8cb',
+    'Flip the most discs on a raft at the edge of the falls.',
+    'Place a disc on a marked square to trap a line of your opponent’s discs between two of yours.',
+    'Corners cannot be flipped. Take them when you can.','raft waterfalls flip'],
+  ['draughts','Checkers','The Oval Office','#e5bd7e',
+    'Take the other side’s pieces or trap them behind your own in the Oval Office.',
+    'Select a checker, then move diagonally forward. Jump over an opponent to capture.',
+    'Jumps are mandatory. Reach the back row to crown a checker and move both ways.','draughts washington']
+].map(([id,title,place,color,goal,controls,tip,tags])=>({meta:{
+  id,title,place,color,goal,controls,tip,tags,table:true,genre:'Classics',dimension:'3D',maxPlayers:2,target:1000
+}}))

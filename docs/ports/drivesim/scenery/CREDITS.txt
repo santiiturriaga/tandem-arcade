@@ -1,0 +1,19 @@
+DRIVESIM SCENERY
+
+The coastal vegetation, village facades and shop signs are original procedural
+artwork. All three road trips feature fictional landscapes and businesses.
+
+Unmodified 1K diffuse maps from Poly Haven, released under CC0
+https://polyhaven.com/license
+
+Rock Wall 02 by Rob Tuytel
+https://polyhaven.com/a/rock_wall_02
+rock_wall_02.jpg
+
+Forest Ground 01 by Rob Tuytel
+https://polyhaven.com/a/forrest_ground_01
+forrest_ground_01.jpg
+
+Rocky Terrain by Amal Kumar
+https://polyhaven.com/a/rocky_terrain
+rocky_terrain.jpg

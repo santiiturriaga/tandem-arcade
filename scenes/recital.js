@@ -1,3 +1,8 @@
+import {makeGear} from '../recital/gear.js'
+import {makeSecrets} from '../recital/secretWorld.js'
+import {makeFinder} from '../recital/viewfinder.js'
+import {createPossession} from '../recital/possession.js'
+import {previousView} from '../recital/corridor.js'
 import {buildArrival} from '../recital/arrival.js'
 import {approachHeight} from '../recital/streetLayout.js'
 import {prepareBasement,prepareRoof} from '../recital/service.js'
@@ -105,6 +110,9 @@ export function createScene(_T,renderer,initial){
   const place=f=>f===-1?street:spaces[f]
   const arrival=buildArrival(street)
   const hall=buildHouse(scene)
+  const secret=[makeSecrets(scene,0)],finder=makeFinder()
+  const motion=initial.p.map(()=>({stride:0,focus:0}))
+  let possession,gear,borrowed=-1,lastTime=0
   const techs=[],guests=[],swatch=new T.DataTexture(new Uint8Array([204,204,204,255]),1,1)
   swatch.needsUpdate=true
   const panels=switches(scene,initial.circuit)
@@ -140,6 +148,7 @@ export function createScene(_T,renderer,initial){
     const next=constructors[j].next()
     if(!next.done)return
     ready[j]=next.value
+    if(j===1||j===2)secret[3-j]=makeSecrets(maps[j],3-j)
     maps[j]?.traverse(o=>{
       if(o.material?.map)textures.add(o.material.map)
       if(o.material?.envMap)textures.add(o.material.envMap)
@@ -181,6 +190,24 @@ export function createScene(_T,renderer,initial){
   function draw(s,view,c){
     const walk=s.view==='walk',split=view.local&&walk&&!s.scare,frames=split?2:1
     const W=renderer.domElement.width,H=renderer.domElement.height
+    const dt=clamp(view.time-lastTime,0,.1)||0
+    lastTime=view.time
+    if(s.view==='possession'){
+      load(0)
+      possession??=createPossession()
+      borrowed=s.trust+1
+      possession.update(s,reduced,guests[borrowed],visitor)
+      renderer.render(possession.scene,possession.camera)
+      overlay(c,s,view,reduced)
+      return
+    }
+    if(borrowed>=0){
+      const {root}=guests[borrowed]
+      scene.add(root)
+      root.position.set(...actorLocation(borrowed))
+      root.rotation.set(0,-.58,0)
+      borrowed=-1
+    }
     if(s.scare){
       frights.update(s,reduced)
       renderer.render(frights.scene,frights.camera)
@@ -194,7 +221,9 @@ export function createScene(_T,renderer,initial){
     }
     if(s.view==='corridor'){
       load(3).update(s,cam,view,reduced,fast)
-      renderer.render(loop,cam);overlay(c,s,view,reduced)
+      renderer.render(loop,cam)
+      if(previousView(s.loop,view))finder(c,1280,s.t,reduced)
+      overlay(c,s,view,reduced)
       return
     }
     const talk=s.view==='dialogue',speaker=s.reading===2?3:s.reading+1
@@ -206,7 +235,8 @@ export function createScene(_T,renderer,initial){
     flash.intensity=blue.intensity=1.04*smooth(bolt/.69)*(1-s.dawn)
     if(needed(-1))arrival.update(s.street,'walk',reduced)
     if(needed(0)){
-      hall.update(s.t,dark,flicker,fast,s.dawn,bolt)
+      const daylight=s.storm?Math.max(0,1-s.stormTime*.52)*.24:.82-.29*s.heard.filter(Boolean).length
+      hall.update(s.t,dark,flicker,fast,s.dawn,bolt,daylight)
       const t=(s.t+1.48)%7.6
       const faulty=!reduced&&!s.storm&&(t<.21||t>.55&&t<.65||t>1.24&&t<1.67)
       lamp.intensity=s.power?(faulty?.05:1.93):.04
@@ -252,6 +282,11 @@ export function createScene(_T,renderer,initial){
       const who=split?i:view.me,p=s.p[who],w=1280/frames
       const [yaw,pitch]=who===view.me&&view.eye?view.eye:[p.yaw,p.pitch]
       const f=area(who),floor=place(f),panel=s.panels[who]
+      const lens=motion[who],camera=p.tool===1||s.solo&&!!panel&&panel.view!=='breaker'
+      const aim=walk&&!panel&&!p.hidden&&p.focus
+      lens.focus+=(Number(!!aim)-lens.focus)*(reduced?1:1-Math.exp(-dt*15))
+      lens.stride+=(Number(walk&&!panel&&!p.hidden&&p.moving&&!reduced)-lens.stride)*(1-Math.exp(-dt*13))
+      secret[f]?.(s,split?{me:who}:view)
       if(torch.parent!==floor)floor.add(torch,torch.target,fill,portrait)
       cam.aspect=w/720
       if(talk){
@@ -284,16 +319,21 @@ export function createScene(_T,renderer,initial){
         cam.position.set(q.x,1.43,q.z-.76)
         cam.rotation.set(-.055,.42+.28*sin(yaw),0,'YXZ');cam.fov=67
       }else{
-        const move=p.moving&&!reduced
         const eye=who===view.me&&view.position||p
-        cam.position.set(eye.x,1.61+(move?.018*sin(2*p.step):0)+(f===-1?approachHeight(eye.z):0),eye.z)
-        cam.rotation.set(pitch+(f===-1?.15:0),-yaw,move?.003*sin(p.step):0,'YXZ')
-        cam.fov=split?74:66
+        const sway=lens.stride*(1-lens.focus*.72),side=.029*sway*sin(p.step)
+        const bob=.034*sin(2*p.step)*sway+(reduced?0:.004*sin(s.t*1.67))
+        cam.position.set(eye.x+side*cos(yaw),1.61+bob+(f===-1?approachHeight(eye.z):0),eye.z+side*sin(yaw))
+        cam.rotation.set(pitch+(f===-1?.22:0)+.003*sway*cos(2*p.step),-yaw,.006*sway*sin(p.step),'YXZ')
+        cam.fov=(split?74:66)-(camera?14:5)*lens.focus
       }
       cam.updateProjectionMatrix();cam.updateMatrixWorld();cam.getWorldDirection(dir)
       torch.position.copy(cam.position);torch.position.y-=.18
       torch.target.position.copy(cam.position).addScaledVector(dir,5)
-      torch.intensity=(f===2&&!s.power?1:dark)*(p.hidden?.3:panel?3.4:!walk?0:12.8)*(1-.44*flicker)*(1-s.dawn)
+      const matched=panel?.view==='survey'?s.panels.find((a,j)=>a?.n===panel.n&&!s.p[j].tool&&a.beam>0)?.beam||0:0
+      const uv=matched||(!camera?lens.focus:0),strobe=reduced?0:p.flash
+      torch.angle=.51-uv*.18;torch.color.set(uv>.08?0xb5a2ff:0xffe4b4)
+      const beam=panel?4.2+(panel.view==='survey'?matched*11:0):p.lamp?11.8:0
+      torch.intensity=walk&&!p.hidden?(beam+uv*13+strobe*41)*(1-.29*flicker):0
       fill.position.copy(cam.position);fill.intensity=dark*(p.hidden?.45:1.3)
       portrait.position.copy(cam.position);portrait.position.y+=.35;portrait.position.x-=.34
       portrait.intensity=talk?(speaker===3?2.02:1.24):0
@@ -305,6 +345,16 @@ export function createScene(_T,renderer,initial){
       if(split)renderer.setScissor(start,0,width,H)
       renderer.render(floor,cam)
       if(walk){
+        if(s.entered&&!panel&&!p.hidden&&!p.map&&p.arrival<=0){
+          gear??=makeGear()
+          gear.pose(p.tool,p,s.t,cam.aspect,!!p.focus,lens.focus,strobe,reduced)
+          const clear=renderer.autoClear
+          try{
+            renderer.autoClear=false
+            renderer.clearDepth()
+            renderer.render(gear.scene,gear.camera)
+          }finally{renderer.autoClear=clear}
+        }
         const project=(x,y,z)=>{
           point.set(x,y,z)
           if(!visible(cam.position,point))return null
@@ -312,6 +362,8 @@ export function createScene(_T,renderer,initial){
           return Math.abs(point.x)>.98||Math.abs(point.y)>.97||Math.abs(point.z)>1?null:[w*(point.x+1)/2,(1-point.y)*360]
         }
         c.save();c.beginPath();c.rect(i*w,0,w,720);c.clip();c.translate(i*w,0)
+        if(camera&&(lens.focus>.33||panel)&&!p.map)finder(c,w,s.t,reduced,strobe)
+        if(strobe>.01){c.fillStyle='rgba(247,252,255,'+(.29*strobe*strobe)+')';c.fillRect(0,0,w,720)}
         drawWalk(c,s,view,who,w,project)
         c.restore()
       }
@@ -319,7 +371,7 @@ export function createScene(_T,renderer,initial){
     if(split){renderer.setScissorTest(false);renderer.setViewport(0,0,W,H)}
     overlay(c,s,view,reduced)
   }
-  return {scene,foreground:frights.scene,inspection:street,annex,other:[cellar,roof,loop],draw,
+  return {scene,foreground:frights.scene,inspection:street,annex,get other(){return [cellar,roof,loop,gear?.scene,possession?.scene]},draw,
     sound(s,me){sound??=music(createSound);sound?.update(s,me)},
     performance(on){fast=on},
     pause(on){sound?.pause(on)},

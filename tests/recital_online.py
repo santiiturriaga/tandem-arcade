@@ -2,7 +2,7 @@
 
 Only same-floor walks are shortened via the dev inspector. Both Chromium
 processes use real keyboard input, game clocks, and network delivery for
-the street, lifts, conversations, repairs, puzzles and votes.
+the street, lifts, conversations, paired investigations, possession, puzzles and votes.
 """
 import argparse
 import asyncio
@@ -78,6 +78,7 @@ async def start(pages):
     for i, p in enumerate(pages):
         assert await p.evaluate("window.tandem().room==='connected'")
         assert await p.evaluate('window.tandem().active') == dict(id='recital', mode='online', me=i, seed=seed)
+    assert await inspect(pages, 's.p.map(p=>[p.tool,p.lamp])') == [[0, False], [1, False]]
     print('PASS identical online setup', seed, file, flush=True)
     return file
 
@@ -175,58 +176,60 @@ async def basement(pages):
     host, guest = pages
     await lift(pages, 0, 2)
     await capture(pages, 'basement')
-    await travel(pages, 24, 25)
-    await guest.keyboard.press('Space')
-    await wait(pages, "s.panels[1]?.view==='breaker' && s.panels[1].time>.3")
-    await guest.keyboard.press('Space')
-    await wait(pages, 's.p[1].hintTime>0 && !s.breakers.some(Boolean) && !s.schematic')
+    await wait(pages, 's.p.every(p=>p.lamp)')
+    await guest.keyboard.down('f')
+    await wait(pages, '!s.p[1].lamp && s.p[0].lamp')
+    await guest.keyboard.up('f')
+    await wait(pages, '!s.p[1].toolHeld')
+    await travel(pages, 25, 24)
     await host.keyboard.press('Space')
-    await wait(pages, "s.panels[0]?.view==='chart' && s.panels[1]?.view==='breaker' && s.schematic")
+    await wait(pages, "s.panels[0]?.view==='breaker' && s.panels[0].time>.3")
+    await host.keyboard.press('Space')
+    await wait(pages, 's.p[0].hintTime>0 && !s.breakers.some(Boolean) && !s.schematic')
+    await guest.keyboard.press('Space')
+    await wait(pages, "s.panels[1]?.view==='chart' && s.panels[0]?.view==='breaker' && s.schematic")
     await capture(pages, 'wiring')
     wiring = await inspect(pages, 's.wiring')
     for j, on in enumerate(wiring):
         if j:
-            await guest.keyboard.press('d')
-            await wait(pages, f's.breakerPick==={j} && !s.old[1]')
+            await host.keyboard.press('d')
+            await wait(pages, f's.breakerPick==={j} && !s.old[0]')
         if on:
-            await guest.keyboard.press('Space')
+            await host.keyboard.press('Space')
             await wait(pages, f's.breakers[{j}]')
         if not any(wiring[j+1:]):
             break
-        await wait(pages, "s.panels[0]?.view==='chart' && !s.power")
+        await wait(pages, "s.panels[1]?.view==='chart' && !s.power")
     await wait(pages, 's.stage===6 && s.power===1 && !s.panels.some(Boolean)')
     assert await inspect(pages, 's.breakers') == wiring
     await capture(pages, 'restored')
     print('PASS independent lift, chart interlock, paired breaker panel and lights', wiring, flush=True)
 
 
-async def survey(pages, rooms):
-    # Open two different panels. Finishing one repair must leave the other
-    # player's pending repair and selection intact.
-    await travel(pages, *(15+n for n in rooms))
-    await both(pages[:len(rooms)], lambda p: p.keyboard.press('Space'))
-    for i, n in enumerate(rooms):
-        await wait(pages, f's.panels[{i}]?.n==={n} && s.panels[{i}].time>.3')
-    if len(rooms) == 2:
+async def survey(pages, n, first):
+    host, guest = pages
+    await travel(pages, 15+n, 15+n)
+    await both(pages, lambda p: p.keyboard.press('Space'))
+    await wait(pages, f"s.panels.every(v=>v?.view==='survey' && v.n==={n} && v.time>.3)")
+    if first:
         await capture(pages, 'surveys')
-    picks = await inspect(pages, 's.panels.map(v=>v?.options.indexOf(s.signs[v.n]))')
-    for i, n in enumerate(rooms):
-        assert 0 <= picks[i] < 4
-        for step in range(picks[i]):
-            await pages[i].keyboard.press('d')
-            await wait(pages, f's.panels[{i}]?.pick==={step+1} && !s.old[{i}]')
-        await pages[i].keyboard.press('Space')
-        await wait(pages, f's.panels[{i}]?.identified && !s.fixed.includes({n})')
-    for i, n in enumerate(rooms):
-        await pages[i].keyboard.down('Space')
-        if i == 0 and len(rooms) == 2:
-            await wait(pages, 's.panels[0]?.repair>.15 && !s.panels[1]?.repair')
-            await capture(pages, 'repair')
-        await wait(pages, f'!s.panels[{i}] && s.fixed.includes({n}) && !s.signs[{n}]')
-        await pages[i].keyboard.up('Space')
-        if i+1 < len(rooms):
-            await wait(pages, f's.panels[1]?.n==={rooms[1]} && s.panels[1].identified && s.panels[1].pick==={picks[1]}')
-    await wait(pages, '!s.miss && !s.panels.some(Boolean)')
+    pick = await inspect(pages, 's.panels[1].options.indexOf(s.signs[s.panels[1].n])')
+    assert 0 <= pick < 4
+    for step in range(pick):
+        await guest.keyboard.press('d')
+        await wait(pages, f's.panels[1]?.pick==={step+1} && !s.old[1]')
+    if first:
+        # A correct photograph without the lamp cannot identify the disturbance.
+        await guest.keyboard.press('Space')
+        await wait(pages, 's.panels[1]?.wait && !s.panels[1].identified && !s.miss')
+    await host.keyboard.down('Space')
+    await wait(pages, 's.panels[0]?.beam>=.9 && !s.panels[1].identified')
+    await guest.keyboard.press('Space')
+    if first:
+        await wait(pages, 's.panels[1]?.identified && s.panels[1].repair>.1 && !s.fixed.length')
+        await capture(pages, 'repair')
+    await wait(pages, f'!s.panels.some(Boolean) && s.fixed.includes({n}) && !s.signs[{n}] && !s.miss')
+    await host.keyboard.up('Space')
 
 
 async def rounds(pages):
@@ -245,12 +248,12 @@ async def rounds(pages):
     await capture(pages, 'scare')
     await wait(pages, "!s.scare && s.view==='walk' && s.stage===6 && !s.end")
     print('PASS shared hallway scare and recovery', kind, flush=True)
-    await survey(pages, rooms[:2])
-    await survey(pages, rooms[2:])
+    for j, room in enumerate(rooms):
+        await survey(pages, room, j == 0)
     await wait(pages, 's.stage===2 && !s.signs.some(Boolean)')
     fixed, observed = await inspect(pages, '[s.fixed,s.observed]')
     assert fixed == rooms and all(observed[n] == signs[n] for n in rooms)
-    print('PASS independent inspections and repairs', [701+n for n in rooms], flush=True)
+    print('PASS paired lamp and camera repairs', [701+n for n in rooms], flush=True)
 
 
 async def piano(pages):
@@ -264,7 +267,9 @@ async def piano(pages):
     await wait(pages, "s.view==='piano'")
     await audio(pages)
     for i, p in enumerate(pages):
-        await wait(pages, f's.pin==={i} && s.played===s.code[s.pin] && s.clock>s.playAt-.35')
+        await wait(pages, f's.pin==={i} && !s.armed && !s.played && s.clock>.35')
+        await pages[1-i].keyboard.press('Space')
+        await wait(pages, f's.pin==={i} && s.armed && s.played===s.code[s.pin] && s.clock>s.playAt-.35')
         notes = await inspect(pages, 's.played')
         assert 1 <= notes <= 4
         for digit in range(2, notes+1):
@@ -272,8 +277,31 @@ async def piano(pages):
             await wait(pages, f's.digit==={digit} && !s.old[{i}]')
         await capture(pages, f'dial{i+1}')
         await p.keyboard.press('Space')
-    await wait(pages, "s.view==='walk' && s.stage===7 && s.pin===2 && !s.miss")
+    await wait(pages, "s.view==='possession' && s.stage===7 && s.pin===2 && !s.miss")
     print('PASS both piano dials', await inspect(pages, 's.code'), flush=True)
+
+
+async def possession(pages):
+    host, guest = pages
+    await wait(pages, "s.possession.phase==='arrival' && s.possession.clock>1")
+    await capture(pages, 'arrival')
+    await wait(pages, "s.possession.phase==='hold'")
+    aim = await inspect(pages, 's.possession.aim')
+    assert aim in (0, 2)
+    await guest.keyboard.press('Space')
+    await wait(pages, "s.possession.early && !s.possession.light && s.possession.phase==='hold'")
+    await host.keyboard.press('d' if aim == 0 else 'a')
+    await wait(pages, 's.possession.aim===1 && !s.old[0]')
+    await host.keyboard.down('Space')
+    await wait(pages, "s.possession.light>=.9 && s.possession.phase==='hold'")
+    await capture(pages, 'possession')
+    await guest.keyboard.press('Space')
+    await wait(pages, "s.possession.phase==='release'")
+    await host.keyboard.up('Space')
+    await wait(pages, 's.possession.progress>.4')
+    await capture(pages, 'release')
+    await wait(pages, "s.view==='walk' && s.possession.progress===1 && !s.miss")
+    print('PASS early shutter rejected, centered lamp and camera release', flush=True)
 
 
 async def corridor(pages):
@@ -303,11 +331,13 @@ async def corridor(pages):
         await player.keyboard.up('Shift')
         await wait(pages, '!s.loop.photo.some(Boolean)')
         if answer != 1:
-            await player.keyboard.press('a' if answer == 0 else 'd')
-        await wait(pages, f's.loop.picks[{i}]==={answer} && s.loop.picks[{1-i}]===1')
-        await player.keyboard.press('Space')
+            await host.keyboard.press('a' if answer == 0 else 'd')
+        await wait(pages, f's.loop.picks[0]==={answer} && s.loop.picks[1]===1')
+        await host.keyboard.press('Space')
+        await wait(pages, f"s.loop.phase==='look' && s.loop.locked==={answer} && s.loop.operator===0")
+        await guest.keyboard.press('Space')
         phase = 'escape' if number == 3 else 'turn'
-        await wait(pages, f"s.loop.phase==='{phase}' && s.loop.who==={i} && !s.miss")
+        await wait(pages, f"s.loop.phase==='{phase}' && s.loop.who===1 && !s.miss")
     await host.keyboard.up('w')
     await dialogue(pages, 2, 'tenant')
     await wait(pages, "s.view==='walk' && s.stage===9 && s.seal")
@@ -376,6 +406,7 @@ async def run(pages, base):
     await basement(pages)
     await rounds(pages)
     await piano(pages)
+    await possession(pages)
     await corridor(pages)
     await rooftop(pages)
     reports = await both(pages, lambda p: p.evaluate(
@@ -423,7 +454,7 @@ async def main(base):
                 print(await p.evaluate("""() => {
                     const {state:s,room,paused}=window.tandem?.()||{}
                     return s ? [s.view,s.stage,s.clock,s.p,s.reading,s.line,s.trust,s.verdict,s.signed,s.choices,
-                        s.breakers,s.wiring,s.check,s.fixed,s.panels,s.pin,s.digit,s.loop,s.tuning,s.frequencies,
+                        s.breakers,s.wiring,s.check,s.fixed,s.panels,s.pin,s.digit,s.armed,s.possession,s.loop,s.tuning,s.frequencies,
                         s.message,s.scare,s.ghost,paused] : room
                 }"""), flush=True)
             await capture(pages, 'failure')

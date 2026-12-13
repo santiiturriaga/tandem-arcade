@@ -2,12 +2,12 @@
 
 [Open Tandem](https://santiiturriaga.github.io/tandem-arcade/)
 
-A co-op arcade with 34 games for one to eight players. Scroll the cabinet or use the arrow keys. Select **Play now** to pick a mode. **All games** opens the searchable library with a 3D filter. The arcade, library and game details rotate among 111 real gameplay captures. Pause the slideshow or use **Next scene** to browse manually. Automatic rotation stops during play, offscreen or when reduced motion or data saving is enabled.
+An arcade with 49 games for one to eight players. Each card shows its player limit. Scroll the cabinet or use the arrow keys. Select **Play now** to pick a mode. **All games** opens the searchable library with 3D, multiplayer, solo and classics filters. The arcade, library and game details rotate among 155 real gameplay captures. Pause the slideshow or use **Next scene** to browse manually. Automatic rotation stops during play, offscreen or when reduced motion or data saving is enabled.
 
 - **Online** — Create a room and copy the invite. Your friend opens it and chooses Join room. Either player can suggest a game and the other confirms. Keep both tabs open, especially the host's. You can switch games without making another room.
-- **Shared keyboard** — Player 1 uses WASD, Space and Left Shift. Player 2 uses the arrows, Enter and slash. Deep Cut passes the keyboard between turns.
+- **Shared keyboard** — Player 1 uses WASD, Space and Left Shift. Player 2 uses the arrows, Enter and slash. Choose **Pass & play** at a classic table to share one screen.
 - **Solo** — Each game includes either a companion or a one-player variant. Click or right-click for the two actions. Drag from a held click to steer. The arrow keys also work. A keyboard is best for precise moves and text answers.
-- **Pause** — Use the top-right button or Esc. Press F or the expand button for fullscreen. The browser can reserve Esc for leaving fullscreen.
+- **Pause** — Use the top-right button or Esc. Use the expand button for fullscreen. In The Hotel, F toggles the flashlight. Imported games have their own menus and may keep running while the arcade menu is open. The browser can reserve Esc for leaving fullscreen.
 - **Saving** — Favorites, best scores, medals, solved cases and play counts use this browser's local storage. They do not sync between machines. Clearing site data will remove them.
 
 ## Group parties
@@ -16,8 +16,8 @@ Choose **Start an 8-player party** from a game or the Create room panel. Copy th
 
 - **Murder Mystery** lets groups split up, question guests independently and work on different tables in pairs. Larger groups need more follow-up interviews. Everyone votes on the final accusation.
 - **The Hotel** adds workstations and lock dials as more players arrive. **Roll a Fat Friend** adds lanes, with one independent pilot for odd-sized groups.
-- **Starhold** adds enemy waves and a tougher boss. **Undertow** gives the crew six chests per diver. In **Deep Cut**, everyone answers at once and each different correct pick after the first earns a bonus.
-- The remaining 28 games use **Team Cup** for three or more. Pairs play the same challenge with live standings, and the last player in an odd group gets the solo helper. The cup ends when every pair finishes or after three minutes.
+- **Starhold** adds enemy waves and a tougher boss. **Undertow** gives the crew six chests per diver. **Chimpillion** accepts the first valid answer from the group. **DriveSim** shares a private convoy and **Alpine Descent** puts the party on a private slope.
+- The 28 other two-control arcade games use **Team Cup** for three or more. Pairs play the same challenge with live standings, and the last player in an odd group gets the solo helper. The cup ends when every pair finishes or after three minutes.
 
 Each computer adjusts its graphics separately. First-person movement, ship and diver steering and lateral rolling can respond locally before the host confirms the action. Final positions, interactions and results follow the shared simulation. Network delays can still cause corrections. Pause and choose **Graphics** for a lighter 3D pass on a slower device.
 
@@ -45,22 +45,33 @@ The interiors, actors and instruments are rendered in real time from the meshes 
 Walk up the steps, check in with Alma and meet the guests. Whoever gets the spare key changes how you reach Room 707. Investigate the disturbances, restore the lights and resolve the call by sunrise. The night moves forward as you solve the case. There is no death, lives counter or deadline. Scares never reset your work.
 
 - **Walk** with WASD. Turn with Q/E or drag. Use Space to interact. Hold Shift to walk quietly and see the map. The elevator takes each player to the next objective independently.
-- **Play together** by sharing clues and coordinating the repairs. In split screen Player 2 uses arrows, Enter and slash. During a vote, everyone signs and the host breaks a tie.
+- **Play together** with a UV inspection lamp and a press camera. The lamp operator holds Space to illuminate a disturbance while the photographer chooses what changed and presses Space. On your own, you have both tools. Watch for loose fittings that might open. In split screen Player 2 uses arrows, Enter and slash, with period for the flashlight. During a vote, everyone signs and the host breaks a tie.
 - **Revisit the hotel** to meet six different callers. Your case history and the paths you’ve taken are saved on this browser. No microphone is used. Play at a comfortable volume.
 
 ## Roll a Fat Friend
 
 [Start a run](https://santiiturriaga.github.io/tandem-arcade/#game=rollmate) through three sky islands. The runner pushes with W and dashes with Space. The roller hops with Space and holds it to glide. Both steer. Time your dash and hop together for a star magnet. Use Shift to swap roles. Player 2 on a shared keyboard uses the arrows, Enter and slash.
 
-## Deep Cut
+## More of your games
 
-Free, unlimited five-question runs. Choose a topic or mix all six, and use the 30-second clock or relaxed mode. Guess on the same prompt, then compare your answers. Different correct picks earn a team bonus.
+- [Alpine Descent](https://santiiturriaga.github.io/tandem-arcade/#game=alpine) loads its own resort screen. Choose a private party for up to eight players or a solo run. Everyone starts at Roundhouse. Meet on the same mountain to see each other.
+- [DriveSim](https://santiiturriaga.github.io/tandem-arcade/#game=drivesim) supports eight drivers in a free drive or traffic race. In [Crown of Crestwood](https://santiiturriaga.github.io/tandem-arcade/#game=greymere) the host chooses the save and presses Enter. The second player joins automatically.
+- [Chimpillion](https://santiiturriaga.github.io/tandem-arcade/#game=chimpillion) replaces the previous trivia slot. Choose from ten topics and work together through seven prompts. Old Deep Cut links and favorites open Chimpillion.
+- Sunward, Fractle Island, TIDEFALL, Joyshift and Neoncade are solo. Each game keeps its own controls and save format. See [PORTS.md](PORTS.md) for the three live integrations and the six versioned browser exports.
 
-The 91 prompts have 4,545 curated answer entries across music, television, movies, gaming, anime and wildcard topics. Rarity is an editorial ranking. Open-ended lists have gaps. Alternate spellings and some small typos are accepted. Local pixel art from Sunward is combined with a real-time 3D flight scene.
+## 3D classics
+
+Play against the computer, share a screen or invite a second player. Click a square, drag a piece, or move the cursor with the arrows and press Space. Drag outside the board to orbit, right-drag to look around, scroll to zoom, and press R to reset. In Chess and Fleet Search, select **Close-up** to inspect a piece or ship. **Overhead** or O frames the grid from above.
+
+- [Chess at Giza](https://santiiturriaga.github.io/tandem-arcade/#game=chess) features mounted riders and marching figures. Select a piece to see its legal moves. Promotion defaults to a queen.
+- [Fleet Search](https://santiiturriaga.github.io/tandem-arcade/#game=fleet) takes place in the North Atlantic. Search for five ships on the other grid and inspect your own with **My fleet**. Pass & play covers the board between turns.
+- Drop discs above a volcano in Four in a Row, trace words on a Paris terrace in Word Hunt, match Cabin Cards in flight, play Checkers in the Oval Office and flip discs on a raft at Niagara Falls in Reversi.
+
+[Listen to the seven scores](https://santiiturriaga.github.io/tandem-arcade/classics.mp3). Each 13-second excerpt is rendered from the Web Audio score. In play, the music changes with the match. The **Music** switch keeps game effects on.
 
 ## Rendering and privacy
 
-Twenty titles support real-time 3D. WebGL scenes load on demand. Murder Mystery and The Hotel need WebGL 2. The other titles have a fallback on browsers without it. Games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
+WebGL scenes load on demand. Murder Mystery, The Hotel, the classics and some imported games need WebGL 2. The arcade action games simulate at 120 fixed steps per second and draw at the browser's refresh rate. Actual FPS depends on the game, display, browser, power settings and GPU. The FPS readout is available from pause in the action games.
 
 GitHub Pages serves the game files. PeerJS provides signaling for online rooms. Room codes try WebRTC first. Shared party links and the fallback for restricted networks use an encrypted relay. To force a room code onto the same service, [relay mode](https://santiiturriaga.github.io/tandem-arcade/?relay=1) connects through the public EMQX or HiveMQ WebSocket brokers. Both peers should refresh before creating a new room. These free services have no availability guarantee. Peers and connection services can see network addresses, so share your code only with someone you trust. Room codes and standard party links have two seats. Group links have eight seats. No identity checks or anti-cheat are required. Firewalls, VPNs or the public connection service can affect connectivity. No microphone, camera or accounts are needed.
 
@@ -75,10 +86,15 @@ python tests/browser.py
 python tests/group_first_person.py http://127.0.0.1:4381/
 python tests/rooms.py http://127.0.0.1:4381/ alibi undertow frost
 python tests/trivia.py http://127.0.0.1:4381/
+python tests/tables.py http://127.0.0.1:4381/
+python tests/tables_online.py http://127.0.0.1:4381/
+python tests/ports_online.py --build docs
 ```
 
 For a full simulated two-browser case, pass the development server URL to `python tests/case_online.py`. Add `--party` to test a fresh two-person relay link. It uses the development inspector to time real keyboard events and read the discovered evidence. `tests/render_rate.py` samples uncapped browser callbacks, which can differ substantially from displayed frame rate.
 
 To refresh the game captures, run `python tests/capture.py` with a production preview on port 4381, and `python tests/scenes.py` with the Vite dev server on port 4397. Use `python tests/first_person.py --capture` and `python tests/recital.py --capture` for the two first-person games with that Vite server and Pillow. To check the two-browser investigation flow with travel shortcuts, run `python tests/recital_online.py`. Use `python tests/gallery.py` to check the rotating gameplay frames. Rebuild afterward. The 3D studio harness draws the same game state, scene and in-game HUD used during play. The browser menu, pause controls and shared score are outside the captured canvas.
+
+With the development server on port 4397, use `python tests/table_gallery.py` to capture all 21 classic scenes, and `python tests/table_music.py --capture` to rebuild the MP3 with FFmpeg. Hosted Alpine and Crown require the production origin for their private party adapters. The `--build docs` option serves local files inside the test browser at that origin while loading the actual hosted games and using a disposable encrypted group.
 
 Third-party notices are included in [NOTICES.txt](public/NOTICES.txt).

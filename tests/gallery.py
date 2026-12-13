@@ -32,9 +32,11 @@ with sync_playwright() as pw:
     assert hero.evaluate('el=>el.stopped()')
     page.locator('nav [data-tab=all]').click()
     cards = page.locator('#grid game-preview')
-    assert cards.count() == 34
+    assert cards.count() == 49
+    assert cards.evaluate_all('els=>els.slice(0,7).map(el=>el.dataset.id)') == [
+        'alibi','recital','drivesim','sunward','chimpillion','greymere','alpine']
     frames = cards.evaluate_all('els=>els.flatMap(el=>el.frames)')
-    assert len(set(frames)) == len(frames) == 111
+    assert len(set(frames)) == len(frames) == 155
     for start in range(0, len(frames), 6):
         page.evaluate("""urls => Promise.all(urls.map(async url=>{
             const img=new Image()
@@ -43,9 +45,9 @@ with sync_playwright() as pw:
             if(!img.naturalWidth) throw Error(url)
         }))""", frames[start:start+6])
     page.emulate_media(reduced_motion='no-preference')
-    page.locator('#grid [data-game=deepcut]').click()
+    page.locator('#grid [data-game=chimpillion]').click()
     panel = page.locator('#modal game-preview')
-    assert panel.get_attribute('data-id') == 'deepcut'
+    assert panel.get_attribute('data-id') == 'chimpillion'
     assert panel.evaluate('el=>el.index') != 0
     page.get_by_role('button', name='Next scene').click()
     page.wait_for_function("!document.querySelector('#modal game-preview').loading")

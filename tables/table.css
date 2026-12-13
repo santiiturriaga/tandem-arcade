@@ -1,0 +1,49 @@
+#bonus.tabletop{display:grid;place-items:center;overflow:hidden;isolation:isolate;background:#101923;touch-action:none}
+.tabletop canvas{outline:none}
+.table-caption,.table-match,.table-hint,.table-bar,.table-pass{position:absolute;pointer-events:none}
+.table-caption{left:2.2%;top:3.4%;line-height:1;color:white;text-shadow:0 2px 6px #201314b0}
+.table-place{font-size:clamp(10px,1vw,15px);font-weight:800;text-transform:uppercase;letter-spacing:.14em}
+.table-name{font:italic 900 clamp(28px,3.2vw,60px)/1.05 'Barlow Condensed',sans-serif;letter-spacing:.005em;text-transform:uppercase}
+.table-match,.table-bar{left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px #0002;border:1px solid #ffffff38;background:#0e1923e8;color:#f8f7ef;max-width:97%;padding:4px;border-radius:18px}
+.table-match{top:max(12px,2.1%);border-radius:36px;gap:0}
+.table-match .seat{line-height:1.15;padding:9px 18px;border-radius:24px;font-size:clamp(13px,1.15vw,18px);white-space:nowrap;color:#e3e8edc7;font-weight:600}
+.table-match .moving,.tabletop .strong,.table-pass button{background:var(--accent);color:#13202a}
+.table-hint{bottom:13%;left:2%;font-size:14px;text-shadow:0 1px 4px #100912,0 2px 12px #100912;font-weight:600}
+.table-bar{bottom:max(14px,2.25%,env(safe-area-inset-bottom));padding:6px 7px 6px 17px;gap:22px;pointer-events:auto;width:max-content}
+.table-actions{display:flex;gap:6px}
+.table-actions button,.table-pass button{border-radius:12px;min-height:39px;font-size:15px;padding:0 16px;white-space:nowrap}
+.table-actions button:not(.strong){background:#ffffff19}
+.table-actions button:hover,.table-pass button:hover{background:white;color:#122136}
+.move-text{display:flex;flex-direction:column;gap:2px;line-height:1.12}
+.move-text b{color:var(--accent);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.move-text span{font-size:16px;overflow-wrap:anywhere}
+.table-pass{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;font-size:26px;background:#081727;pointer-events:auto}
+@media(max-width:1150px){.table-hint{display:none}}
+@media(max-width:850px){
+ .table-place{display:none}.table-name{font-size:23px}.table-match .seat{padding:8px 11px}
+ .table-actions button{padding:0 11px;font-size:13px;min-height:32px}
+ .move-text span{font-size:14px}.table-bar{gap:10px;bottom:7px}.table-match{top:8px}
+}
+@media(max-width:660px){
+ .table-caption,.table-actions .recenter{display:none}
+ .table-match{left:10px;transform:none;top:12px}
+ .table-match .seat{font-size:12px;padding:8px}
+ .table-bar{max-width:97vw;flex-wrap:wrap;justify-content:center;gap:5px;text-align:center;padding:6px 12px}
+ .move-text{min-width:115px;flex:1}.move-text b{font-size:11px}.move-text span{font-size:13px}
+ .table-actions button{font-size:12px;padding:0 8px}
+}
+@media(max-height:490px){.table-match .seat{padding:4px 10px;font-size:12px}.table-bar{bottom:3px;padding:3px 6px 3px 12px}.table-caption{top:9px}.move-text{flex-direction:row;align-items:center;gap:8px}}
+
+.table-music{position:absolute;top:max(14px,2.1%);right:max(116px,10vw);padding:10px 14px;border-radius:50px;background:#0e1923df;border:1px solid #ffffff38;font-size:14px}
+.table-music[aria-pressed=true]::before{content:'';width:12px;height:14px;background:var(--accent);clip-path:polygon(0 40%,22% 40%,22% 93%,0 93%,0 40%,40% 40%,40% 0,60% 0,60% 100%,40% 100%,40% 40%,80% 40%,80% 22%,100% 22%,100% 83%,80% 83%,80% 40%)}
+.tabletop .table-name,.tabletop .table-place{text-shadow:0 2px 5px #070d16c9,0 1px 20px #0009}
+.tabletop .move-text{min-width:130px}
+@media(max-width:960px){.table-music{font-size:12px;right:max(98px,12vw);padding:8px}}
+@media(max-width:700px){.table-music{right:12px;top:60px}.table-actions:has(.inspect) .recenter{display:inline-flex}.table-pass{z-index:1}}
+@media(max-height:490px){.table-music{top:53px;right:12px}}
+
+@media(max-width:530px){
+ .table-bar{flex-direction:column;align-items:center;padding:6px 6px;min-width:190px}
+ .table-actions{gap:3px}.table-actions button{font-size:11px;padding:0 7px;min-height:30px}
+ .tabletop .move-text{min-width:0;max-width:82vw}.table-match .seat{padding:8px 6px}
+}

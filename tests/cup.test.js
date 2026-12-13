@@ -15,7 +15,7 @@ test('only the 28 duo games enter the cup with a party',()=>{
     assert.equal(isCup(id,2),false)
     assert.equal(isCup(id,8),true)
   }
-  for(const id of ['undertow','starhold','rollmate','alibi','recital','deepcut'])
+  for(const id of ['undertow','starhold','rollmate','alibi','recital','chimpillion','drivesim','greymere','alpine','sunward','fractle','tidefall','joyshift','blina','chess','cards','four','words','draughts','fleet','reversi'])
     for(const n of [3,8])assert.equal(isCup(id,n),false)
 })
 

@@ -220,3 +220,9 @@ h1,h1.long{font-size:clamp(46px,12vw,66px);margin:0 0 8px}.hero-actions{margin-t
 }
 @media(max-height:750px){.modal-cover{aspect-ratio:2.65}.panel{gap:12px;padding:20px 25px}.panel .goal{margin:0}.panel .btn{height:42px}}
 @media(max-height:550px){.modal-cover{display:none}.panel{gap:11px;padding:18px 22px}.panel h2{font-size:25px}}
+
+@media(max-width:1530px){.filters{flex-wrap:wrap}#pills{order:3;width:100%}}
+@media(max-width:480px){.info{gap:5px}.info .player-word{display:none}}
+#stage[data-game="recital"]::after{display:none}
+#stage[data-game="recital"] #hud{opacity:.27;transition:opacity .24s}
+#stage[data-game="recital"] #hud:is(:hover,:focus-within){opacity:1}

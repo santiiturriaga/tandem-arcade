@@ -547,11 +547,11 @@ export function buildHouse(scene){
   const halos=house.children.find(m=>m.geometry?.getAttribute('haloSize'))?.material
   const warm=new T.Color(0xffe6d0),cold=new T.Color(0x6cbbdc)
   const day=new T.Color(0x553935),night=new T.Color(0x112330)
-  function update(t,dark=0,flicker=0,performance=false,dawn=0,bolt=0){
+  function update(t,dark=0,flicker=0,performance=false,dawn=0,bolt=0,daylight=0){
     dark*=1-dawn
     const live=(1-dark*.957)*(1-flicker*.968)
-    hemi.intensity=.118+.942*live
-    key.intensity=.169+.504*live
+    hemi.intensity=.118+.942*live+.45*daylight
+    key.intensity=.169+.504*live+.57*daylight
     hemi.color.copy(warm).lerp(cold,dark)
     key.color.copy(warm).lerp(cold,dark)
     scene.fog.color.copy(day).lerp(night,dark)
@@ -560,13 +560,13 @@ export function buildHouse(scene){
     k.basic.color.setRGB(.038+live,.021+live*.987,.015+live*.947)
     if(halos)halos.opacity=live
     k.flash.value=Math.max(0,sin((.7-bolt)*26))*bolt*1.18
-    k.pane.color.setScalar(1-.284*dark+.996*k.flash.value+.6*dawn)
+    k.pane.color.setScalar(1-.284*dark+.996*k.flash.value+.6*dawn+.64*daylight)
     k.marquee.color.setScalar(.042+.958*live)
     k.dial.color.copy(k.marquee.color)
-    k.morning.value=dawn
-    k.drops.opacity=.66-.42*dawn
+    k.morning.value=Math.max(daylight,dawn)
+    k.drops.opacity=.66-.42*k.morning.value
     k.rain.map.offset.set(-t*.186%1,t*.724%1)
-    k.rain.opacity=(.69-.227*dark)*(1-dawn)
+    k.rain.opacity=(.69-.227*dark)*(1-k.morning.value)
     dust.visible=!performance
     dust.position.set(.104*sin(t*.19),.16*sin(t*.317),.183*cos(t*.18))
     dust.material.opacity=.253+.147*live

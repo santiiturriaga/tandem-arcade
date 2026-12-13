@@ -1,0 +1,87 @@
+VEHICLE ART CREDITS
+
+The vehicle models listed below are adapted under Creative Commons Attribution
+4.0 International (CC BY 4.0). The same license applies to the adapted GLB
+files and the garage preview images rendered from them. Other vehicles and previews are listed in CLASSICS.txt,
+AUDI-BMW.txt, M.txt, ICONS.txt, UTILITY.txt, COMPACT.txt, ROADSTERS.txt,
+E36.txt and G80.txt.
+https://creativecommons.org/licenses/by/4.0/
+
+BMW M4 Competition M Package — 𝙎𝙍𝙏 𝙋𝙚𝙧𝙛𝙤𝙢𝙖𝙣𝙘𝙚™ (TheRealSRT)
+https://sketchfab.com/TheRealSRT
+https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b
+GLB and embedded license record preserved by lukaizj in car-mod-saas
+https://github.com/lukaizj/car-mod-saas/blob/main/public/models/ATTRIBUTION.md
+
+[FREE] BMW M3 E30 — Martin Trafas (TinoD2, previously Bexxie)
+https://sketchfab.com/TinoD2
+https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422
+Adapted from the optimized version distributed by Auto Atlas
+https://github.com/ahnuchen/auto-atlas
+
+Ferrari 458 Italia — vicent091036
+https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6
+Distributed in the Three.js examples under CC BY 4.0
+https://github.com/mrdoob/three.js/blob/dev/examples/webgl_materials_car.html
+https://github.com/mrdoob/three.js/issues/23089
+The game identifies the open-top car depicted in this artwork as a 458 Spider.
+
+BMW M4csl — Mpgs Studios (mpgs.studio)
+https://sketchfab.com/mpgs.studio
+https://sketchfab.com/3d-models/bmw-m4csl-b53782a00cc240a191d5d7d005af1423
+Source GLB preserved in BMW-web-site
+https://github.com/tolqinovm01/BMW-web-site/blob/a59f381724e19ff943965b383510c50362315d37/public/models/bmw-m4.glb
+The CSL also has rebuilt surface normals, a mirrored front wheel, revised
+trim and an instrument display with moving gauges.
+
+svj.glb | Lamborghini Aventador SVJ SDC ( FREE )
+SDC PERFORMANCE™️ (https://sketchfab.com/3Duae)
+https://sketchfab.com/3d-models/lamborghini-aventador-svj-sdc-free-784e4656aca649cca55d6b18740a19b2
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-012/784e4656aca649cca55d6b18740a19b2.glb
+
+c4s.glb | Porsche 911 C4S 2020 Aerokit
+JK3Dstudios (https://sketchfab.com/JK3Dstudio)
+https://sketchfab.com/3d-models/porsche-911-c4s-2020-aerokit-ee69c474a1cc4085944cde4cb7ae87db
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-019/ee69c474a1cc4085944cde4cb7ae87db.glb
+
+urus.glb | ( FREE ) Lamborghini Urus - SDC Carbone Edition
+SDC PERFORMANCE™️ (https://sketchfab.com/3Duae)
+https://sketchfab.com/3d-models/free-lamborghini-urus-sdc-carbone-edition-647849f2b10e42a39365a0f572968f5e
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-033/647849f2b10e42a39365a0f572968f5e.glb
+
+The SDC Urus is based on Lamborghini Urus 2018 by Kai Xiang (CC BY 4.0).
+https://sketchfab.com/kirikom9000
+https://sketchfab.com/3d-models/lamborghini-urus-2018-32964087f5d24c3e90482724ddfc2fef
+
+turbo.glb | FREE 1975 Porsche 911 (930) Turbo
+Lionsharp Studios (archived credit: Karol Miklas (https://sketchfab.com/karolmiklas))
+https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-042/8568d9d14a994b9cae59499f0dbed21e.glb
+
+The Porsche 930 vehicle design is credited to Porsche AG by Lionsharp Studios.
+
+p1.glb | Free McLaren P1 GTR
+ALIEEEN (archived credit: Desiccated_Lemon (https://sketchfab.com/Desiccated_Lemon))
+https://sketchfab.com/3d-models/free-mclaren-p1-gtr-d805bec04cf5407fa7c036c20c726d39
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-044/d805bec04cf5407fa7c036c20c726d39.glb
+
+gemera.glb | Free Koenigsegg Gemera
+ALIEEEN (archived credit: Desiccated_Lemon (https://sketchfab.com/Desiccated_Lemon))
+https://sketchfab.com/3d-models/free-koenigsegg-gemera-8bae74bd359940508717afb5c1f212a3
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-148/8bae74bd359940508717afb5c1f212a3.glb
+
+The above six source files are archived in Objaverse by the Allen Institute
+for AI, https://huggingface.co/datasets/allenai/objaverse. Individual art
+licenses and source attributions are also embedded in the GLBs. Additional
+vehicles are credited in the accompanying CLASSICS.txt.
+
+Adaptations include reorientation, metric scaling, geometry simplification,
+texture and geometry compression, new material assignments, paint, glass,
+lighting, front steering, wheel rotation and cockpit steering rigs. The game
+adds Japanese-style plates, exhaust effects and a replacement E30 steering
+wheel and instrument panel. The six Objaverse adaptations have additional
+steering, dashboard, instrument, seat and material work. Some original
+liveries and display backdrops were removed.
+
+The artists and vehicle manufacturers have not endorsed this project.
+Trademarks are the property of their respective owners.

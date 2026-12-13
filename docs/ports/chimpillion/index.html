@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#103d35">
+<title>Chimpillion • Daily jungle trivia</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="game">
+<canvas id="forest" aria-hidden="true"></canvas>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div id="controls">
+  <button class="tile" id="menu" title="Menu" aria-label="Menu" data-icon="menu"></button>
+  <div class="row">
+    <button class="tile" id="stats" title="Statistics" aria-label="Statistics" data-icon="chart"></button>
+    <button class="tile" id="sound" title="Sound" aria-label="Sound" data-icon="sound"></button>
+  </div>
+</div>
+<section id="home" aria-label="Chimpillion">
+  <h1 class="sr">Chimpillion</h1>
+  <div class="titleMenu">
+    <div class="eyebrow ink"><i></i><span id="dailyTag">DAILY TREK</span><i></i></div>
+    <button id="daily" class="btn gold mainButton"><span data-icon="down"></span><b id="action">START DESCENT</b><span data-icon="down"></span></button>
+    <div class="twins">
+      <button id="free" class="btn"><span data-icon="infinite"></span>Free play</button>
+      <button id="guide" class="btn"><span data-icon="help"></span>How to play</button>
+    </div>
+  </div>
+</section>
+<div id="hud" class="hud" hidden>
+  <div class="hudCount"><canvas id="fruit" width="38" height="38"></canvas><b id="score" aria-label="Bananas">0</b></div>
+  <div class="steps" id="steps"></div>
+  <div class="distance"><span data-icon="drop"></span><b id="meters">0 m</b></div>
+</div>
+<div id="gauge" aria-hidden="true" hidden></div>
+<div id="zone" class="ink" hidden></div>
+<section id="stage" hidden aria-label="Trek">
+  <div class="board" id="play">
+    <div class="status row"><span id="round"></span><span id="timer"><span data-icon="clock"></span><b id="seconds"></b></span></div>
+    <div id="track"><div id="bar"></div></div>
+    <h2 id="prompt"></h2>
+    <form id="form" autocomplete="off">
+      <input id="answer" aria-label="Your answer" type="text" placeholder="Type an answer…" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" maxlength="90">
+      <button class="btn gold" id="send" aria-label="Submit answer"><span data-icon="go"></span></button>
+    </form>
+    <div class="under row"><span id="clue" role="status"></span><button id="skip" class="plain">Skip <span data-icon="skip"></span></button></div>
+  </div>
+  <div class="board" id="reveal" hidden aria-live="polite"></div>
+</section>
+<section id="summary" class="board" aria-label="Trek results" hidden></section>
+</main>
+<dialog id="modal" class="board" aria-labelledby="heading">
+<div class="row heading"><h2 id="heading"></h2><button class="tile" data-icon="x" id="close" aria-label="Close"></button></div>
+<div id="contents"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script src="./forest.js"></script>
+<script src="./chimp.js"></script>
+<script src="./logo.js"></script>
+<script src="./audio.js"></script>
+<script src="./quiz.js"></script>
+<script src="./bank.js"></script>
+<script src="./room.js"></script>
+<script src="./ui.js"></script>
+<script src="./scene.js"></script>
+<template id="source-notes"># Chimpillion question notes
+
+These are the background sources and data credits for the offline edition. The figures in individual bank notes describe the raw material before filtering. Only selected prompts enter new games. Many prompts have more reasonable answers than can be represented in a fixed list. The six scoring tiers estimate how easily an answer comes to mind.
+
+## Geography and landmarks
+
+- [GeoNames populated places](https://www.geonames.org/export/) and the [cities1000 download](https://download.geonames.org/export/dump/) informed the city lists. © GeoNames contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selections prioritize larger cities and familiar places and include alternative spellings. Names were normalized and grouped into original prompts.
+- [UN regional groups](https://unstats.un.org/unsd/methodology/m49/), [US Census Bureau city data](https://www.census.gov/newsroom/press-releases/2025/vintage-2024-popest.html), [US National Park Service](https://www.nps.gov/aboutus/national-park-system.htm) and [the park system change log](https://www.nps.gov/aboutus/recent-changes.htm) informed place names. Some answers reflect more than one common regional classification.
+- [European Central Bank](https://www.ecb.europa.eu/euro/changeover/bulgaria/html/index.en.html) and [the Equatorial Guinea government](https://www.guineaecuatorialpress.com/noticias/decreto_ley_por_el_que_se_declara_la_ciudad_de_la_paz_djibloho_capital_de_la_republica_de_guinea_ecuatorial) supplied checks for newer names or changes. A few familiar older names are still accepted.
+- [Visit London](https://www.visitlondon.com/things-to-do/sightseeing/famous-landmarks-london) and [Paris tourism](https://parisjetaime.com/eng/article/Paris-10-must-sees-a992) informed selected landmark lists.
+
+## Naming, language and familiar facts
+
+- [Darius Kazemi and contributors, Corpora](https://github.com/dariusk/corpora), CC0, supplied examples of animals, flowers, occupations, everyday objects, rivers and US cities.
+- First names draw on aggregate [US Social Security Administration historical data](https://www.ssa.gov/oact/babynames/background.html), including the [TidyTuesday mirror](https://github.com/rfordatascience/tidytuesday/tree/main/data/2022/2022-03-22). Last names draw on [US Census 2010 surname frequencies](https://www.census.gov/topics/population/genealogy/data/2010_surnames.html). These are example lists of spellings. They do not contain personal records.
+- Word prompts use [ENABLE](https://github.com/dolph/dictionary/blob/master/enable1.txt) and frequency estimates from [Peter Norvig’s corpus](https://www.norvig.com/ngrams/). Rhyme sets were generated using the [Carnegie Mellon Pronouncing Dictionary](https://github.com/cmusphinx/cmudict), filtering for familiar words with a matching stressed ending. Pronunciation varies across accents.
+- [NASA’s guide to the planets](https://science.nasa.gov/solar-system/planets/), [National Geographic Kids](https://kids.nationalgeographic.com/animals/), [National Geographic Education](https://education.nationalgeographic.org/resource/continents-north-america/), and [Time and Date](https://www.timeanddate.com/calendar/months/) informed common science, geography and calendar questions.
+
+### Pronunciation dictionary notice
+
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+This work was supported in part by funding from the Defense Advanced
+Research Projects Agency, the Office of Naval Research and the National
+Science Foundation of the United States of America, and by member
+companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS&#x27;&#x27; AND
+ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+# Arcade and classroom question notes
+
+These two offline banks contain original prompts and curated examples. Rarity tiers approximate familiarity. They do not represent survey results. Open-ended prompts can have additional reasonable answers. Common alternate names, spellings and some plurals are accepted. No logos, artwork, dialogue, game rules or source descriptions are included.
+
+## Toys, games and phones
+
+- [The Strong National Museum of Play, National Toy Hall of Fame](https://www.museumofplay.org/exhibits/toy-hall-of-fame/inducted-toys/) supplied historical toy examples. The toy question covers many brands beyond the inductees.
+- [Nintendo, Mario characters](https://www.nintendo.com/us/character/mario/characters/) informed the familiar character names. The question also accepts characters from spin-offs.
+- [Minecraft overview](https://www.minecraft.net/en-us/about-minecraft) and the community [PrismarineJS minecraft-data entity list](https://github.com/PrismarineJS/minecraft-data/blob/master/data/pc/1.20/entities.json) informed the Minecraft creature names. Extracted English names, filtered out objects, added examples from later updates, and reordered for recognizability. Credit to [PrismarineJS contributors](https://github.com/PrismarineJS/minecraft-data). The question is intentionally broad across releases.
+- [Unicode Consortium emoji chart](https://www.unicode.org/emoji/charts/full-emoji-list.html) informed the range of expressions. Everyday descriptions and feelings are accepted, including informal names. Apps, consoles and toy lines include both past and present examples.
+
+## Classroom and work
+
+- [Library of Congress family programs](https://blogs.loc.gov/families/category/books-and-author-programs/) and [summer reading](https://www.loc.gov/nls/services-and-resources/summer-reading/) informed the library activities.
+- US Bureau of Labor Statistics, Occupational Outlook Handbook, for familiar workplace roles and settings in [healthcare](https://www.bls.gov/ooh/healthcare/), [food preparation and service](https://www.bls.gov/ooh/food-preparation-and-serving/), [education and libraries](https://www.bls.gov/ooh/education-training-and-library/), [office support](https://www.bls.gov/ooh/office-and-administrative-support/) and [production](https://www.bls.gov/ooh/production/). Everyday job names and related support roles are included. The answers are not formal occupational classifications.
+- School and office examples lean toward everyday US English. Other regions may have different job titles, customs and terminology.
+
+# Sports and outdoors coverage
+
+Both banks use original prompts and manually chosen examples. No historical roster, results database or external service is needed to play. Rarity groups reflect editorial estimates of what players will think of first. Broad animal names refer to familiar examples within a group. Traits may vary by species, age or season.
+
+## General reference checks
+
+- San Diego Zoo Wildlife Alliance supplied habitat background for the [savanna](https://animals.sandiegozoo.org/habitats/savanna), [desert](https://animals.sandiegozoo.org/habitats/desert), [tropical rainforest](https://animals.sandiegozoo.org/habitats/tropical-rain-forest) and [temperate forest](https://animals.sandiegozoo.org/habitats/temperate-forest-taiga), plus examples of markings in [zebras](https://animals.sandiegozoo.org/animals/zebra) and [ocelots](https://animals.sandiegozoo.org/animals/ocelot).
+- Monterey Bay Aquarium covers [rocky shore wildlife](https://www.montereybayaquarium.org/animals-the-ocean/ecosystems/rocky-shore) and [tide pools](https://www.montereybayaquarium.org/about-us/stories/tide-pooling-tips).
+- The US National Park Service describes [Arctic wildlife](https://www.nps.gov/subjects/arctic/wildlife.htm), [hibernation](https://www.nps.gov/articles/the-science-of-hibernation.htm) and [bats in winter](https://www.nps.gov/subjects/bats/hibernate-or-migrate.htm). The Natural History Museum also describes [winter animal behavior](https://www.nhm.ac.uk/discover/where-do-animals-go-in-winter.html).
+
+These links support selected background checks. The answer sets are examples rather than exhaustive checklists.
+
+# Everyday properties
+
+The unfiltered bright.js bank contains 66 original questions with 3,174 answer entries and 4,577 normalized forms. Each question has at least 38 answers before any cross-bank filtering. Shapes cover everyday approximations, and object colors and materials include common variations. These examples are illustrative. The six tiers are editorial estimates of familiarity.
+
+Background references include [Math Is Fun&#x27;s guide to geometry](https://www.mathsisfun.com/geometry/) for flat and solid shapes and the [American Chemical Society&#x27;s activities on polymers](https://www.acs.org/content/dam/acsorg/education/outreach/kidschemistry/polymers-kids-and-chemistry-presenters-guide.pdf) for everyday properties including absorbency. Prompts and answer lists were curated for this game.
+
+The local check uses the game&#x27;s own normalizer and judge to verify every alias, title length, answer length and tier. The release build may filter overlapping questions shared with other sets.
+
+# Cinema and household questions
+
+The cinema bank contains original question text and plain factual answers. It includes 15 character or series questions, eight movie-star questions and 29 genre or title questions. The household bank contains 60 originally written everyday scenarios. Both run offline. They contain no scraped descriptions, dialogue, logos, artwork or video.
+
+## Movie research
+
+- [Peter Rust and contributors, Wikipedia Movie Data](https://github.com/servant-42/wikipedia-movie-data) provided American movie names, genres and cast facts from the [JSON file](https://raw.githubusercontent.com/servant-42/wikipedia-movie-data/master/movies.json). The historical data includes feature releases through parts of 2023. The [repository license](https://github.com/servant-42/wikipedia-movie-data/blob/master/LICENSE) appears below.
+- English Wikipedia contributors’ lists of American films for [2023](https://en.wikipedia.org/wiki/List_of_American_films_of_2023), [2024](https://en.wikipedia.org/wiki/List_of_American_films_of_2024) and [2025](https://en.wikipedia.org/wiki/List_of_American_films_of_2025) supplied additional film titles and cast facts. The source articles credit their contributors in each revision history and are available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- [wykonos, Movies dataset](https://huggingface.co/datasets/wykonos/movies) supplied supplementary movie-title, genre and cast facts from TMDB and a vote-count signal for ranking. This uses a partial snapshot, with a focus on films through mid-2023. This product uses TMDB data but is not endorsed or certified by [TMDB](https://www.themoviedb.org/).
+- Public film and character references include [Pixar feature films](https://www.pixar.com/feature-films), [Disney movies](https://movies.disney.com/all-movies), [DreamWorks movies](https://www.dreamworks.com/movies), [Star Wars films](https://www.starwars.com/films) and [DC characters](https://www.dc.com/characters).
+
+## Coverage
+
+The broad movie questions accept a curated sample. They favor familiar English-language titles and include selected recent releases. Some films, alternate spellings, regional titles and minor characters will be missing. Genres can overlap, and remakes may share the same answer. Voice parts and cameos can count. The prompts do not require knowing a ranking, survey, date cutoff or a minimum vote count. Tier order estimates familiarity from movie votes and editorial judgment, with extra weight for familiar examples and recent movies. For household and character questions, the ordering is editorial. This is not measured player behavior.
+
+A local Node check loads the actual game parser and answer judge, confirms six populated tiers per question, and checks normalized names, aliases, lengths, distinct prompts and distinct answer sets.
+
+## Wikipedia Movie Data license
+
+The MIT License (MIT)
+
+Copyright (c) 2016 Peter Rust
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+# Stories, cartoons and superpowers
+
+These 32 prompts, their answer selections and the familiarity rankings are hand-written. Correct answers use names and ordinary factual descriptions, with no artwork, dialogue or stories reproduced. Characters can appear across adaptations. The open-ended lists cover familiar examples and are not exhaustive.
+
+Selected reference pages used for the character and franchise topics include [Disney Princess](https://princess.disney.com/), [Pixar feature films](https://www.pixar.com/feature-films), [DreamWorks movies](https://www.dreamworks.com/movies), [Bluey characters](https://www.bluey.tv/characters/), [The Muppets](https://muppets.disney.com/), [Dr. Seuss characters](https://www.drseuss.com/characters), the [Star Wars Databank](https://www.starwars.com/databank), the [Pokédex](https://www.pokemon.com/us/pokedex) and [DC characters](https://www.dc.com/characters).
+
+# Earth question sources
+
+The 212 questions in earth.js are original. They run offline and use a curated answer list. The categories and six familiarity levels are editorial choices. They do not measure actual player guessing rates.
+
+- City and town names draw on the [GeoNames cities1000 gazetteer](https://download.geonames.org/export/dump/) and [GeoNames](https://www.geonames.org/export/) via [geonamescache 3.0.2](https://github.com/yaph/geonamescache), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptations include selection, reordered names, common English spellings, historic names, accents and aliases. The city lists prioritize larger settlements, then add familiar tourist towns and capitals. Some suburbs and districts appear as separate populated places in the source. Small towns are not exhaustively covered. Names shared by multiple places in one country count once.
+- Country names, accepted alternatives and US state names reuse the game&#x27;s own world.js lists. The country pool uses the 193 UN members. Geographic groupings refer to the [UN M49 regional table](https://unstats.un.org/unsd/methodology/m49/), [US Census Bureau regions](https://www2.census.gov/geo/pdfs/maps-data/maps/reference/us_regdiv.pdf) and GeoNames. Broader cultural regions have less precise boundaries. A location&#x27;s inclusion does not settle territorial disputes.
+- Membership sources include the [European Union](https://european-union.europa.eu/principles-countries-history/eu-countries_en), [NATO](https://www.nato.int/en/about-us/organization/nato-member-countries) and [Commonwealth](https://thecommonwealth.org/our-member-countries). Memberships, national capitals and languages may change.
+- Flag data by [flags.page](https://flags.page), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Flag specifications](https://flags.page/en/flag-data/) were checked against editorial lists, with corrections, simplified color names and original combinations. Common civil versions count. Gold counts as yellow, navy and sky blue as blue, and maroon as red. Minor shades or small details in coats of arms are treated inconsistently by flag sources. No flag graphics are included.
+- Spelling questions use the displayed English names, excluding an initial “The” on country names. Spaces, decorative punctuation and accents are ignored when counting letters. The game accepts alternative spellings of a qualifying display name. Vowels are A, E, I, O and U. Capitals use common short forms, including Washington for Washington DC. Multiple seats of government can qualify.
+
+# Music, sounds and party questions
+
+30 original prompts with 1,464 answer entries and 2,296 normalized forms. The bank covers instruments, listening, live shows, popular performers, familiar noises and parties. It includes no chart-history rounds, lyrics or copied game questions. Open prompts use examples and common alternate spellings. The six scoring tiers are editorial estimates of familiarity.
+
+Reference checks included the [Philharmonia&#x27;s school concert resources](https://philharmonia.co.uk/resources/orchestra-unwrapped-resources/), [Yamaha&#x27;s guitar diagrams](https://www.yamaha.com/en/musical_instrument_guide/classical_guitar/mechanism/), [Oregon Symphony&#x27;s instrumentation examples](https://www.orsymphony.org/productions/2526/rachmaninoffs-symphony-no-2) and the [Rock &amp; Roll Hall of Fame artist directory](https://rockhall.com/inductees/classes/). Historical artist spellings were also checked against [UT Data&#x27;s Billboard archive](https://github.com/utdata/rwd-billboard-data) and [M. Hollingshead&#x27;s Hot 100 archive](https://github.com/mhollingshead/billboard-hot-100). No chart tables or rankings are bundled.
+
+# Everyday food and drinks
+
+55 original prompts with 2,441 answer entries and 3,901 normalized forms. These are familiar examples of snacks, produce, toppings, cooking ingredients, treats, meal settings and drinks. Food colors include both skins and flesh, including different varieties. References for examples included [USDA MyPlate](https://www.myplate.gov/) and [King Arthur Baking&#x27;s pancake ingredients and toppings](https://www.kingarthurbaking.com/recipes/japanese-souffle-pancakes-recipe). No recipes or nutritional guidance are included.
+
+Both banks were checked with the game&#x27;s normalize and judge functions. Every normalized form resolves to its intended item. Each question has six populated scoring tiers and no duplicate normalized forms. The sets are illustrative and cannot anticipate every possible answer or regional name.
+
+# Living bank
+
+The 50 original prompts cover family, friendships, emotions, routines, occasions and leisure. The answer lists contain hand-picked examples. Common short forms, alternate spellings, and verb forms are accepted. The rarity order is an editorial estimate of how quickly an answer may come to mind. No survey results or user data are involved.
+
+## Selected reference checks
+
+- Cambridge Dictionary covers [family relationships](https://dictionary.cambridge.org/thesaurus/articles/your-relatives), including everyday terms for relatives.
+- The Emily Post Institute describes [wedding party roles](https://emilypost.com/advice/inside-weddings-the-wedding-party) and [party etiquette for hosts and guests](https://emilypost.com/advice/party-etiquette-tips-for-hosts-and-guests).
+- UNICEF offers [a vocabulary of emotions in its educational resource](https://www.unicef.org/malaysia/media/2481/file/KC%20Managing%20Your%20Emotions%20%26%20Stress.pdf#page=13).
+
+These references cover selected vocabulary. Open-ended situations can have reasonable answers outside the lists.
+
+# Passport
+
+The 53 original prompts cover places, food, traditions and widely recognized sights. Country and regional associations are examples, including some shared across borders. An association does not imply exclusive ownership, historical origin or official status. Traditions vary by family and community. Rarity tiers are editorial judgments, with familiar answers first.
+
+The sources below support selected factual checks. No outside game questions or answer lists were imported. The bank is finite and does not try to include every valid response.
+
+## Places and symbols
+
+- [UNESCO World Heritage List](https://whc.unesco.org/en/list/) covers cultural and natural sites around the world. National inventories include [Italy](https://whc.unesco.org/en/statesparties/it/), [Australia](https://whc.unesco.org/en/statesparties/au), [India](https://whc.unesco.org/en/statesparties/in/) and [Peru](https://whc.unesco.org/en/statesparties/pe).
+- Official guides cover [Canada’s national symbols](https://www.canada.ca/en/canadian-heritage/services/official-symbols-canada.html), [additional Canadian symbols](https://www.canada.ca/en/canadian-heritage/services/unofficial-symbols-canada.html), the [US flag](https://www.usa.gov/flag), the [Statue of Liberty](https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm) and [Mount Rushmore](https://www.nps.gov/articles/000/mount-rushmore-national-memorial-501080.htm).
+- Regional background includes [California wonders](https://www.visitcalifornia.com/experience/12-must-see-wonders-california/), [Oahu attractions](https://hawaii.com/oahu/things-to-do), [Dutch icons](https://www.holland.com/global/tourism/experience/heritage-and-identity/dutch-icons), [Swiss highlights](https://www.myswitzerland.com/en-us/experiences/experience-tour/grand-tour-of-switzerland/highlights-search/) and [Scottish kilts and tartan](https://www.visitscotland.com/things-to-do/culture-history/kilts-tartan).
+- Local tourism sources cover [Tokyo](https://www.japan.travel/en/itineraries/traditional-and-contemporary-tokyo/), [Australian wildlife](https://www.australia.com/en/things-to-do/wildlife/guide-to-australias-animals.html), [Māori culture in New Zealand](https://traveltrade.newzealand.com/news/how-to-experience-maori-culture-in-new-zealand/), [South African wildlife](https://www.southafrica.net/gl/en/travel/article/wildlife-birds-and-natural-beauty-south-africa-s-national-parks), [Egypt’s Cairo and Giza](https://www.experienceegypt.eg/en/city/1/le-caire-et-gizeh), [Machu Picchu](https://www.peru.travel/attractions/machu-picchu) and [tango in Buenos Aires](https://www.argentina.travel/actividades/tango-en-buenos-aires).
+- English Heritage describes [castles through time](https://www.english-heritage.org.uk/castles/castles-through-time/). The Metropolitan Museum of Art documents [Tutankhamun’s tomb](https://resources.metmuseum.org/resources/metpublications/pdf/Tutankhamuns_Tomb_The_Thrill_of_Discovery.pdf).
+
+## Food and celebrations
+
+- Regional food references include [Italian food and wine](https://www.italia.it/en/italy/things-to-do/food-and-wine), [traditional Spanish recipes](https://www.spain.info/en/top/most-famous-spanish-food-recipes/), [Greek cuisine](https://www.visitgreece.gr/en/experiences/gastronomy/traditional-cuisine), [Portuguese flavors](https://www.visitportugal.com/en/content/time-to-taste-portugal), [French baguette culture](https://ich.unesco.org/en/RL/artisanal-know-how-and-culture-of-baguette-bread-01883) and [London afternoon tea](https://www.visitlondon.com/things-to-do/food-and-drink/afternoon-tea).
+- Further examples come from [Thai food](https://www.tourismthailand.org/Experiences/Details/local-food/31), [Korea Tourism Organization](https://english.visitkorea.or.kr/svc/contents/contentsView.do?dataSetId=12&amp;menuSn=745&amp;vcontsId=1595365), [Arabic dishes in Dubai](https://www.visitdubai.com/articles/top-arabic-food-to-try-in-dubai), [Turkish dishes](https://goturkiye.com/gastronomy/blog/16-foods-you-have-to-try-on-your-trip-to-turkiye) and [Berlin Christmas markets](https://www.visitberlin.de/en/blog/christmas-market-tips-20-22-november).
+- UNESCO and the Smithsonian cover [China’s Spring Festival](https://ich.unesco.org/en/RL/spring-festival-social-practices-of-the-chinese-people-in-celebration-of-traditional-new-year-02126), [Lunar New Year](https://asia.si.edu/whats-on/events/celebrations/lunar-new-year-celebration/) and [Mexico’s Day of the Dead](https://www.si.edu/stories/5-facts-about-dia-de-los-muertos-day-dead).
+- Additional customs appear in [India’s Diwali guide](https://www.incredibleindia.gov.in/en/festivals-and-events/diwali), [Tourism Ireland’s St. Patrick’s Day guide](https://www.ireland.com/en/things-to-do/themes/culture/st-patricks-day/), [Rio Carnival’s samba parade guide](https://www.riocarnaval.org/samba-parade/parade-elements), and the History Channel’s overviews of [Thanksgiving](https://www.history.com/articles/history-of-thanksgiving), [Halloween](https://www.history.com/articles/history-of-halloween) and [Fourth of July fireworks](https://www.history.com/articles/july-4-fireworks-independence-day-john-adams).
+
+# Everyday words and expressions
+
+The 57 prompts and answer lists are original, hand-selected examples of common English. Reference checks included the Merriam-Webster Thesaurus entries for [happy](https://www.merriam-webster.com/thesaurus/happy), [big](https://www.merriam-webster.com/thesaurus/big), [tiny](https://www.merriam-webster.com/thesaurus/tiny), [angry](https://www.merriam-webster.com/thesaurus/angry), [walk](https://www.merriam-webster.com/thesaurus/walk), [laugh](https://www.merriam-webster.com/thesaurus/laugh), [smart](https://www.merriam-webster.com/thesaurus/smart) and [tired](https://www.merriam-webster.com/thesaurus/tired). No dictionary definitions or thesaurus datasets were imported.
+
+The answers include informal expressions, near-synonyms, alternative spellings and common verb forms. Suitability depends on context. Players may think of valid answers beyond the curated examples. Tier order represents estimated familiarity.
+
+# Shopping and town prompts
+
+These are original everyday naming prompts. The lists are illustrative and lean toward US English and North American stores. Some products, brands and lines are historical or regional. No store is assumed to carry everything named. Tier order reflects estimated familiarity, not market share, customer surveys or retail rankings.
+
+Retail and service references used to check examples include [IKEA’s product catalog](https://www.ikea.com/us/en/cat/products-products/), [Best Buy’s brand directory](https://www.bestbuy.com/site/electronics/brands/pcmcat128500050004.c?id=pcmcat128500050004), [Ulta Beauty’s brand directory](https://www.ulta.com/brand/all) and the [US Postal Service mailing and shipping overview](https://www.usps.com/ship/). The prompts also include common observations about local shops, downtown streets and public spaces. Answers include informal wording and selected singular and plural forms.
+
+# Everyday science and nature
+
+These 41 original questions use familiar examples from daily life. No third-party question bank or external dataset was used. Answer lists are illustrative. Common alternatives include British and American spellings, short forms and everyday synonyms. Rarity tiers reflect an editorial estimate of which answers come to mind first.
+
+Physical properties can vary with the material and conditions. Prompts accept plausible examples, such as ordinary steel objects a magnet can attract and substances that dissolve in warm water.
+</template>
+</body>
+</html>
