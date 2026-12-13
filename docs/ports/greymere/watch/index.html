@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crown of Crestwood · The River Below</title>
+<meta name="theme-color" content="#081920">
+<meta name="description" content="A camel ride along the Nile, a reflection with no shadow and a royal barge bound for Greece. Watch 46 seconds of Crestwood gameplay.">
+<meta property="og:image" content="https://santiiturriaga.github.io/tandem-arcade/ports/greymere/watch/cover.jpg">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#faecc8;background:radial-gradient(ellipse at 53% 33%,#173a42,#081920 75%);min-height:100svh;display:grid;place-items:center;font-family:system-ui,sans-serif}main{width:min(100%,1100px);padding:clamp(14px,3vw,36px)}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+small{color:#edc889;font:600 11px system-ui;letter-spacing:.19em}h1{font:normal clamp(31px,5vw,56px)/1.15 Georgia,serif;margin:8px 0 20px}
+video{display:block;width:100%;aspect-ratio:16/9;background:#03090a;outline:1px solid #b99858;box-shadow:0 18px 48px #0006}
+footer{margin:20px 0 8px}a,button{font:500 15px system-ui;color:#e8d5a3;text-decoration:underline;text-underline-offset:4px;padding:10px 0;cursor:pointer;background:none;border:0}button{color:#a4e7d4}
+@media(orientation:landscape) and (max-height:530px){main{width:min(100%,177.77svh);padding:0}header,footer{display:none}video{max-height:100svh}}
+</style></head>
+<body><main>
+<header><div><small>CROWN OF CRESTWOOD</small><h1>The River Below</h1></div><small>GAMEPLAY &nbsp; / &nbsp; 00:46</small></header>
+<video controls playsinline preload="metadata" poster="cover.jpg" src="river.mp4" aria-label="Crown of Crestwood gameplay on the Nile"></video>
+<footer><button type="button">Watch the reflection at 0:21</button><a href="river.mp4">Open MP4</a></footer>
+</main><script>
+const film=document.querySelector("video");
+function jump(){film.currentTime=21;film.play().catch(()=>{})}
+document.querySelector("button").onclick=jump;
+if(location.hash==="#reflection")film.addEventListener("loadedmetadata",()=>{film.currentTime=21;film.removeAttribute("poster")},{once:true});
+</script></body></html>
