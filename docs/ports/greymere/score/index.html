@@ -3,16 +3,90 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a171f"><title>Crown of Ages · Listening room</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#08141c;color:#f9edc9;font:15px system-ui,sans-serif;min-height:100svh;background-image:radial-gradient(ellipse at 50% 22%,#173441,transparent 69%)}main{width:min(710px,100%);margin:auto;padding:clamp(12px,3vw,24px)}header,nav,footer,.playbar,.row,aside{display:flex;align-items:center;justify-content:space-between;gap:9px}header{margin:6px 0 18px}
-h1{font:normal clamp(26px,5vw,36px)/1 Georgia,serif;margin:5px 0 0}small,.eyebrow{font:bold 10px system-ui;letter-spacing:.2em;color:#dfbb7c}a{color:#edcf95;text-decoration:none}button{font:inherit;cursor:pointer;color:inherit;border:0;background:transparent;min-height:43px;touch-action:manipulation}button:focus-visible,a:focus-visible{outline:2px solid #94e7cd}button:hover{color:#ffe2a2}.hero{position:relative;overflow:hidden;border:1px solid #947443;box-shadow:0 10px 36px #0003;background:#152c39}.hero canvas{display:block;width:100%;height:clamp(136px,27vw,192px);image-rendering:pixelated}.hero h2{font:normal clamp(26px,5vw,37px) Georgia,serif;position:absolute;bottom:12px;left:17px;margin:0;text-shadow:0 2px 5px #000,0 0 18px #000}
-nav{gap:0;margin-bottom:10px}nav button{flex:1;border-bottom:2px solid #385362;font-size:13px;color:#9bb6b9;padding:0 2px}nav button[aria-pressed=true]{background:#183940;color:#ffde9a;border-color:#ffce7a}.playbar{padding:9px 12px;background:#0c202b;border:1px solid #385362;border-top:0}.playbar div{min-width:0;flex:1}.playbar button{font-size:20px;width:38px;min-height:36px}.meter{display:block;height:3px;background:#3e4f51;margin-top:6px}.meter i{display:block;background:#ffcb73;height:100%;width:0}time{font:12px monospace;color:#b4d4d2}
-p{color:#b2c9c9;line-height:1.5;font-size:13px;margin:15px 0 6px}.row{padding:4px 0;border-bottom:1px solid #28404a;gap:3px}.row .listen{flex:1;text-align:left;display:flex;align-items:center;gap:12px;padding:7px 3px}.track{display:block;font-size:clamp(15px,3vw,18px);line-height:1.2}.instr{font-size:12px;color:#9bb6b9;display:block;margin-top:4px}.letter{border:1px solid #466571;background:#142c36;width:35px;height:35px;display:grid;place-items:center;flex-shrink:0;color:#f3d495;font:18px Georgia}.row.active .letter{background:#99e0ca;color:#0a2731}.pick{min-width:74px;font-size:13px;color:#e8bd7b;border:1px solid #76613c;border-radius:4px}.pick[aria-pressed=true]{background:#23443e;color:#aff8d8;border-color:#679d88}aside{margin-top:17px;padding:12px;background:#101f28;border:1px solid #364d55;flex-wrap:wrap}output{display:block;letter-spacing:.28em;font:bold 22px monospace;color:#ffe3ab;margin-top:3px}aside button{padding:6px 15px;background:#f2ce85;color:#13242c;font-weight:600;font-size:14px;border-radius:3px}aside button:hover{background:#ffe4ac;color:#061720}footer{margin:16px 0 8px;font-size:13px;color:#a4c3c3}#message{min-height:1.5em;margin:10px 0;color:#97d6bd}#now{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}.active .track{color:#aff8d8}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#95efda;--gold:#f4cf8c;--faint:#b0c8cc;--edge:#284351;--navy:#0a1b25}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#183644,transparent 65%),#08151e;color:#f9edcf;font:15px/1.4 system-ui,sans-serif;min-height:100svh}
+main{max-width:720px;margin:auto;padding:clamp(12px,3vw,24px);padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+header,nav,footer,.row,aside,.status,.transport,.timeline,.volume,.actions,.listen{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:5px 0 15px}h1{font:normal clamp(26px,5vw,36px)/1 Georgia,serif;margin:4px 0 0}
+small,.status{font:bold 10px system-ui;letter-spacing:.16em;color:var(--gold)}
+a{color:var(--gold);text-underline-offset:4px;text-decoration:none}
+button,input{cursor:pointer;touch-action:manipulation}button{font:inherit;color:inherit;background:transparent;border:0;min-height:44px;padding:0;display:flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:2px}button:active{transform:translateY(1px)}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+nav{gap:0;margin:0 0 10px}nav button{flex:1;min-width:0;border-bottom:2px solid #385362;font-size:14px;color:var(--faint)}
+nav button[aria-pressed=true]{background:#1a3b44;color:#ffe0a3;border-color:var(--gold)}
+.hero{position:relative;overflow:hidden;border:1px solid #96794d;border-bottom:0;background:#152c39}
+.hero canvas{display:block;width:100%;height:clamp(93px,22vw,153px);image-rendering:pixelated}
+.hero h2{font:normal clamp(24px,5vw,36px) Georgia,serif;position:absolute;bottom:9px;left:15px;margin:0;text-shadow:0 2px 4px #000,0 0 15px #000}
+.player{position:sticky;top:0;z-index:2;background:#0d2530;border:1px solid #46616a;padding:13px 16px 10px;box-shadow:0 8px 16px #030f162e}
+.player[data-state=playing]{border-color:#538c87}
+.status{justify-content:start;gap:8px;text-transform:uppercase}
+#state{color:var(--mint);display:flex;align-items:center;gap:7px}
+#state:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.player[data-state=playing] #state:before{box-shadow:0 0 8px #72fddd91}
+#track-id{color:var(--faint);border-left:1px solid #58707b;padding-left:9px}
+#now{display:block;font:normal clamp(21px,4vw,27px) Georgia,serif;margin-top:5px;overflow-wrap:anywhere}
+.timeline{gap:9px;margin:1px 0 4px}time{color:var(--faint);font:12px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+input[type=range]{margin:0;appearance:none;background:transparent;height:28px;min-width:0;border-radius:0;accent-color:var(--mint)}
+input::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--mint) var(--progress,0%),#42606a var(--progress,0%));border-radius:5px}
+input::-webkit-slider-thumb{appearance:none;background:#e0fef6;width:14px;height:14px;border-radius:50%;margin-top:-5px;box-shadow:0 1px 4px #04101580}
+input::-moz-range-track{height:4px;background:#42606a}input::-moz-range-progress{height:4px;background:var(--mint)}input::-moz-range-thumb{background:#e0fef6;border:none}
+#seek{flex:1;touch-action:pan-y}
+.actions{gap:8px}.actions button{padding:0 14px;border:1px solid #456573;border-radius:7px;color:#e4f2f2;font-weight:600;font-size:14px}
+#toggle,#copy{background:var(--gold);color:#11222a;border-color:var(--gold);font-weight:700}
+#toggle{min-width:111px}#toggle svg{fill:currentColor;stroke:none}
+.volume{gap:8px;color:var(--faint);font-size:12px}#volume{width:90px}
+p{color:var(--faint);font-size:13px;line-height:1.5;margin:14px 0 8px}
+.row{min-height:66px;gap:4px;border-bottom:1px solid var(--edge);border-left:3px solid transparent;padding:0 8px 0 9px}
+.row.active{background:linear-gradient(90deg,#1b4748,#102d35);border-left-color:var(--mint)}
+.row.paused{background:#142c39;border-left-color:#8ba9bc}
+.listen{flex:1;justify-content:flex-start;min-width:0;text-align:left;padding:10px 0;gap:12px}
+.letter{border:1px solid #466571;background:#142c36;width:34px;height:37px;display:grid;place-items:center;flex-shrink:0;color:var(--gold);font:18px Georgia}
+.track,.instr{display:block}.track{font-size:clamp(15px,3vw,17px);line-height:1.25;font-weight:550}.instr{font-size:12px;margin-top:4px;color:var(--faint)}
+.active .track,.active .instr{color:var(--mint)}.active .letter{border-color:var(--mint);color:var(--mint);background:#112f34}
+.eq{display:inline-flex;height:13px;align-items:end;gap:2px;margin-right:6px;vertical-align:-1px}
+.eq i{width:3px;height:11px;background:currentColor;animation:pulse .64s ease-in-out infinite alternate;transform-origin:bottom}
+.eq i:nth-child(2){animation-delay:-.53s;height:13px}.eq i:nth-child(3){animation-delay:-.33s;height:9px}.eq i:nth-child(4){animation-delay:-.21s;height:12px}
+@keyframes pulse{from{transform:scaleY(.28)}to{transform:scaleY(1)}}@media(prefers-reduced-motion:reduce){.eq i{animation:none}}
+.pick{min-width:78px;font-size:13px;color:#b4c8ce;border-radius:6px}
+.pick[aria-pressed=true]{color:var(--gold);background:#382f2080}
+.pick[aria-pressed=true] svg{fill:var(--gold)}
+aside{margin-top:16px;padding:10px 14px;background:#101f28;border:1px solid #364d55;flex-wrap:wrap}
+output{display:block;letter-spacing:.28em;font:bold 21px monospace;color:#ffe3ab;margin-top:3px}
+#copy{padding:6px 15px;font-size:14px;border-radius:5px}footer{margin:15px 0 7px;font-size:13px;color:#aac6ca}
+#message{min-height:1.5em;margin:9px 0;color:var(--mint)}
+@media(max-width:615px){
+ .player{padding:12px 10px 9px}.transport{display:block}.actions{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:6px}
+ .actions button{font-size:13px;padding:0 4px;gap:4px}#toggle{min-width:0}
+ .volume{position:absolute;top:5px;right:10px}.volume span{display:none}#volume{width:64px}
+ .status{font-size:10px;letter-spacing:.09em}nav button{font-size:13px}
+ #now{font-size:22px;margin-top:7px}.row{padding:0 2px 0 6px;min-height:63px}.listen{gap:9px}
+ .pick{min-width:70px}.pick svg{width:15px}.instr{font-size:11.5px}
+}
+@media(max-width:360px){.volume{right:7px;gap:3px}.volume svg{width:14px}#volume{width:52px}.row{padding-left:4px}.track{font-size:14px}.actions svg{width:14px}.listen{gap:6px}.letter{width:28px}.pick{min-width:63px}.hero canvas{height:86px}}
+@media(max-height:480px){.player{position:relative}.hero{display:none}}
 </style></head>
 <body><main>
 <header><div><small>CROWN OF AGES</small><h1>Listening room</h1></div><a href="../?v=1.12.1">Play game ↗</a></header>
-<nav aria-label="Choose island"></nav><section class="hero"><canvas width="360" height="100" aria-hidden="true"></canvas><h2></h2></section>
-<div class="playbar"><button id="toggle" aria-label="Play or pause">▶</button><div><span id="now">Choose a melody</span><span class="meter"><i></i></span></div><time>0:00</time><button id="next" aria-label="Next track">▷|</button></div>
-<p>Tap a title to listen. Pick one favorite for each island.</p><section id="choices" aria-label="Melodies"></section>
+<nav aria-label="Choose island"></nav>
+<section class="hero"><canvas width="360" height="100" aria-hidden="true"></canvas><h2></h2></section>
+<section class="player" aria-label="Music player" data-state="ready">
+<div role="status" aria-live="polite" aria-atomic="true">
+<div class="status"><span id="state">Ready</span><span id="track-id"></span></div>
+<strong id="now"></strong>
+</div>
+<div class="timeline"><time id="elapsed">0:00</time><input type="range" id="seek" aria-label="Playback position" min="0" max="32" value="0" step=".05"><time id="length">0:32</time></div>
+<div class="transport">
+<div class="actions">
+<button id="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3.3 10.5A9 9 0 1 1 5 18"/></svg>Restart</button>
+<button id="toggle">Play</button>
+<button id="next">Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l11 7-11 7zM19 5v14"/></svg></button>
+</div>
+<label class="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><span>Volume</span><input type="range" id="volume" min="0" max="100" value="67" aria-label="Volume"></label>
+</div></section>
+<p>Tap any title to play from the start. Star your favorite.</p>
+<section id="choices" aria-label="Melodies"></section>
 <aside><div><small>YOUR SCORE</small><output></output></div><button id="copy">Copy code</button></aside>
 <p id="message" role="status"></p><p>On a different device, match the five letters in <b>Options → Soundtrack</b>. The letters run from Egypt to Selene. The music begins after the first lesson.</p>
 <footer><span>25 original themes · 32 seconds each</span><a href="../watch/">Gameplay ↗</a></footer>
@@ -22,70 +96,177 @@ const tracks=[["Reeds at Dawn", "pipe", "harp"], ["Caravan of Salt", "lute", "ha
 const $=s=>document.querySelector(s), letters="ABCDE",key="greymere.v1.preferences"
 let picks=[0,0,0,1,0],saved=false
 try{const value=JSON.parse(localStorage.getItem(key)||'{}').score;if(Array.isArray(value)&&value.length===5&&value.every(v=>Number.isInteger(v)&&v>=0&&v<5)){picks=value;saved=true}}catch{}
-let region=0,idx=-1,ctx,current,start=0,token=0,paused=false
-const caches=new Map(),code=()=>picks.map(v=>letters[v]).join(''),file=n=>'island'+String(n).padStart(2,'0')+'.mp3'
 // Existing track IDs 0..19 remain valid for cached players.
 const order=ages.flatMap((_,i)=>[4*i,4*i+1,4*i+2,4*i+3,20+i])
-function drawUI(){
+const icon=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'
+const star=icon('M12 3l2.9 5.9 6.6 1-4.8 4.6 1.2 6.5-5.9-3.1L6.1 21l1.2-6.5-4.8-4.6 6.6-1z')
+const equalizer='<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+const file=n=>'island'+String(n).padStart(2,'0')+'.mp3'
+const code=()=>picks.map(v=>letters[v]).join('')
+const cache=new Map()
+const duration=32
+const states={ready:'Ready',loading:'Loading',playing:'Now playing',paused:'Paused',error:'Try again'}
+const volume=$('#volume'), seek=$('#seek')
+let region=0, idx=order[picks[0]], state='ready', offset=0, ctx, output, current, generation=0, dragging=false
+const currentRegion=()=>Math.floor(order.indexOf(idx)/5)
+const slot=()=>order.indexOf(idx)%5
+const clock=sec=>'0:'+String(Math.floor(sec)).padStart(2,'0')
+function position(){
+ if(!current)return offset
+ return (current.offset+Math.max(0,ctx.currentTime-current.at))%current.period
+}
+function progress(seconds){
+ seek.value=seconds
+ seek.style.setProperty('--progress',seconds/duration*100+'%')
+ seek.setAttribute('aria-valuetext',clock(seconds)+' of 0:32')
+ $('#elapsed').textContent=clock(seconds)
+}
+function list(){
  $('h2').textContent=names[region]
- $('nav').innerHTML=ages.map((a,i)=>'<button aria-pressed="'+(i===region)+'" data-region="'+i+'">'+a+'</button>').join('')
- $('#choices').innerHTML=order.slice(5*region,5*region+5).map((n,j)=>{
- const [title,v,w]=tracks[n],sel=picks[region]===j,active=idx===n&&!paused
- return '<div class="row '+(active?'active':'')+'"><button class="listen" data-track="'+n+'"><span class="letter">'+(active?'Ⅱ':letters[j])+'</span><span><span class="track">'+title+'</span><span class="instr">'+[...new Set([v,w])].map(x=>x==='harp'&&region===1?'Harp':voices[x]).join(' · ')+'</span></span></button><button class="pick" data-pick="'+j+'" aria-label="Pick '+title+'" aria-pressed="'+sel+'">'+(sel?'✓ '+letters[j]:'Pick '+letters[j])+'</button></div>'}).join('')
+ $('nav').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===region))
+ $('#choices').innerHTML=order.slice(region*5,region*5+5).map((n,j)=>
+  '<div class="row"><button class="listen" data-track="'+n+'"><span class="letter">'+letters[j]+'</span><span><span class="track">'+tracks[n][0]+'</span><span class="instr"></span></span></button><button class="pick" data-pick="'+j+'" aria-label="Favorite '+tracks[n][0]+'"></button></div>').join('')
+}
+function update(){
+ $('.player').dataset.state=state
+ $('#state').textContent=states[state]
+ $('#track-id').textContent=ages[currentRegion()]+' · '+letters[slot()]
+ $('#now').textContent=tracks[idx][0]
+ const playing=state==='playing', loading=state==='loading'
+ const button=$('#toggle')
+ button.innerHTML=playing||loading?icon('M5 4h5v16H5zM14 4h5v16h-5z')+(playing?'Pause':'Cancel'):
+   icon('M6 3l15 9-15 9z')+(state==='paused'?'Resume':state==='error'?'Retry':'Play')
+ $('#choices').querySelectorAll('.row').forEach((row,j)=>{
+   const b=row.querySelector('.listen'), n=Number(b.dataset.track), active=n===idx
+   const [title,v,w]=tracks[n], pick=row.querySelector('.pick'), favorite=picks[region]===j
+   row.classList.toggle('active',active&&playing)
+   row.classList.toggle('paused',active&&(state==='paused'||loading))
+   b.setAttribute('aria-current',active&&state!=='ready'?'true':'false')
+   const instruments=[...new Set([v,w])].map(x=>x==='harp'&&region===1?'Harp':voices[x]).join(' · ')
+   row.querySelector('.instr').innerHTML=active&&playing ? equalizer+'Playing · Tap to restart' :
+     active&&state==='paused'?'Paused · Tap to restart':active&&loading?'Loading…':instruments
+   pick.setAttribute('aria-pressed',favorite)
+   pick.innerHTML=star+(favorite?'Saved':'Pick')
+ })
  $('output').value=code()
- $('#toggle').textContent=idx<0||paused?'▶':'Ⅱ'
- if(idx>=0)$('#now').textContent=names[Math.floor(order.indexOf(idx)/5)]+' / '+tracks[idx][0]
+ progress(position())
 }
 function choose(j){
  picks[region]=j
+ if(state==="ready" && offset===0)idx=order[region*5+j]
  try{
- const pref=JSON.parse(localStorage.getItem(key)||'{}')
- pref.score=picks;pref.music=true;localStorage.setItem(key,JSON.stringify(pref))
- $('#message').textContent='Saved for the next launch in this browser.'
- }catch{$('#message').textContent='Storage unavailable. Copy the five letters before leaving.'}
- drawUI()
+   const pref=JSON.parse(localStorage.getItem(key)||'{}')
+   pref.score=picks;pref.music=true;localStorage.setItem(key,JSON.stringify(pref))
+   $('#message').textContent='Saved '+letters[j]+' for '+names[region]+'.'
+ }catch{$('#message').textContent='Storage unavailable. Copy your code before leaving.'}
+ update()
 }
-async function play(n){
- const request=++token
+function setVolume(){
+ const gain=Number(volume.value)/100
+ volume.style.setProperty('--progress',volume.value+'%')
+ if(output)output.gain.setTargetAtTime(gain,ctx.currentTime,.02)
+}
+function audioContext(){
+ if(ctx)return
+ ctx=new (window.AudioContext||window.webkitAudioContext)()
+ output=ctx.createGain()
+ output.gain.value=Number(volume.value)/100
+ // Tame hard pluck transients for the preview without changing the game mix.
+ const soft=ctx.createBiquadFilter()
+ soft.type='highshelf';soft.frequency.value=2300;soft.gain.value=-3
+ soft.connect(ctx.destination);output.connect(soft)
+ ctx.onstatechange=()=>{
+   if(current && (ctx.state==='suspended'||ctx.state==='interrupted')) pause()
+ }
+}
+function stopSource(){
+ if(!current)return
+ const {src,gain}=current, now=ctx.currentTime
+ current=null
+ if(ctx.state==='running'){
+   const level=gain.gain.value
+   gain.gain.cancelScheduledValues(now)
+   gain.gain.setValueAtTime(level,now)
+   gain.gain.linearRampToValueAtTime(0,now+.035)
+   src.stop(now+.036)
+ }else{src.stop();gain.disconnect()}
+}
+function pause(){
+ generation++
+ offset=position()
+ stopSource()
+ state='paused'
+ update()
+}
+async function bufferFor(n){
+ if(cache.has(n))return cache.get(n)
+ const res=await fetch(file(n))
+ if(!res.ok)throw Error('Unavailable')
+ const buffer=await ctx.decodeAudioData(await res.arrayBuffer())
+ if(cache.size>=5)cache.delete(cache.keys().next().value)
+ cache.set(n,buffer)
+ return buffer
+}
+async function play(n,from=0){
+ const request=++generation
+ stopSource()
+ idx=n;offset=from
+ if(currentRegion()!==region){region=currentRegion();list()}
+ state='loading'
+ update()
  try{
- ctx ||= new (window.AudioContext||window.webkitAudioContext)()
- if(n===idx && current){
-   if(paused) {await ctx.resume();paused=false}else{await ctx.suspend();paused=true}
-   drawUI();return
+   audioContext()
+   await ctx.resume()
+   if(request!==generation)return
+   const buffer=await bufferFor(n)
+   if(request!==generation)return
+   const src=ctx.createBufferSource(),gain=ctx.createGain()
+   const period=Math.min(buffer.duration,duration)
+   const at=ctx.currentTime+.04
+   src.buffer=buffer;src.loop=true;src.loopEnd=period
+   src.connect(gain).connect(output)
+   src.onended=()=>{src.disconnect();gain.disconnect()}
+   gain.gain.setValueAtTime(0,at)
+   gain.gain.linearRampToValueAtTime(1,at+.085)
+   src.start(at,from%period)
+   current={src,gain,at,period,offset:from%period}
+   state='playing'
+ }catch{
+   if(request!==generation)return
+   state='error'
  }
- await ctx.resume();paused=false
- $('#now').textContent='Loading '+tracks[n][0]+'…'
- if(!caches.has(n)){
-  const res=await fetch(file(n)); if(!res.ok)throw Error()
-  const buf=await ctx.decodeAudioData(await res.arrayBuffer())
-  if(caches.size>4)caches.delete(caches.keys().next().value)
-  caches.set(n,buf)
- }
- if(request!==token)return
- const src=ctx.createBufferSource(), gain=ctx.createGain()
- src.buffer=caches.get(n);src.loop=true;src.loopEnd=Math.min(src.buffer.duration,32)
- src.connect(gain).connect(ctx.destination)
- const at=ctx.currentTime+.035, fade=current?1.34:.48
- if(current){
-   const previous=current.gain.gain.value
-   current.gain.gain.cancelScheduledValues(at)
-   current.gain.gain.setValueAtTime(previous,at)
-   current.gain.gain.linearRampToValueAtTime(0,at+fade)
-   current.src.stop(at+fade+.05)
- }
- gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.95,at+fade)
- if(!current)start=at
- src.start(at,(at-start)%32)
- current={src,gain};idx=n;region=Math.floor(order.indexOf(n)/5);drawUI()
- }catch{$('#now').textContent='Could not play. Tap to retry.'}
+ update()
 }
-$('nav').onclick=e=>{const b=e.target.closest('button');if(b){region=+b.dataset.region;drawUI()}}
-$('#choices').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pick!==undefined)choose(+b.dataset.pick);else play(+b.dataset.track)}
-$('#toggle').onclick=()=>play(idx<0?order[region*5+picks[region]]:idx)
-$('#next').onclick=()=>play(idx<0?order[region*5]:order[(order.indexOf(idx)+1)%25])
+$('nav').innerHTML=ages.map((age,i)=>'<button data-region="'+i+'">'+age+'</button>').join('')
+$('nav').onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b||region===Number(b.dataset.region))return
+ generation++;stopSource()
+ region=Number(b.dataset.region)
+ idx=order[5*region+picks[region]]
+ state='ready';offset=0;list();update()
+}
+$('#choices').onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ if(b.dataset.pick!==undefined)choose(Number(b.dataset.pick))
+ else play(Number(b.dataset.track))
+}
+$('#toggle').onclick=()=>state==='playing'||state==='loading'?pause():play(idx,offset)
+$('#restart').onclick=()=>play(idx)
+$('#next').onclick=()=>play(order[(order.indexOf(idx)+1)%order.length])
+seek.oninput=()=>{dragging=true;progress(Number(seek.value))}
+seek.onchange=()=>{
+ dragging=false
+ const to=Number(seek.value)%duration
+ if(state==='playing'||state==='loading')play(idx,to)
+ else{offset=to;state='paused';update()}
+}
+seek.onpointercancel=()=>{dragging=false;progress(position())}
+volume.oninput=setVolume
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(code());$('#message').textContent='Copied '+code()}catch{$('#message').textContent='Your code is '+code()}}
-$('#message').textContent=saved?'Your saved choices are selected.':'Start with the suggested mix or choose your own.'
-drawUI()
+$('#message').textContent=saved?'Your saved choices are selected.':'Gold stars show your saved choices.'
+list();update();setVolume()
 const c=$('canvas').getContext('2d')
 function art(t){
  const [top,mid,gold,ink]=[['#423356','#e48854','#ffe197','#332039'],['#205272','#93c9c4','#fff5c3','#19344e'],['#412749','#dd7874','#ffe7b4','#2e1832'],['#193152','#946784','#ffe19a','#152039'],['#0e193e','#564789','#91f4ef','#131833']][region]
@@ -103,5 +284,11 @@ function art(t){
  r(0,68,360,32,ink);for(let i=0;i<148;i++)r((i*87+Math.sin(i+t)*2)%360,69+(i*17)%30,2+i%9,1,i%9?top:mid)
  for(let i=0;i<16;i++)r(227+Math.sin(i*42+t)*10,69+2*i,5+Math.sin(i+t)*4,1,gold)
 }
-setInterval(()=>{art(performance.now()/980);if(idx>=0){const sec=Math.max(0,ctx.currentTime-start)%32;$('time').textContent='0:'+String(Math.floor(sec)).padStart(2,'0');$('.meter i').style.width=(100*sec/32)+'%'}},80);art(0)
+const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
+let lastIsland=-1
+setInterval(()=>{
+ if(!motion.matches||lastIsland!==region){art(performance.now()/980);lastIsland=region}
+ if(current&&!dragging)progress(position())
+},80)
+art(0)
 </script></body></html>
