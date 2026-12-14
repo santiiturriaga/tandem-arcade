@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a171f"><title>Crown of Ages · Listening room</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08141c;color:#f9edc9;font:15px system-ui,sans-serif;min-height:100svh;background-image:radial-gradient(ellipse at 50% 22%,#173441,transparent 69%)}main{width:min(710px,100%);margin:auto;padding:clamp(12px,3vw,24px)}header,nav,footer,.playbar,.row,aside{display:flex;align-items:center;justify-content:space-between;gap:9px}header{margin:6px 0 18px}
+h1{font:normal clamp(26px,5vw,36px)/1 Georgia,serif;margin:5px 0 0}small,.eyebrow{font:bold 10px system-ui;letter-spacing:.2em;color:#dfbb7c}a{color:#edcf95;text-decoration:none}button{font:inherit;cursor:pointer;color:inherit;border:0;background:transparent;min-height:43px;touch-action:manipulation}button:focus-visible,a:focus-visible{outline:2px solid #94e7cd}button:hover{color:#ffe2a2}.hero{position:relative;overflow:hidden;border:1px solid #947443;box-shadow:0 10px 36px #0003;background:#152c39}.hero canvas{display:block;width:100%;height:clamp(136px,27vw,192px);image-rendering:pixelated}.hero h2{font:normal clamp(26px,5vw,37px) Georgia,serif;position:absolute;bottom:12px;left:17px;margin:0;text-shadow:0 2px 5px #000,0 0 18px #000}
+nav{gap:0;margin-bottom:10px}nav button{flex:1;border-bottom:2px solid #385362;font-size:13px;color:#9bb6b9;padding:0 2px}nav button[aria-pressed=true]{background:#183940;color:#ffde9a;border-color:#ffce7a}.playbar{padding:9px 12px;background:#0c202b;border:1px solid #385362;border-top:0}.playbar div{min-width:0;flex:1}.playbar button{font-size:20px;width:38px;min-height:36px}.meter{display:block;height:3px;background:#3e4f51;margin-top:6px}.meter i{display:block;background:#ffcb73;height:100%;width:0}time{font:12px monospace;color:#b4d4d2}
+p{color:#b2c9c9;line-height:1.5;font-size:13px;margin:15px 0 6px}.row{padding:4px 0;border-bottom:1px solid #28404a;gap:3px}.row .listen{flex:1;text-align:left;display:flex;align-items:center;gap:12px;padding:7px 3px}.track{display:block;font-size:clamp(15px,3vw,18px);line-height:1.2}.instr{font-size:12px;color:#9bb6b9;display:block;margin-top:4px}.letter{border:1px solid #466571;background:#142c36;width:35px;height:35px;display:grid;place-items:center;flex-shrink:0;color:#f3d495;font:18px Georgia}.row.active .letter{background:#99e0ca;color:#0a2731}.pick{min-width:74px;font-size:13px;color:#e8bd7b;border:1px solid #76613c;border-radius:4px}.pick[aria-pressed=true]{background:#23443e;color:#aff8d8;border-color:#679d88}aside{margin-top:17px;padding:12px;background:#101f28;border:1px solid #364d55;flex-wrap:wrap}output{display:block;letter-spacing:.28em;font:bold 22px monospace;color:#ffe3ab;margin-top:3px}aside button{padding:6px 15px;background:#f2ce85;color:#13242c;font-weight:600;font-size:14px;border-radius:3px}aside button:hover{background:#ffe4ac;color:#061720}footer{margin:16px 0 8px;font-size:13px;color:#a4c3c3}#message{min-height:1.5em;margin:10px 0;color:#97d6bd}#now{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}.active .track{color:#aff8d8}
+</style></head>
+<body><main>
+<header><div><small>CROWN OF AGES</small><h1>Listening room</h1></div><a href="../?v=1.12.0">Play game ↗</a></header>
+<nav aria-label="Choose island"></nav><section class="hero"><canvas width="360" height="100" aria-hidden="true"></canvas><h2></h2></section>
+<div class="playbar"><button id="toggle" aria-label="Play or pause">▶</button><div><span id="now">Choose a melody</span><span class="meter"><i></i></span></div><time>0:00</time><button id="next" aria-label="Next track">▷|</button></div>
+<p>Tap a title to listen. Pick one favorite for each island.</p><section id="choices" aria-label="Melodies"></section>
+<aside><div><small>YOUR SCORE</small><output></output></div><button id="copy">Copy code</button></aside>
+<p id="message" role="status"></p><p>On a different device, match the five letters in <b>Options → Soundtrack</b>. The letters run from Egypt to Selene. The music begins after the first lesson.</p>
+<footer><span>20 original themes · 32 seconds each</span><a href="../watch/">Gameplay ↗</a></footer>
+</main>
+<script>
+const tracks=[["Reeds at Dawn", "pipe", "harp"], ["Caravan of Salt", "lute", "harp"], ["The Floodplain", "harp", "lute"], ["Lamps on the Nile", "pipe", "lute"], ["Olive and Laurel", "lyre", "harp"], ["Bronze Procession", "aulos", "lyre"], ["Azure Oars", "pipe", "lyre"], ["The Empty Agora", "lyre", "lyre"], ["Snow on Cedar", "shakuhachi", "koto"], ["Lantern Market", "shamisen", "koto"], ["Ash and Blossom", "koto", "shamisen"], ["Hidden Spring", "shakuhachi", "koto"], ["Last Train Home", "piano", "guitar"], ["Windows in Rain", "cello", "piano"], ["Rooftop Gardens", "guitar", "piano"], ["Night Ferry", "piano", "pulse"], ["First Earthrise", "glass", "pulse"], ["Solar Winds", "pulse", "glass"], ["Far Side of Silence", "glass", "piano"], ["Return Signal", "pulse", "glass"]],names=['Nayara','Asteron','Kuroshima','Meridian','Selene'],ages=['Egypt','Greece','Japan','Today','Orbit'],voices={pipe:'Flute',harp:'Arched harp',lyre:'Lyre',lute:'Lute',aulos:'Aulos',koto:'Koto',shakuhachi:'Shakuhachi',shamisen:'Shamisen',cello:'Cello',piano:'Felt piano',guitar:'Guitar',pulse:'Pulse synth',glass:'Glass synth'}
+const $=s=>document.querySelector(s), letters="ABCD",key="greymere.v1.preferences"
+let picks=[0,0,0,1,0],saved=false
+try{const value=JSON.parse(localStorage.getItem(key)||'{}').score;if(Array.isArray(value)&&value.length===5&&value.every(v=>Number.isInteger(v)&&v>=0&&v<4)){picks=value;saved=true}}catch{}
+let region=0,idx=-1,ctx,current,start=0,token=0,paused=false
+const caches=new Map(),code=()=>picks.map(v=>letters[v]).join(''),file=n=>'island'+String(n).padStart(2,'0')+'.mp3'
+function drawUI(){
+ $('h2').textContent=names[region]
+ $('nav').innerHTML=ages.map((a,i)=>'<button aria-pressed="'+(i===region)+'" data-region="'+i+'">'+a+'</button>').join('')
+ $('#choices').innerHTML=tracks.slice(4*region,4*region+4).map(([title,v,w],j)=>{
+ const n=region*4+j,sel=picks[region]===j,active=idx===n&&!paused
+ return '<div class="row '+(active?'active':'')+'"><button class="listen" data-track="'+n+'"><span class="letter">'+(active?'Ⅱ':letters[j])+'</span><span><span class="track">'+title+'</span><span class="instr">'+[...new Set([v,w])].map(x=>x==='harp'&&region===1?'Harp':voices[x]).join(' · ')+'</span></span></button><button class="pick" data-pick="'+j+'" aria-label="Pick '+title+'" aria-pressed="'+sel+'">'+(sel?'✓ '+letters[j]:'Pick '+letters[j])+'</button></div>'}).join('')
+ $('output').value=code()
+ $('#toggle').textContent=idx<0||paused?'▶':'Ⅱ'
+ if(idx>=0)$('#now').textContent=names[Math.floor(idx/4)]+' / '+tracks[idx][0]
+}
+function choose(j){
+ picks[region]=j
+ try{
+ const pref=JSON.parse(localStorage.getItem(key)||'{}')
+ pref.score=picks;pref.music=true;localStorage.setItem(key,JSON.stringify(pref))
+ $('#message').textContent='Saved for the next launch in this browser.'
+ }catch{$('#message').textContent='Storage unavailable. Copy the five letters before leaving.'}
+ drawUI()
+}
+async function play(n){
+ const request=++token
+ try{
+ ctx ||= new (window.AudioContext||window.webkitAudioContext)()
+ if(n===idx && current){
+   if(paused) {await ctx.resume();paused=false}else{await ctx.suspend();paused=true}
+   drawUI();return
+ }
+ await ctx.resume();paused=false
+ $('#now').textContent='Loading '+tracks[n][0]+'…'
+ if(!caches.has(n)){
+  const res=await fetch(file(n)); if(!res.ok)throw Error()
+  const buf=await ctx.decodeAudioData(await res.arrayBuffer())
+  if(caches.size>4)caches.delete(caches.keys().next().value)
+  caches.set(n,buf)
+ }
+ if(request!==token)return
+ const src=ctx.createBufferSource(), gain=ctx.createGain()
+ src.buffer=caches.get(n);src.loop=true;src.loopEnd=Math.min(src.buffer.duration,32)
+ src.connect(gain).connect(ctx.destination)
+ const at=ctx.currentTime+.035, fade=current?1.34:.48
+ if(current){
+   current.gain.gain.cancelScheduledValues(at)
+   current.gain.gain.setValueAtTime(current.gain.gain.value,at)
+   current.gain.gain.linearRampToValueAtTime(0,at+fade)
+   current.src.stop(at+fade+.05)
+ }
+ gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.95,at+fade)
+ if(!current)start=at
+ src.start(at,(at-start)%32)
+ current={src,gain};idx=n;region=Math.floor(n/4);drawUI()
+ }catch{$('#now').textContent='Could not play. Tap to retry.'}
+}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){region=+b.dataset.region;drawUI()}}
+$('#choices').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pick!==undefined)choose(+b.dataset.pick);else play(+b.dataset.track)}
+$('#toggle').onclick=()=>play(idx<0?region*4+picks[region]:idx)
+$('#next').onclick=()=>play(idx<0?region*4:(idx+1)%20)
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(code());$('#message').textContent='Copied '+code()}catch{$('#message').textContent='Your code is '+code()}}
+$('#message').textContent=saved?'Your saved choices are selected.':'Start with the suggested mix or choose your own.'
+drawUI()
+const c=$('canvas').getContext('2d')
+function art(t){
+ const [top,mid,gold,ink]=[['#423356','#e48854','#ffe197','#332039'],['#205272','#93c9c4','#fff5c3','#19344e'],['#412749','#dd7874','#ffe7b4','#2e1832'],['#193152','#946784','#ffe19a','#152039'],['#0e193e','#564789','#91f4ef','#131833']][region]
+ const r=(x,y,w,h,color=ink)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}
+ const tri=(x,y,w,h,col)=>{for(let i=0;i<h;i++)r(x-w*i/h,y+i,w*2*i/h+1,1,col)}
+ let grad=c.createLinearGradient(0,0,0,78);grad.addColorStop(0,top);grad.addColorStop(1,mid);c.fillStyle=grad;c.fillRect(0,0,360,100)
+ for(let i=0;i<65;i++)r((i*89+17)%360,(i*53+9)%54,1,1,i%3===0?gold:mid)
+ for(let i=-16;i<=16;i++){let a=Math.sqrt(256-i*i);r(231-a,34+i,a*2,1,gold)}
+ for(let j=0;j<10;j++)tri(40*j,42+Math.sin(j*2)*11,77,39,top)
+ if(region===0){for(const [x,y] of [[270,21],[191,37],[115,50]]){tri(x,y,67-y,69-y,ink);for(let i=0;i<69-y;i++)r(x+i*.31,y+i,1+i*.6,1,'#79423a')}}
+ if(region===1){tri(215,14,57,19,ink);r(157,33,117,5);for(let i=0;i<8;i++)r(164+i*14,38,6,25);r(158,63,114,6)}
+ if(region===2){r(259,5,2,60);for(let i=0;i<4;i++){tri(260,10+i*13,22+i*5,10,ink);r(249-i*2,19+i*13,23+i*4,8);r(255,22+i*13,9,3,gold)}for(let i=0;i<24;i++){r(75+i*3,15+(i*7)%21,2,52);r(75+i*3,41,2,1,mid)}}
+ if(region>=3){for(let i=0;i<34;i++){let h=(i*31)%40+10;r(10*i,68-h,9,h);for(let y=70-h;y<65;y+=5)r(10*i+2,y,i%4+1,1,(i+y)%3?mid:gold)}}
+ if(region===4){for(let j=0;j<156;j++)r(225+Math.cos(j*.05)*41,33+Math.sin(j*.05)*6-Math.cos(j*.05)*10,2,1,gold)}
+ r(0,68,360,32,ink);for(let i=0;i<148;i++)r((i*87+Math.sin(i+t)*2)%360,69+(i*17)%30,2+i%9,1,i%9?top:mid)
+ for(let i=0;i<16;i++)r(227+Math.sin(i*42+t)*10,69+2*i,5+Math.sin(i+t)*4,1,gold)
+}
+setInterval(()=>{art(performance.now()/980);if(idx>=0){const sec=Math.max(0,ctx.currentTime-start)%32;$('time').textContent='0:'+String(Math.floor(sec)).padStart(2,'0');$('.meter i').style.width=(100*sec/32)+'%'}},80);art(0)
+</script></body></html>
+
