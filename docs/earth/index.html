@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#14282f">
   <title>If Earth Is Listening · Tandem</title>
   <link rel="icon" href="../tandem.svg">
-  <script type="module" crossorigin src="../files/index-DMllbmKk.js"></script>
+  <script type="module" crossorigin src="../files/index-hdoz2OXx.js"></script>
   <link rel="modulepreload" crossorigin href="../files/modulepreload-polyfill-B5Qt9EMX.js">
   <link rel="modulepreload" crossorigin href="../files/three.module-Dcbj-bkz.js">
   <link rel="modulepreload" crossorigin href="../files/groupRoom-mwT51spL.js">
   <link rel="modulepreload" crossorigin href="../files/RoundedBoxGeometry-CHxlC7rH.js">
   <link rel="modulepreload" crossorigin href="../files/BufferGeometryUtils-BG4tso36.js">
-  <link rel="stylesheet" crossorigin href="../files/index-pqdS-U24.css">
+  <link rel="stylesheet" crossorigin href="../files/index-EF3C7utf.css">
 </head>
 <body>
   <canvas id="glass" aria-label="Three-dimensional landscape" tabindex="0"></canvas>
@@ -22,7 +22,9 @@
     <a href="../" id="brand" aria-label="Return to Tandem"><span class="orbit"></span><div>IF EARTH<br>IS LISTENING</div></a>
     <div class="tools">
       <button id="crew" title="Invite friends"><span data-icon="people"></span><span id="roster">Invite a friend</span></button>
-      <button id="audio" title="Toggle sound" aria-label="Toggle sound"><span data-icon="sound"></span></button>
+      <button id="pack" hidden title="Workshop (B)">Kit</button>
+      <button id="chart" hidden title="Surface chart (M)">Map</button>
+      <button id="audio"  title="Toggle sound" aria-label="Toggle sound"><span data-icon="sound"></span></button>
       <button id="help" title="Controls" aria-label="Controls"><span data-icon="keys"></span></button>
       <button id="fullscreen" title="Fullscreen" aria-label="Fullscreen"><span data-icon="full"></span></button>
       <button id="pause" title="Pause" aria-label="Pause" hidden><span data-icon="pause"></span></button>
@@ -33,12 +35,14 @@
       <div class="eyebrow"><b id="ordinal">01</b><span id="location">Emergency landing</span></div>
       <h1 id="title">Salt Orchard</h1>
       <p id="story"></p>
+      <div class="seedbox"><label for="code">Seed</label><input id="code" value="CINNABAR" maxlength="20" autocomplete="off" spellcheck="false"><button id="roll" title="Random seed" aria-label="Random seed">⟳</button></div>
       <div class="actions">
         <button class="primary" id="play">Play<span data-icon="next"></span></button>
         <button id="resume" hidden>Continue</button>
+        <a id="film" href="./gameplay.mp4" target="_blank" rel="noopener">Watch gameplay  ↗</a>
       </div>
     </section>
-    <nav aria-label="Choose a prototype">
+    <nav aria-label="Choose a starting point">
       <span>Choose a starting point</span>
       <div id="tabs">
         <button data-world="0"><i class="planet"></i>Crash site</button>
@@ -48,8 +52,9 @@
     </nav>
   </main>
   <div id="touch" hidden>
+    <div id="riddle" hidden><button data-hold="ArrowLeft">‹</button><button data-hold="ArrowRight">›</button><button data-hold="KeyX">×</button></div>
     <div id="pad"><button data-hold="KeyW">↑</button><button data-hold="KeyA">←</button><button data-hold="KeyD">→</button><button data-hold="KeyS">↓</button></div>
-    <aside><button data-hold="KeyF">Light</button><button data-hold="KeyQ">Post</button><button data-hold="Space">Jump</button><button data-hold="KeyE">Use</button></aside>
+    <aside><button data-hold="KeyC">Low</button><button data-hold="KeyJ">Pulse</button><button data-hold="KeyF">Light</button><button data-hold="KeyQ">Post</button><button data-hold="Space">Jump</button><button data-hold="KeyE">Use</button></aside>
   </div>
   <div id="notice" role="status"></div>
   <dialog id="sheet" aria-labelledby="heading"><div>
