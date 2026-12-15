@@ -4,18 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tandem — Co-op arcade</title>
-<meta name="description" content="46 games for one to eight players. Share a room link, use one keyboard, or go solo. No accounts, ads or installs.">
+<meta name="description" content="46 games for one to eight players. Share a room link, use one keyboard, or go solo. Optional guest saves across devices. No ads or installs.">
 <meta name="theme-color" content="#101019">
 <link rel="icon" href="./tandem.svg" type="image/svg+xml">
 <link rel="preload" href="./shots/alibi.webp" as="image">
-  <script type="module" crossorigin src="./files/index-CtcFTU5E.js"></script>
+  <script type="module" crossorigin src="./files/index-7tFm6Jl_.js"></script>
   <link rel="modulepreload" crossorigin href="./files/modulepreload-polyfill-B5Qt9EMX.js">
-  <link rel="modulepreload" crossorigin href="./files/fittings-TN-3EG52.js">
+  <link rel="modulepreload" crossorigin href="./files/fittings-BN_Ovp6n.js">
   <link rel="modulepreload" crossorigin href="./files/preload-helper-fuI49dHP.js">
-  <link rel="modulepreload" crossorigin href="./files/exploration-BBB3mjWl.js">
+  <link rel="modulepreload" crossorigin href="./files/navigation-Dmer45C7.js">
   <link rel="modulepreload" crossorigin href="./files/groupRoom-mwT51spL.js">
   <link rel="modulepreload" crossorigin href="./files/audio-C4iCwm0O.js">
-  <link rel="stylesheet" crossorigin href="./files/index-WNY7sifH.css">
+  <link rel="stylesheet" crossorigin href="./files/index-BDy493xC.css">
 </head>
 <body>
 <div id="home" class="cabinet boot">
@@ -27,6 +27,7 @@
     <button data-tab="progress"><i data-lucide="trophy"></i>Progress</button>
   </nav>
   <div class="toolbar">
+    <button id="guest-account" data-action="guest-saves" aria-label="Guest saves" title="Guest saves"><i data-lucide="user-round"></i><span>Guest saves</span></button>
     <button class="icon sound" aria-label="Mute" title="Sound"></button>
     <div id="members"></div>
   </div>
@@ -50,7 +51,7 @@
   </section>
   <section id="progress" hidden></section>
 </main>
-<footer class="wrap"><span>Tandem &nbsp;·&nbsp; Saved on this browser</span><button id="help">How to play</button></footer>
+<footer class="wrap"><span>Tandem &nbsp;·&nbsp; <span id="save-location">Saved on this browser</span></span><button id="help">How to play</button></footer>
 </div>
 <div id="stage" hidden>
   <div id="screen">
