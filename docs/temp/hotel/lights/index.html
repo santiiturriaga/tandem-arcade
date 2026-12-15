@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#100f0f">
+<title>New York, 1938 · Lighting comparison</title>
+<style>
+:root{color-scheme:dark;--ink:#100f0f;--brass:#d9b57e;--ivory:#fff2d9;--line:#524434;--dim:#c0b5a5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--ivory);font:15px/1.3 "Avenir Next","Segoe UI",sans-serif}
+[hidden]{display:none!important}
+main{width:min(100%,150dvh);margin:auto;padding-bottom:env(safe-area-inset-bottom)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 max(4%,env(safe-area-inset-left)) 0 max(4%,env(safe-area-inset-right));min-height:56px}
+header{padding-top:env(safe-area-inset-top)}
+h1,b{font:normal 18px Georgia,"Times New Roman",serif;color:var(--brass)}
+h1{font-size:clamp(13px,3.6vw,17px);text-transform:uppercase;letter-spacing:.13em;white-space:nowrap}
+i{display:inline-block;width:7px;height:7px;transform:rotate(45deg);border:1px solid;margin:0 .5em .13em .35em}
+button,a{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+button{background:none;border:0;padding:0;cursor:pointer}
+a,header button{display:flex;align-items:center;gap:8px;min-height:44px;text-decoration:none;font-size:14px}
+svg{width:16px;height:16px;fill:currentColor;color:var(--brass)}
+:focus-visible{outline:2px solid var(--ivory);outline-offset:-3px}
+#frames{display:grid}
+.frame{display:block;grid-area:1/1;position:relative;touch-action:pan-y pinch-zoom}
+.frame[aria-hidden=true]{visibility:hidden}
+img,video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:black}
+img{pointer-events:none;height:auto}
+.frame span{display:none}
+nav{display:flex;border-bottom:1px solid var(--line)}
+nav button{flex:1;min-height:68px;color:var(--dim);font-size:clamp(12px,3.35vw,15px);white-space:nowrap}
+nav b{display:block;margin-bottom:3px;font-size:21px}
+nav [aria-pressed=true]{background:#2d241b;color:var(--ivory);box-shadow:inset 0 -3px var(--brass)}
+footer{justify-content:center;gap:16px}
+footer:before,footer:after{content:"";height:3px;border-block:1px solid var(--line);flex:1}
+small{color:var(--brass);font-size:13px;font-variant-numeric:tabular-nums}
+.all #frames{gap:8px}
+.all .frame{grid-area:auto;touch-action:auto}
+.all .frame span{display:flex;align-items:center;gap:10px;padding:8px 4%}
+.all nav{display:none}
+@media(min-width:760px) and (orientation:landscape){
+.all #frames{grid-template-columns:1fr 1fr}
+.all{width:min(100%,136dvh)}
+}
+@media(orientation:landscape) and (max-height:560px){
+main{width:100%}
+main:not(.all){display:flex;flex-direction:column}
+main:not(.all) header{order:2}
+main:not(.all) footer{order:3}
+main:not(.all) img,video{height:100dvh;aspect-ratio:auto}
+main:not(.all) .frame span{display:flex;align-items:center;gap:6px;position:absolute;bottom:8px;left:max(10px,env(safe-area-inset-left));background:var(--ink);padding:4px 10px;animation:fade 2s forwards}
+@keyframes fade{0%,70%{opacity:1}100%{opacity:0}}
+}
+</style>
+<main id="comparison">
+<header><h1>New York <i></i> 1938</h1><button id="mode"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>See all four</span></button></header>
+<div id="frames"></div>
+<nav aria-label="Lighting"></nav>
+<footer><a href="#walkthrough"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1L15 8 3 15Z"/></svg>Walkthrough <small>1:01</small></a></footer>
+</main>
+<main id="walkthrough" hidden>
+<header><a href="#comparison">← Comparison</a><small>Spoiler-free · 1:01</small></header>
+<video controls playsinline preload="metadata" poster="a.jpg" aria-label="Spoiler-free walkthrough"></video>
+</main>
+<script>
+const find=s=>document.querySelector(s), compare=find('#comparison'), movie=find('#walkthrough'),
+      frames=find('#frames'), nav=find('nav'), mode=find('#mode'), video=find('video');
+let index=0, all=false, start=null, suppress=false;
+['Original','Cinema','Blackout','Noir'].forEach((name,n)=>{
+  const key='ABCD'[n], label='<b>'+key+'</b> '+name;
+  const frame=document.createElement('button'), option=document.createElement('button');
+  frame.className='frame';
+  frame.innerHTML='<img width="1920" height="1080" src="'+key.toLowerCase()+'.jpg" alt=""><span>'+label+'</span>';
+  option.innerHTML=label;
+  frames.append(frame);
+  nav.append(option);
+  option.onclick=()=>show(n);
+  frame.onclick=e=>{
+    if(e.detail && suppress)return;
+    const keyboard=!e.detail;
+    show(all?n:index+1);
+    if(keyboard)frames.children[index].focus({preventScroll:true});
+  };
+});
+function show(n,grid=false){
+  const changed=grid!==all;
+  all=grid;
+  index=(n+4)%4;
+  compare.classList.toggle('all',all);
+  mode.lastElementChild.textContent=all?'Single view':'See all four';
+  Array.from(frames.children).forEach((frame,i)=>{
+    frame.setAttribute('aria-hidden',!all && i!==index);
+    frame.setAttribute('aria-label',nav.children[i].textContent+(all?', open':', next lighting'));
+    nav.children[i].setAttribute('aria-pressed',i===index);
+    frame.lastElementChild.getAnimations().forEach(a=>{a.currentTime=0});
+  });
+  if(changed)window.scrollTo(0,0);
+}
+mode.onclick=()=>show(index,!all);
+frames.onpointerdown=e=>{
+  suppress=!e.isPrimary;
+  start=!all && e.isPrimary && e.button===0 ? e : null;
+};
+frames.onpointercancel=()=>{start=null;suppress=true};
+frames.onpointerup=e=>{
+  if(!start)return;
+  const dx=e.clientX-start.clientX,dy=e.clientY-start.clientY;
+  start=null;
+  if(Math.abs(dx)>32 && Math.abs(dx)>Math.abs(dy)){
+    suppress=true;
+    show(index+(dx>0?-1:1));
+  }
+};
+window.addEventListener('keydown',e=>{
+  if(compare.hidden || e.altKey || e.ctrlKey || e.metaKey)return;
+  const key=e.key.toLowerCase();
+  if(key==='arrowleft'||key==='arrowright'||/^[a-d1-4]$/.test(key)){
+    e.preventDefault();
+    show(key==='arrowleft'?index-1:key==='arrowright'?index+1:'abcd1234'.indexOf(key)%4);
+    nav.children[index].focus({preventScroll:true});
+  }
+});
+function route(){
+  compare.hidden=location.hash==='#walkthrough';
+  movie.hidden=!compare.hidden;
+  if(movie.hidden)video.pause();
+  else if(!video.getAttribute('src')) video.src='walkthrough.mp4';
+  document.title='New York, 1938 · '+(movie.hidden?'Lighting comparison':'Walkthrough');
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+show(0);
+route();
+</script>
+</html>
