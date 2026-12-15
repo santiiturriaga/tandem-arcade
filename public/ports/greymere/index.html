@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Crown of Ages</title>
 <meta name="description" content="Build a kingdom along the Nile, sail through five ages and find your way home. Solo or with a friend.">
-<meta name="crestwood-version" content="1.17.0">
+<meta name="crestwood-version" content="1.18.0">
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAErElEQVR4nOVbMWsVQRDeW18bkleIRIIWgsQUComNrY2I+A9sIhZiobUIFoJYayEWYpr8gxCCja2NBrQwQbBQHj7EwgRrE9mXNy9z+2ZmZ2/33ju4DwLvcncz830zO7d3t2dMy1FM0tncwvKh9ti93vZEYiuaQnhaghSTJP3hwUm1ncvPf09EjKJO4j7hc9cuqe19e/spKEgOIYo6iccQ1gqSW4giJ/kQ8YVbH9W2e+srUUJUFaEwGchLxGNIx4hBCVFFhCJH1n3iEum/i2eCPmZ2f6jFcEKkVENhMmadIh4ivP/whJl99i9aECxESjUUpibyHHH7/Vdp+8+r06Z792fpfwdnT6mEyCFCYSqQl0qeIu6TDgkQEgMLERoSIREKk0BeyrpEGpMHSCJQYoSqQSuCNUpI5B3xWPJVgO36PnE8Lk7trNNqsu8b40reBVgXec4HJwKOW5qeW26HfxJkXyI/SYRE8PsUJ4Kt0vRykMfjn9pOEYEbCpQItsq4n2bmNSLE9APr/4MrFWqSM23yUhzcbNTnZzXZp8Z9U8gDIB6uH3BVYDXZ771/Mma8yYA4IW4fmGdB7aCyj411rz5NCrDU8C7eN+bzi6gJkWj73aPR74Urj0uTJDxBgsmR1RqeXX1dcoIdNQF+TDheCR0p+z6c0f21OyWnSVXhsk9UgRZcEjjyg15gjqrA8d3rbRcjAShQlz1NMKlDROsnBBe3u2dwPLgnTDa202rISUMkNOHh9muHnYsv5gpl1Ud6TjQQg4by57Y1NirGNSbAnND9xwJ6OR/trErTjD0H4oH4fFBzgrmF5UOxB1ATn+69/rGT3TeDbQg4hFF5M9mGZqi9L8CkR4kZxuPidc8PoA9w6Kg8+Y6RCFiMARZv0yd9XYtz4o4/v0rvG/rysw3kY9CJPgM5I8sNhAAxYoljwLlOCGyXiacKrKkTFHmu/KX9KSLWKUBXUt1mfu8q2Kua/SwVwDo/yPZmXLSXQj6pBzh8ublvljZmS0GU+gIEjbPnprzSMPCnxARxnzTEMXEBljZmB87LwZlxMRyJKkMCkcekfZ9VyScLQImAf/e3jn7PX18sVwNXBZB9RLy/tTu0y/tPQSd0gJtEuMmEm1RUfQoEJFywg6qQquHgcJBtP8uxgJco0iRo1ATh4YC7TYR3bNzdU0oWHCkQY2ysD7fdfi35mOxzD0Ws2kLGYJrkrxNzcGgY4KCkLPY3d8z8jQvHvQCyv7mThTT3djlagN76yuAuCvpADLRixNiJBYx/aThb+EH1gVxwJOAPtkdAvQDvx8fnQtJD0ZmhmjHlRSFEKpW0tvsDLPXP0NUgVYS6QMVFdX9WgL3AagqtqtNGKE7M03IHcVWQayj4L0BSX4hQpR/KPikAVwVNHgpS6Yf4Wcmwf0UAo1jlaYtArRuS1gv5sCGVuMtiE0SQFk1pF0tZzrh/sNQP/GCmSR6Pe83QtpITPDnCkESoWwjfh7Rm0J/0ULBax1w/gCCqVAN0fu0VwCfOkQ+Ne4xCc1CrV4oCWr1WuM7V4ho0YrU4oNXfC2C09osRjFZ/MwRo9VdjGK39btBHa78cpdDKb4eNgCZ+Pf4fy/mRBW1wGXIAAAAASUVORK5CYII=">
 <style>html,body,canvas{margin:0;width:100%;height:100%;padding:0;overflow:hidden;background:#101d30;display:block;outline:0;touch-action:none}canvas{image-rendering:pixelated}#status{position:fixed;left:10%;right:10%;top:48%;text-align:center;pointer-events:none;font:16px monospace;color:#fadd99;letter-spacing:3px}</style></head>
 <body><canvas id="glcanvas" tabindex="0" aria-label="Crown of Ages game. Press Enter to begin, H for the field guide."></canvas>
@@ -505,7 +505,7 @@ SOFTWARE.
       if(window.tandemCreateRoom){window.tandemCreateRoom();return 1}
       if(window===top && location.origin==='https://santiiturriaga.github.io' &&
          location.pathname.startsWith('/tandem-arcade/ports/greymere/')){
-        location.assign('/tandem-arcade/?v=1.17.0#game=greymere');
+        location.assign('/tandem-arcade/?v=1.18.0#game=greymere');
         return 1;
       }
       return 0;
@@ -577,7 +577,7 @@ register_plugins(plugins);
    const timer=setTimeout(()=>abort.abort(),45000);
    try{
      statusBox.textContent=n?"Retrying game download...":"Opening Crown of Ages...";
-     const response=await fetch("./game-8d737454537cfe54bc8e.wasm"+(n?"?retry="+Date.now():""),{signal:abort.signal,cache:n?"reload":"default",integrity:"sha256-jXN0VFN8/lS8jp9uvCPJOgbNYm4+lsfxC+OuKIdmqeI="});
+     const response=await fetch("./game-8b4a3bb36d3af70e4071.wasm"+(n?"?retry="+Date.now():""),{signal:abort.signal,cache:n?"reload":"default",integrity:"sha256-i0o7s2069w5AcbKMDHCOaVhzmY4+VAN9mAm6x0BhLdo="});
      if(!response.ok)throw Error("Game file unavailable ("+response.status+")");
      payload=await response.arrayBuffer();break;
    }catch(error){if(n)throw Error("The game download failed twice. Check your connection or network filter.")}
