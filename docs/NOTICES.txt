@@ -468,3 +468,65 @@ Copyright 2026 Chess.com, LLC and the Stockfish contributors
 GNU General Public License version 3
 See stockfish/index.html for the corresponding source, build and network.
 See stockfish/Copying.txt and stockfish/AUTHORS for the license and credits.
+
+Tandem • Peregrine and rooftop materials
+
+Sierra Water by Rehan https://patch.gg/rehan/sierra-water
+Foliage atlas forest-small.webp, used with five selected tree sprites and
+adjusted scale and shading in Peregrine, under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+
+Terrain photographs from Poly Haven under CC0 https://polyhaven.com/license
+Marble Cliff 05 by Amal Kumar https://polyhaven.com/a/marble_cliff_05
+Aerial Grass Rock by Rob Tuytel https://polyhaven.com/a/aerial_grass_rock
+Rock Boulder Dry by Dimitrios Savva and Rico Cilliers https://polyhaven.com/a/rock_boulder_dry
+Gravelly Sand by Dario Barresi https://polyhaven.com/a/gravelly_sand
+
+Floodline Rescue
+Floodline Rescue uses [Sierra Water by Rehan](https://patch.gg/rehan/sierra-water).
+
+- `spray/lake-optics.js` is the original MIT-licensed optical attenuation module. Floodline Rescue calls its GLSL helper in a new surface shader. The required notice is included below.
+- `spray/froth.webp` and the shared `native/materials/forest.webp` are the original procedural foam texture and smaller foliage atlas by Rehan, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These files are unmodified. The new materials remap the atlas UVs and animate and tint the foam.
+- Shared [Poly Haven](https://polyhaven.com/license) CC0 terrain maps were supplied by Sierra Water as WebP files. [Marble Cliff 05](https://polyhaven.com/a/marble_cliff_05) by Amal Kumar, [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry) by Dimitrios Savva and Rico Cilliers, and [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) by Dario Barresi.
+
+The two Sierra Water river videos were studied for lighting and ripples. No footage, music, boat designs or audio were copied.
+
+MIT License
+
+Copyright (c) 2026 Rehan and Sierra Water contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Murder Mystery portraits
+# Meridian portraits
+
+The fitted heads use [MakeHuman's CC0 assets](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md#c-the-license-for-the-bundled-assets). [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) applies to the source meshes, shape targets and skin textures.
+
+## Geometry
+
+The original [hm08 mesh](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj) and [targets](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets) credit the MakeHuman team, Manuel Bastioni, Data Collection AB, Joel Palmius and Jonas Hauquier.
+
+Only the head and upper neck were retained. The packed geometry in `../castPortraitData.js` uses twelve adult shape targets from `macrodetails` and seven expression targets from `expression/units/caucasian`. Each shape is registered to the original eye joints. The game blends these into individual characters, remaps the neck to the costumes and drives the eyelids, brows and mouth from the game's animation clock.
+
+## Materials
+
+The twelve head maps are derived from MakeHuman's `makehuman_system_assets_cc0.zip` through the [Humanity photographic skin conversion](https://github.com/Shaostoul/Humanity/blob/main/assets/models/characters/makehuman/SKINS-SOURCE.md). Each DDS was checked against its published output hash before extracting the 608 by 1344 face region of the colour layer and packing it as WebP. The original texture pack and unrelated body textures are excluded. Skin shading, eyes, hair, wardrobe, hand articulation and gesture timing are authored for the game.
+
+Humanoit, Handcraft and Sierra Water were studied as references. No content from those packages is distributed with these portraits.
